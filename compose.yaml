@@ -16,13 +16,25 @@ services:
   web:
     build:
       context: ./apps/web
-    command: ["npm", "run", "dev"]
+      target: dev
     ports:
       - "3000:3000"
     volumes:
       - ./apps/web:/app
-      - /app/node_modules
+      # Named so deps survive up/down; reset with `docker compose down -v`.
+      - web_node_modules:/app/node_modules
     env_file: .env
+    environment:
+      # .env points at localhost for the host flow; inside the container that is web itself.
+      API_URL: http://api:8000
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    depends_on:
+      - api
 
   postgres:
     image: postgres:16
@@ -46,5 +58,6 @@ services:
       DOZZLE_BASE: /logs
 
 volumes:
+  web_node_modules:
   pg_data:
   dozzle_data:

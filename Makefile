@@ -1,8 +1,9 @@
 .DEFAULT_GOAL := help
 
 DB_URL ?= postgresql+asyncpg://academika:academika@localhost:5432/academika
+API_EXEC = docker compose -f compose.yaml exec -w /app/apps/api api uv run
 
-.PHONY: help install clean docker-dev db-start db-stop dev-api dev-web clika check format \
+.PHONY: help install clean dev dev-down dev-logs dev-exec-migrate dev-exec-seed dev-exec-seed-dev db-start db-stop clika check format \
         test test-api test-web test-integration test-api-cov test-web-cov alembic-current alembic-upgrade alembic-downgrade \
         alembic-check alembic-revision seed seed-dev seed-admin release
 
@@ -24,8 +25,23 @@ clean: ## Limpia cachés y artefactos (apps + packages)
 	cd apps/web && rm -rf .next node_modules/.cache
 
 ## Docker
-docker-dev: ## Levanta stack completo (api + web + postgres)
-	docker compose -f compose.yaml up
+dev: ## Levanta api + web + postgres en docker, todo con hot reload; espera a que estén healthy
+	docker compose -f compose.yaml up --build -d --wait
+
+dev-down: ## Baja el stack de docker (los volúmenes quedan)
+	docker compose -f compose.yaml down
+
+dev-logs: ## Sigue los logs del stack de docker
+	docker compose -f compose.yaml logs -f
+
+dev-exec-migrate: ## Aplica migraciones dentro del container api
+	$(API_EXEC) alembic upgrade head
+
+dev-exec-seed: ## Seeds de referencia (LKPs) dentro del container api
+	$(API_EXEC) python -m seeds.runner reference
+
+dev-exec-seed-dev: ## Seeds de referencia + desarrollo (admin@unq.edu.ar/admin) dentro del container api
+	$(API_EXEC) python -m seeds.runner reference && $(API_EXEC) python -m seeds.runner dev
 
 db-start: ## Levanta solo postgres en background
 	docker compose -f compose.yaml up postgres -d
@@ -34,12 +50,6 @@ db-stop: ## Detiene postgres
 	docker compose -f compose.yaml stop postgres
 
 ## Dev local
-dev-api: ## Servidor FastAPI con hot-reload
-	cd apps/api && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-
-dev-web: ## Servidor Next.js con hot-reload
-	cd apps/web && npm run dev
-
 clika: ## REPL local para probar métricas de analytika
 	cd apps/cli && DATABASE_URL=$(DB_URL) uv run python -m clika
 
