@@ -40,8 +40,8 @@ dev-exec-migrate: ## Aplica migraciones dentro del container api
 dev-exec-seed: ## Seeds de referencia (LKPs) dentro del container api
 	$(API_EXEC) python -m seeds.runner reference
 
-dev-exec-seed-dev: ## Seeds de referencia + desarrollo (admin@unq.edu.ar/admin) dentro del container api
-	$(API_EXEC) python -m seeds.runner reference && $(API_EXEC) python -m seeds.runner dev
+dev-exec-seed-dev: dev-exec-seed ## Seeds de referencia + desarrollo (admin@unq.edu.ar/admin) dentro del container api
+	$(API_EXEC) python -m seeds.runner dev
 
 db-start: ## Levanta solo postgres en background
 	docker compose -f compose.yaml up postgres -d
