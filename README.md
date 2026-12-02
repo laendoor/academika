@@ -21,10 +21,9 @@ make dev-logs           # seguir los logs (también en localhost:8080/logs)
 make dev-down           # bajar el stack
 ```
 
-Las dependencias de web viven en el volumen `web_node_modules` y sobreviven a `dev-down`.
-Después de cambiar `package.json`, o si el volumen se armó en otra arquitectura (arm64 vs
-amd64), reconstruirlo con `docker compose down -v && make dev` — `-v` borra también los datos
-de postgres.
+Las dependencias de web viven en la imagen: `make dev` la rebuildea y renueva el
+`node_modules` del container, así que un cambio en `package.json` se toma solo. Los datos de
+postgres quedan en el volumen `pg_data` y sobreviven a `dev-down`.
 
 ## Seeds
 

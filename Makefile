@@ -26,7 +26,7 @@ clean: ## Limpia cachés y artefactos (apps + packages)
 
 ## Docker
 dev: ## Levanta api + web + postgres en docker, todo con hot reload; espera a que estén healthy
-	docker compose -f compose.yaml up --build -d --wait
+	docker compose -f compose.yaml up --build -d --wait --renew-anon-volumes
 
 dev-down: ## Baja el stack de docker (los volúmenes quedan)
 	docker compose -f compose.yaml down
