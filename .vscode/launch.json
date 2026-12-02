@@ -2,7 +2,8 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "dev-api",
+      // Host debugger: stop the api container first (`docker compose stop api`), both bind :8000.
+      "name": "debug-api (host)",
       "type": "debugpy",
       "request": "launch",
       "module": "uvicorn",
@@ -12,8 +13,8 @@
         "--port", "8000",
         "--log-config", "log_config.dev.yaml"
       ],
-      "cwd": "${workspaceFolder}/api",
-      "python": "${workspaceFolder}/api/.venv/bin/python",
+      "cwd": "${workspaceFolder}/apps/api",
+      "python": "${workspaceFolder}/.venv/bin/python",
       "jinja": true,
       "justMyCode": true,
       "env": {
