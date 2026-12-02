@@ -1,3 +1,16 @@
+# Dev only: deps without a build; compose bind-mounts the source over /app.
+# Kept first so the default target (last stage) stays the production runner.
+FROM node:26-slim AS dev
+WORKDIR /app
+RUN chown node:node /app
+# Non-root so .next in the bind mount is not root-owned on Linux hosts (assumes host uid 1000).
+USER node
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY --chown=node:node package*.json ./
+RUN npm ci
+EXPOSE 3000
+CMD ["npm", "run", "dev"]
+
 FROM node:26-slim AS builder
 ARG APP_VERSION=dev
 ARG APP_SHA=dev
@@ -8,7 +21,8 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_APP_VERSION=$APP_VERSION
 ENV NEXT_PUBLIC_APP_SHA=$APP_SHA
-RUN npm run build
+# public/ has no tracked files, so a clean checkout lacks it and the runner COPY fails.
+RUN mkdir -p public && npm run build
 
 FROM node:26-slim AS runner
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*

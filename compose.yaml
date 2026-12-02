@@ -16,13 +16,25 @@ services:
   web:
     build:
       context: ./apps/web
-    command: ["npm", "run", "dev"]
+      target: dev
     ports:
       - "3000:3000"
     volumes:
       - ./apps/web:/app
+      # Anonymous on purpose: `make dev` renews it (-V) from the freshly built image.
       - /app/node_modules
     env_file: .env
+    environment:
+      # .env points at localhost for the host flow; inside the container that is web itself.
+      API_URL: http://api:8000
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    depends_on:
+      - api
 
   postgres:
     image: postgres:16
