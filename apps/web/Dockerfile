@@ -2,8 +2,11 @@
 # Kept first so the default target (last stage) stays the production runner.
 FROM node:26-slim AS dev
 WORKDIR /app
+RUN chown node:node /app
+# Non-root so .next in the bind mount is not root-owned on Linux hosts (assumes host uid 1000).
+USER node
 ENV NEXT_TELEMETRY_DISABLED=1
-COPY package*.json ./
+COPY --chown=node:node package*.json ./
 RUN npm ci
 EXPOSE 3000
 CMD ["npm", "run", "dev"]
