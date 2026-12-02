@@ -32,8 +32,9 @@ postgres quedan en el volumen `pg_data` y sobreviven a `dev-down`.
 | `make dev-exec-seed`     | Siempre — LKPs de referencia, prod-safe, idempotente               |
 | `make dev-exec-seed-dev` | Solo local — LKPs, datos de muestra y `admin@unq.edu.ar` / `admin` |
 
-`make seed`, `make seed-dev` y `make seed-admin` (interactivo) corren lo mismo desde el host,
-con uv, contra el postgres que publica el stack en `:5432`.
+`make seed` y `make seed-dev` corren lo mismo desde el host, con uv, contra el postgres que
+publica el stack en `:5432`. `make seed-admin` (interactivo, crea el admin inicial) existe solo
+desde el host.
 
 En producción el admin se crea por el droplet (ver `docs/DEPLOY.md`).
 
