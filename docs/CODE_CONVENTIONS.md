@@ -58,12 +58,14 @@ La repetición es la señal práctica más confiable. Los programadores la usan 
 
 ```txt
 apps/web/src/components/
-  auth/      ← componentes de dominio (auth, recovery)
-  ui/        ← primitivos sin dominio (PageState, ...)
+  admin/      ← componentes de dominio por sección
+  auth/
+  workspace/
+  *.tsx       ← compartidos entre secciones (SiteHeader, ListPagination)
 ```
 
-Colores, tipografía y reglas de contraste: [`docs/DESIGN.md`](DESIGN.md). No se usan
-clases de la paleta `zinc`: el neutro es `sage`.
+Los primitivos (modal, tabs, tabla, paginación) los trae Mantine: no hay una carpeta `ui/`
+propia. Colores, tipografía y la regla de no tener CSS propio: [`docs/DESIGN.md`](DESIGN.md).
 
 ### Íconos
 
@@ -72,7 +74,7 @@ Usar `lucide-react` para todos los íconos. No SVG inline. Import tree-shakeable
 ```tsx
 // Correcto
 import { ChevronLeft, FileText } from "lucide-react";
-<ChevronLeft className="h-4 w-4" />
+<ChevronLeft size={16} />
 
 // Evitar — SVG inline
 <svg width="16" height="16" viewBox="0 0 24 24" ...>
@@ -80,13 +82,15 @@ import { ChevronLeft, FileText } from "lucide-react";
 </svg>
 ```
 
-`lucide-react` se elige sobre otras librerías de íconos (Heroicons, Tabler, Phosphor) porque es el estándar en el ecosistema Next.js/Tailwind (usado por shadcn/ui), tiene ~1,400 íconos y es tree-shakeable.
+`lucide-react` se elige sobre otras librerías de íconos (Heroicons, Tabler, Phosphor) porque es el estándar en el ecosistema Next.js, tiene ~1,400 íconos y es tree-shakeable.
 
 ---
 
 ### Server vs Client components
 
 Sin `"use client"` por defecto. Agregar solo cuando el componente necesita hooks (`useState`, `useActionState`, `useSearchParams`) o event handlers interactivos. Los componentes de presentación pura funcionan en ambos contextos sin `"use client"`.
+
+Un server component no puede pasarle una función como prop a un componente de Mantine: `<Anchor component={Link}>` compila y `next build` pasa, pero falla en runtime. Ese render va en un client component, y el server le pasa datos (ver `SiteHeader` → `SiteHeaderBar`).
 
 ---
 

@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { CarrerasList } from "@/components/workspace/CarrerasList";
 import { useCarreras } from "@/hooks/workspace";
 import type { CarreraOption } from "@/lib/api/workspace";
+import { render } from "@/test-utils";
 
 vi.mock("@/hooks/workspace", () => ({ useCarreras: vi.fn() }));
 

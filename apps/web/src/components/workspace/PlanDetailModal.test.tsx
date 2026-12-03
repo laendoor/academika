@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { PlanDetailModal } from "@/components/workspace/PlanDetailModal";
 import type { PlanDetail } from "@/lib/api/workspace";
+import { render } from "@/test-utils";
 
 function makeDetail(): PlanDetail {
 	return {
@@ -37,6 +38,7 @@ describe("PlanDetailModal", () => {
 	it("muestra cabecera y materias con labels de lookups", () => {
 		render(
 			<PlanDetailModal
+				opened
 				detail={makeDetail()}
 				loading={false}
 				{...LABELS}
@@ -55,6 +57,7 @@ describe("PlanDetailModal", () => {
 	it("muestra estado de carga y de error", () => {
 		const { rerender } = render(
 			<PlanDetailModal
+				opened
 				detail={null}
 				loading={true}
 				{...LABELS}
@@ -65,6 +68,7 @@ describe("PlanDetailModal", () => {
 
 		rerender(
 			<PlanDetailModal
+				opened
 				detail={null}
 				loading={false}
 				error="Falló la carga"
@@ -75,10 +79,11 @@ describe("PlanDetailModal", () => {
 		expect(screen.getByRole("alert")).toHaveTextContent("Falló la carga");
 	});
 
-	it("cierra con Escape y con click en el backdrop, no con otras teclas", () => {
+	it("cierra con Escape y con el botón, no con otras teclas ni con click adentro", () => {
 		const onClose = vi.fn();
 		render(
 			<PlanDetailModal
+				opened
 				detail={makeDetail()}
 				loading={false}
 				{...LABELS}
@@ -86,13 +91,13 @@ describe("PlanDetailModal", () => {
 			/>,
 		);
 
-		fireEvent.keyDown(document, { key: "Enter" });
+		fireEvent.keyDown(screen.getByRole("dialog"), { key: "Enter" });
 		expect(onClose).not.toHaveBeenCalled();
 
-		fireEvent.keyDown(document, { key: "Escape" });
+		fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 		expect(onClose).toHaveBeenCalledTimes(1);
 
-		fireEvent.click(screen.getByTestId("modal-backdrop"));
+		fireEvent.click(screen.getByRole("button", { name: "Cerrar detalle" }));
 		expect(onClose).toHaveBeenCalledTimes(2);
 
 		fireEvent.click(screen.getByRole("dialog"));
@@ -102,6 +107,7 @@ describe("PlanDetailModal", () => {
 	it("muestra materia rala con guiones y labels crudos sin lookup", () => {
 		render(
 			<PlanDetailModal
+				opened
 				detail={{
 					...makeDetail(),
 					vigente: false,
@@ -144,6 +150,7 @@ describe("PlanDetailModal", () => {
 	it("avisa cuando el plan no tiene materias", () => {
 		render(
 			<PlanDetailModal
+				opened
 				detail={{ ...makeDetail(), nivel: null, materias: [] }}
 				loading={false}
 				{...LABELS}

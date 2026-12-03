@@ -1,12 +1,11 @@
 "use client";
+import { Alert, Stack, Table, Text } from "@mantine/core";
 import { useState } from "react";
-
-import { Pagination } from "@/components/ui/Pagination";
-import { Table, Tbody, Th } from "@/components/ui/Table";
+import { ListPagination } from "@/components/ListPagination";
 import { useCarreras } from "@/hooks/workspace";
+import { HEADER_HEIGHT } from "@/lib/constants";
 
 const PAGE_SIZE = 20;
-
 export function CarrerasList() {
 	const [skip, setSkip] = useState(0);
 
@@ -16,43 +15,39 @@ export function CarrerasList() {
 	});
 
 	return (
-		<div className="p-8">
-			<h2 className="mb-4 text-lg font-medium text-sage-800">Carreras</h2>
+		<Stack p="xl" gap="md">
+			{error && <Alert color="red">{error}</Alert>}
 
-			{error && (
-				<div className="mb-4 rounded border border-danger/20 bg-danger/10 p-3 text-sm text-danger">
-					{error}
-				</div>
-			)}
-
-			<Table>
-				<thead>
-					<tr>
-						<Th>Código</Th>
-						<Th>Nombre</Th>
-					</tr>
-				</thead>
-				<Tbody>
+			<Table highlightOnHover stickyHeader stickyHeaderOffset={HEADER_HEIGHT}>
+				<Table.Thead>
+					<Table.Tr>
+						<Table.Th>Código</Table.Th>
+						<Table.Th>Nombre</Table.Th>
+					</Table.Tr>
+				</Table.Thead>
+				<Table.Tbody>
 					{items.map((item) => (
-						<tr key={item.id} className="bg-white">
-							<td className="px-4 py-3 text-sage-700">{item.codigo}</td>
-							<td className="px-4 py-3 text-sage-800">{item.nombre}</td>
-						</tr>
+						<Table.Tr key={item.id}>
+							<Table.Td>{item.codigo}</Table.Td>
+							<Table.Td>{item.nombre}</Table.Td>
+						</Table.Tr>
 					))}
-				</Tbody>
+				</Table.Tbody>
 			</Table>
 
 			{total === 0 && !loading && !error && (
-				<p className="mt-4 text-sm text-sage-700">Sin carreras.</p>
+				<Text size="sm" c="dimmed">
+					Sin carreras.
+				</Text>
 			)}
 
-			<Pagination
+			<ListPagination
 				skip={skip}
 				total={total}
 				pageSize={PAGE_SIZE}
 				loading={loading}
-				onChange={setSkip}
+				onSkip={setSkip}
 			/>
-		</div>
+		</Stack>
 	);
 }

@@ -1,8 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-
 import { AdminDashboard } from "@/components/admin/AdminDashboard";
 import { useAdminStats } from "@/hooks/admin";
+import { render } from "@/test-utils";
 
 vi.mock("@/hooks/admin", () => ({ useAdminStats: vi.fn() }));
 

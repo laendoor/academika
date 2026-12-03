@@ -1,12 +1,29 @@
+import {
+	AppShell,
+	AppShellHeader,
+	AppShellMain,
+	AppShellNavbar,
+} from "@mantine/core";
+
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import { SiteHeader } from "@/components/SiteHeader";
+import { HEADER_HEIGHT } from "@/lib/constants";
 
 export default function AdminLayout({
 	children,
 }: Readonly<{ children: React.ReactNode }>) {
 	return (
-		<div className="flex flex-1">
-			<AdminSidebar />
-			<main className="flex-1">{children}</main>
-		</div>
+		<AppShell
+			header={{ height: HEADER_HEIGHT }}
+			navbar={{ width: 280, breakpoint: 0 }}
+		>
+			<AppShellHeader bg="gray.1">
+				<SiteHeader />
+			</AppShellHeader>
+			<AppShellNavbar p="md">
+				<AdminSidebar />
+			</AppShellNavbar>
+			<AppShellMain>{children}</AppShellMain>
+		</AppShell>
 	);
 }

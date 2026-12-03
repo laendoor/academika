@@ -1,10 +1,10 @@
 "use client";
+import { Box, Button, Center, Group, Loader, Text } from "@mantine/core";
 import { UserPlus } from "lucide-react";
 import { useState } from "react";
 
 import { InviteUserForm } from "@/components/admin/InviteUserForm";
 import { UsersTable } from "@/components/admin/UsersTable";
-import { ErrorState, LoadingState } from "@/components/ui/PageState";
 import { useAdminUsers } from "@/hooks/admin";
 import { useUserRoles } from "@/hooks/lookups";
 
@@ -23,19 +23,32 @@ export function UsersPanel() {
 
 	const panelError = error ?? rolesError;
 
-	if (loading || rolesLoading) return <LoadingState />;
-	if (panelError) return <ErrorState error={panelError} />;
+	if (loading || rolesLoading)
+		return (
+			<Center py="xl">
+				<Group gap="xs">
+					<Loader size="sm" />
+					<Text c="dimmed">Cargando...</Text>
+				</Group>
+			</Center>
+		);
+	if (panelError)
+		return (
+			<Center py="xl">
+				<Text c="red">{panelError}</Text>
+			</Center>
+		);
 
 	return (
-		<div>
-			<button
-				type="button"
+		<Box>
+			<Button
+				variant="default"
+				mb="md"
+				leftSection={<UserPlus size={16} />}
 				onClick={() => setShowInvite((visible) => !visible)}
-				className="mb-4 flex items-center gap-2 rounded border border-sage-300 px-4 py-1.5 text-sm font-medium text-sage-800 hover:bg-sage-50"
 			>
-				<UserPlus className="h-4 w-4" />
 				Invitar
-			</button>
+			</Button>
 
 			{showInvite && <InviteUserForm roles={roles} />}
 
@@ -47,6 +60,6 @@ export function UsersPanel() {
 				onUpdate={handleUpdate}
 				onDelete={handleDelete}
 			/>
-		</div>
+		</Box>
 	);
 }

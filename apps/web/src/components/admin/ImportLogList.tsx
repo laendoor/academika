@@ -1,3 +1,11 @@
+import {
+	Group,
+	Stack,
+	Text,
+	ThemeIcon,
+	Tooltip,
+	UnstyledButton,
+} from "@mantine/core";
 import { Check, History, X } from "lucide-react";
 import { useState } from "react";
 
@@ -53,84 +61,104 @@ function statusTooltip(item: SourceItem, isResubmission: boolean): string {
 }
 
 function statusIcon(item: SourceItem, isResubmission: boolean) {
-	const icon =
-		item.status === "error" ? (
-			<X aria-hidden className="h-4 w-4 text-danger" />
-		) : isResubmission ? (
-			<History aria-hidden className="h-4 w-4 text-warning" />
-		) : (
-			<Check aria-hidden className="h-4 w-4 text-success" />
-		);
+	const [color, label, Icon] =
+		item.status === "error"
+			? (["red", "Error", X] as const)
+			: isResubmission
+				? (["yellow", "Re-subida", History] as const)
+				: (["green", "OK", Check] as const);
 	return (
-		<span className="group relative inline-flex">
-			{icon}
-			<span
-				role="tooltip"
-				className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden w-max max-w-64 -translate-x-1/2 rounded bg-ink px-2 py-1 text-xs font-normal whitespace-normal text-surface group-hover:block group-focus-within:block"
+		<Tooltip
+			label={statusTooltip(item, isResubmission)}
+			multiline
+			maw={256}
+			withArrow
+		>
+			<ThemeIcon
+				variant="transparent"
+				color={color}
+				size="sm"
+				role="img"
+				aria-label={label}
 			>
-				{statusTooltip(item, isResubmission)}
-			</span>
-		</span>
+				<Icon aria-hidden size={16} />
+			</ThemeIcon>
+		</Tooltip>
 	);
 }
 
 export function ImportLogList({ items }: { items: SourceItem[] }) {
 	const resubmitted = resubmittedIds(items);
 	const [selected, setSelected] = useState<SourceItem | null>(null);
+	// Kept apart from `selected` so the modal stays mounted: Mantine only returns focus on an opened→closed update.
+	const [opened, setOpened] = useState(false);
 
 	return (
-		<div>
+		<Stack gap={0}>
 			{items.map((item) => {
 				const { details } = item;
 				const ok = item.status !== "error";
 				return (
-					<button
+					<UnstyledButton
 						key={item.id}
-						type="button"
 						aria-haspopup="dialog"
-						onClick={() => setSelected(item)}
-						className="grid w-full grid-cols-[150px_20px_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.5fr)_auto] items-center gap-x-2 px-2 py-1 text-left hover:bg-sage-50"
+						onClick={() => {
+							setSelected(item);
+							setOpened(true);
+						}}
+						px="xs"
+						py={4}
 					>
-						<span className="font-mono text-xs text-sage-700">
-							{formatIsoLocal(item.created_at)}
-						</span>
-						{statusIcon(item, resubmitted.has(item.id))}
-						<span
-							className="truncate text-sm text-sage-800"
-							title={details.files[0] ?? "—"}
-						>
-							{details.files[0] ?? "—"}
-						</span>
-						<span className="truncate text-sm text-sage-700">
-							{typeLabel(details.sheet_type)}
-						</span>
-						{ok ? (
-							<span className="text-sm text-sage-700">
-								· {details.processed.toLocaleString("es-AR")} ok
-								{details.skipped > 0 &&
-									` · ${details.skipped.toLocaleString("es-AR")} omitidas`}
-							</span>
-						) : (
-							<span className="truncate text-sm text-danger">
-								· error: {details.error}
-							</span>
-						)}
-						<span
-							className="text-xs text-sage-700"
-							title={details.uploader_email ?? "—"}
-						>
-							por {emailLocal(details.uploader_email)}
-						</span>
-					</button>
+						<Group gap="xs" wrap="nowrap">
+							<Text ff="monospace" size="xs" c="dimmed" w={150} flex="none">
+								{formatIsoLocal(item.created_at)}
+							</Text>
+							{statusIcon(item, resubmitted.has(item.id))}
+							<Text
+								size="sm"
+								truncate
+								flex={1.2}
+								miw={0}
+								title={details.files[0] ?? "—"}
+							>
+								{details.files[0] ?? "—"}
+							</Text>
+							<Text size="sm" c="dimmed" truncate flex={0.8} miw={0}>
+								{typeLabel(details.sheet_type)}
+							</Text>
+							{ok ? (
+								<Text size="sm" c="dimmed" flex={1.5} miw={0}>
+									· {details.processed.toLocaleString("es-AR")} ok
+									{details.skipped > 0 &&
+										` · ${details.skipped.toLocaleString("es-AR")} omitidas`}
+								</Text>
+							) : (
+								<Text size="sm" c="red" truncate flex={1.5} miw={0}>
+									· error: {details.error}
+								</Text>
+							)}
+							<Text
+								size="xs"
+								c="dimmed"
+								flex="none"
+								title={details.uploader_email ?? "—"}
+							>
+								por {emailLocal(details.uploader_email)}
+							</Text>
+						</Group>
+					</UnstyledButton>
 				);
 			})}
-			{selected && (
-				<ImportDetailModal
-					item={selected}
-					subtitle={`${selected.details.files[0] ?? "—"} — ${formatIsoLocal(selected.created_at)} — ${typeLabel(selected.details.sheet_type)}`}
-					onClose={() => setSelected(null)}
-				/>
-			)}
-		</div>
+			<ImportDetailModal
+				opened={opened}
+				item={selected}
+				subtitle={
+					selected
+						? `${selected.details.files[0] ?? "—"} — ${formatIsoLocal(selected.created_at)} — ${typeLabel(selected.details.sheet_type)}`
+						: ""
+				}
+				onClose={() => setOpened(false)}
+			/>
+		</Stack>
 	);
 }

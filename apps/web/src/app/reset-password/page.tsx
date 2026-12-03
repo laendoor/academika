@@ -1,4 +1,5 @@
 "use client";
+import { Stack } from "@mantine/core";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
@@ -12,7 +13,7 @@ import { useResetPasswordForm } from "@/hooks/auth";
 
 function InvalidResetToken() {
 	return (
-		<AuthCard className="space-y-4 text-center">
+		<AuthCard>
 			<AuthHeader
 				title="Enlace inválido"
 				subtitle="El enlace de recuperación es inválido o expiró."
@@ -37,21 +38,23 @@ function ResetPasswordForm() {
 				title="Nueva contraseña"
 				subtitle="Ingresá tu nueva contraseña para Académika."
 			/>
-			<form action={handleAction} className="space-y-4">
-				<FormField
-					id="new_password"
-					name="new_password"
-					label="Nueva contraseña"
-					type="password"
-					required
-					autoComplete="new-password"
-				/>
-				<FormError error={error} />
-				<FormButton
-					pending={pending}
-					label="Guardar contraseña"
-					pendingLabel="Guardando..."
-				/>
+			<form action={handleAction}>
+				<Stack gap="md">
+					<FormField
+						id="new_password"
+						name="new_password"
+						label="Nueva contraseña"
+						type="password"
+						required
+						autoComplete="new-password"
+					/>
+					<FormError error={error} />
+					<FormButton
+						pending={pending}
+						label="Guardar contraseña"
+						pendingLabel="Guardando..."
+					/>
+				</Stack>
 			</form>
 		</AuthCard>
 	);

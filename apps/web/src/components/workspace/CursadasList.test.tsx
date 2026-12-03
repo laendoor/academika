@@ -1,7 +1,6 @@
 import {
 	act,
 	fireEvent,
-	render,
 	screen,
 	waitFor,
 	within,
@@ -21,6 +20,7 @@ import {
 	useSearchSuggestions,
 } from "@/hooks/workspace";
 import type { CursadaRow } from "@/lib/api/workspace";
+import { render } from "@/test-utils";
 
 vi.mock("@/hooks/workspace", () => ({
 	useCursadas: vi.fn(),
@@ -101,7 +101,7 @@ beforeEach(() => {
 });
 
 describe("CursadasList", () => {
-	it("el tab Historial presetea todos los estados menos inscripto", () => {
+	it("la vista Historial presetea todos los estados menos inscripto", () => {
 		render(<CursadasList />);
 
 		expect(useCursadasMock).toHaveBeenLastCalledWith(
@@ -111,10 +111,8 @@ describe("CursadasList", () => {
 		);
 	});
 
-	it("el tab Inscripciones presetea inscripto", () => {
-		render(<CursadasList />);
-
-		fireEvent.mouseDown(screen.getByRole("tab", { name: "Inscripciones" }));
+	it("la vista Inscripciones presetea inscripto", () => {
+		render(<CursadasList vista="inscripciones" />);
 
 		expect(useCursadasMock).toHaveBeenLastCalledWith(
 			expect.objectContaining({ estado_cursada: ["inscripto"] }),
@@ -177,22 +175,62 @@ describe("CursadasList", () => {
 		vi.useFakeTimers();
 		render(<CursadasList />);
 
-		fireEvent.change(screen.getByLabelText("Filtrar por materia"), {
-			target: { value: "anali" },
-		});
+		fireEvent.change(
+			screen.getByRole("combobox", { name: "Filtrar por materia" }),
+			{
+				target: { value: "anali" },
+			},
+		);
 		act(() => vi.advanceTimersByTime(300));
 		expect(useCursadasMock).toHaveBeenLastCalledWith(
 			expect.objectContaining({ materia: "anali" }),
 		);
 
-		fireEvent.change(screen.getByLabelText("Filtrar por alumno"), {
-			target: { value: "luci" },
-		});
+		fireEvent.change(
+			screen.getByRole("combobox", { name: "Filtrar por alumno" }),
+			{
+				target: { value: "luci" },
+			},
+		);
 		act(() => vi.advanceTimersByTime(300));
 		expect(useCursadasMock).toHaveBeenLastCalledWith(
 			expect.objectContaining({ materia: "anali", alumno: "luci" }),
 		);
 		vi.useRealTimers();
+	});
+
+	it("elegir una sugerencia escribe su término, no su label", () => {
+		useSearchSuggestionsMock.mockImplementation((_search, q) =>
+			q
+				? [
+						{
+							id: "a1",
+							label: "Núñez, Lucía · DNI 33333333",
+							term: "Núñez Lucía",
+						},
+					]
+				: [],
+		);
+		render(<CursadasList />);
+		const input = screen.getByRole("combobox", { name: "Filtrar por alumno" });
+
+		fireEvent.change(input, { target: { value: "lu" } });
+		fireEvent.click(screen.getByText("Núñez, Lucía · DNI 33333333"));
+
+		expect(input).toHaveValue("Núñez Lucía");
+	});
+
+	it("la cruz limpia el filtro", () => {
+		render(<CursadasList />);
+		const input = screen.getByRole("combobox", { name: "Filtrar por alumno" });
+		expect(
+			screen.queryByRole("button", { name: "Limpiar filtro" }),
+		).not.toBeInTheDocument();
+
+		fireEvent.change(input, { target: { value: "gar" } });
+		fireEvent.click(screen.getByRole("button", { name: "Limpiar filtro" }));
+
+		expect(input).toHaveValue("");
 	});
 
 	it("cada filtro llega al hook", () => {
@@ -224,14 +262,24 @@ describe("CursadasList", () => {
 			expect.objectContaining({ tipo_cursada: "regular" }),
 		);
 
-		fireEvent.change(screen.getByLabelText("Filtrar por alumno"), {
-			target: { value: "gar" },
-		});
-		fireEvent.change(screen.getByLabelText("Filtrar por materia"), {
-			target: { value: "ayed" },
-		});
-		expect(screen.getByLabelText("Filtrar por alumno")).toHaveValue("gar");
-		expect(screen.getByLabelText("Filtrar por materia")).toHaveValue("ayed");
+		fireEvent.change(
+			screen.getByRole("combobox", { name: "Filtrar por alumno" }),
+			{
+				target: { value: "gar" },
+			},
+		);
+		fireEvent.change(
+			screen.getByRole("combobox", { name: "Filtrar por materia" }),
+			{
+				target: { value: "ayed" },
+			},
+		);
+		expect(
+			screen.getByRole("combobox", { name: "Filtrar por alumno" }),
+		).toHaveValue("gar");
+		expect(
+			screen.getByRole("combobox", { name: "Filtrar por materia" }),
+		).toHaveValue("ayed");
 	});
 
 	it("el select de estado pisa el preset del tab", () => {

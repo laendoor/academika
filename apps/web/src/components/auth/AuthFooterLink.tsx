@@ -1,3 +1,4 @@
+import { Anchor, Text } from "@mantine/core";
 import type { ReactNode } from "react";
 
 export function AuthFooterLink({
@@ -8,13 +9,8 @@ export function AuthFooterLink({
 	children: ReactNode;
 }) {
 	return (
-		<p className="text-center text-sm text-sage-700">
-			<a
-				href={href}
-				className="text-accent-700 underline hover:text-accent-800"
-			>
-				{children}
-			</a>
-		</p>
+		<Text ta="center" size="sm">
+			<Anchor href={href}>{children}</Anchor>
+		</Text>
 	);
 }

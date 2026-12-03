@@ -1,9 +1,10 @@
 "use client";
-import { Modal } from "@/components/ui/Modal";
-import { Table, Tbody, Th } from "@/components/ui/Table";
+import { Alert, Group, Loader, Modal, Table, Text, Title } from "@mantine/core";
+
 import type { PlanDetail } from "@/lib/api/workspace";
 
 interface PlanDetailModalProps {
+	opened: boolean;
 	detail: PlanDetail | null;
 	loading: boolean;
 	error?: string;
@@ -13,6 +14,7 @@ interface PlanDetailModalProps {
 }
 
 export function PlanDetailModal({
+	opened,
 	detail,
 	loading,
 	error,
@@ -21,65 +23,77 @@ export function PlanDetailModal({
 	onClose,
 }: PlanDetailModalProps) {
 	return (
-		<Modal title={detail?.nombre ?? "Detalle del plan"} onClose={onClose}>
-			{loading && <p className="text-sm text-sage-700">Cargando…</p>}
-			{error && (
-				<p className="text-sm text-danger" role="alert">
-					{error}
-				</p>
+		<Modal
+			opened={opened}
+			onClose={onClose}
+			size="xl"
+			// The title takes the initial focus so screen readers announce it on open.
+			title={
+				<Text span inherit data-autofocus tabIndex={-1}>
+					{detail?.nombre ?? "Detalle del plan"}
+				</Text>
+			}
+			closeButtonProps={{ "aria-label": "Cerrar detalle" }}
+		>
+			{loading && (
+				<Group gap="xs">
+					<Loader size="xs" />
+					<Text size="sm" c="dimmed">
+						Cargando…
+					</Text>
+				</Group>
 			)}
+			{error && <Alert color="red">{error}</Alert>}
 			{detail && (
 				<>
-					<p className="text-sm text-sage-700">
+					<Text size="sm" c="dimmed">
 						{detail.carrera_nombre} · Plan {detail.anio} ·{" "}
 						{detail.nivel ? (nivelLabels[detail.nivel] ?? detail.nivel) : "—"} ·{" "}
 						{detail.vigente ? "vigente" : "no vigente"}
-					</p>
+					</Text>
 
-					<h3 className="mt-3 text-sm font-medium text-sage-800">
+					<Title order={3} size="h6" mt="md" mb="xs">
 						Materias ({detail.materias.length})
-					</h3>
+					</Title>
 					{detail.materias.length > 0 ? (
-						<Table>
-							<thead>
-								<tr>
-									<Th>Código</Th>
-									<Th>Sigla</Th>
-									<Th>Nombre</Th>
-									<Th>Créditos</Th>
-									<Th>Núcleo</Th>
-									<Th>Hs/sem</Th>
-									<Th>Hs tot</Th>
-								</tr>
-							</thead>
-							<Tbody>
-								{detail.materias.map((m) => (
-									<tr key={m.id} className="bg-white">
-										<td className="px-4 py-3 text-sage-700">{m.codigo}</td>
-										<td className="px-4 py-3 text-sage-700">
-											{m.sigla ?? "—"}
-										</td>
-										<td className="px-4 py-3 text-sage-800">{m.nombre}</td>
-										<td className="px-4 py-3 text-sage-700">
-											{m.creditos?.toString() ?? "—"}
-										</td>
-										<td className="px-4 py-3 text-sage-700">
-											{m.nucleo ? (nucleoLabels[m.nucleo] ?? m.nucleo) : "—"}
-										</td>
-										<td className="px-4 py-3 text-sage-700">
-											{m.horas_semanales?.toString() ?? "—"}
-										</td>
-										<td className="px-4 py-3 text-sage-700">
-											{m.carga_horaria_total?.toString() ?? "—"}
-										</td>
-									</tr>
-								))}
-							</Tbody>
-						</Table>
+						<Table.ScrollContainer minWidth={640}>
+							<Table>
+								<Table.Thead>
+									<Table.Tr>
+										<Table.Th>Código</Table.Th>
+										<Table.Th>Sigla</Table.Th>
+										<Table.Th>Nombre</Table.Th>
+										<Table.Th>Créditos</Table.Th>
+										<Table.Th>Núcleo</Table.Th>
+										<Table.Th>Hs/sem</Table.Th>
+										<Table.Th>Hs tot</Table.Th>
+									</Table.Tr>
+								</Table.Thead>
+								<Table.Tbody>
+									{detail.materias.map((m) => (
+										<Table.Tr key={m.id}>
+											<Table.Td>{m.codigo}</Table.Td>
+											<Table.Td>{m.sigla ?? "—"}</Table.Td>
+											<Table.Td>{m.nombre}</Table.Td>
+											<Table.Td>{m.creditos?.toString() ?? "—"}</Table.Td>
+											<Table.Td>
+												{m.nucleo ? (nucleoLabels[m.nucleo] ?? m.nucleo) : "—"}
+											</Table.Td>
+											<Table.Td>
+												{m.horas_semanales?.toString() ?? "—"}
+											</Table.Td>
+											<Table.Td>
+												{m.carga_horaria_total?.toString() ?? "—"}
+											</Table.Td>
+										</Table.Tr>
+									))}
+								</Table.Tbody>
+							</Table>
+						</Table.ScrollContainer>
 					) : (
-						<p className="mt-1 text-sm text-sage-700">
+						<Text size="sm" c="dimmed">
 							Este plan no tiene materias vinculadas.
-						</p>
+						</Text>
 					)}
 				</>
 			)}

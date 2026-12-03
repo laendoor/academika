@@ -1,6 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-
 import {
 	formatIsoLocal,
 	ImportLogList,
@@ -8,6 +7,7 @@ import {
 	resubmittedIds,
 } from "@/components/admin/ImportLogList";
 import type { SourceItem } from "@/lib/api/sources";
+import { render } from "@/test-utils";
 
 function makeSource(overrides: Partial<SourceItem> = {}): SourceItem {
 	return {
@@ -90,8 +90,8 @@ describe("ImportLogList", () => {
 		expect(screen.getAllByText("por lean", { exact: false })).toHaveLength(2);
 	});
 
-	it("muestra el error en vez de conteos y unifica el icono de re-subida", () => {
-		const { container } = render(
+	it("muestra el error en vez de conteos y unifica el icono de re-subida", async () => {
+		render(
 			<ImportLogList
 				items={[
 					makeSource({ id: "nueva", created_at: "2026-10-12T14:32:08" }),
@@ -114,21 +114,25 @@ describe("ImportLogList", () => {
 		);
 
 		expect(screen.getByText("· error: tipo desconocido")).toBeInTheDocument();
-		const tips = [...container.querySelectorAll('[role="tooltip"]')].map(
-			(el) => el.textContent,
+
+		const resubida = screen.getByRole("img", { name: "Re-subida" });
+		fireEvent.mouseEnter(resubida);
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("Re-subida");
+		fireEvent.mouseLeave(resubida);
+
+		fireEvent.mouseEnter(screen.getByRole("img", { name: "Error" }));
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+			"tipo desconocido",
 		);
-		expect(tips.some((t) => t?.includes("Re-subida"))).toBe(true);
-		expect(tips.some((t) => t?.includes("tipo desconocido"))).toBe(true);
 		expect(screen.getByText("por —", { exact: false })).toBeInTheDocument();
 	});
 
-	it("tooltip de ok explica conteos", () => {
-		const { container } = render(
-			<ImportLogList items={[makeSource({ id: "1" })]} />,
-		);
-		const tip = container.querySelector('[role="tooltip"]')?.textContent;
-		expect(tip).toContain("OK");
-		expect(tip).toContain("omitidas");
+	it("tooltip de ok explica conteos", async () => {
+		render(<ImportLogList items={[makeSource({ id: "1" })]} />);
+		fireEvent.mouseEnter(screen.getByRole("img", { name: "OK" }));
+		const tip = await screen.findByRole("tooltip");
+		expect(tip).toHaveTextContent("OK");
+		expect(tip).toHaveTextContent("omitidas");
 	});
 
 	it("fila con fecha del WS (formato Python) se renderiza sin reventar", () => {
@@ -173,11 +177,26 @@ describe("ImportLogList modal", () => {
 	it("cierra con Escape y con el botón", () => {
 		openRow(makeSource({ id: "1" }));
 		expect(screen.getByRole("dialog")).toBeInTheDocument();
-		fireEvent.keyDown(document, { key: "Escape" });
+		fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
 		fireEvent.click(screen.getByRole("button", { name: /alumnos.csv/ }));
 		fireEvent.click(screen.getByRole("button", { name: "Cerrar detalle" }));
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+	});
+
+	it("enfoca el título al abrir y devuelve el foco a la fila al cerrar", async () => {
+		render(<ImportLogList items={[makeSource({ id: "1" })]} />);
+		const row = screen.getByRole("button", { name: /alumnos.csv/ });
+		row.focus();
+		fireEvent.click(row);
+		await waitFor(() =>
+			expect(
+				screen.getByRole("heading", { name: /alumnos.csv/ }),
+			).toHaveFocus(),
+		);
+
+		fireEvent.click(screen.getByRole("button", { name: "Cerrar detalle" }));
+		await waitFor(() => expect(row).toHaveFocus());
 	});
 });

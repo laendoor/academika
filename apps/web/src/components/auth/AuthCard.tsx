@@ -1,15 +1,12 @@
+import { Center, Stack } from "@mantine/core";
 import type { ReactNode } from "react";
 
-export function AuthCard({
-	children,
-	className = "space-y-6",
-}: {
-	children: ReactNode;
-	className?: string;
-}) {
+export function AuthCard({ children }: { children: ReactNode }) {
 	return (
-		<div className="flex min-h-full items-center justify-center px-4">
-			<div className={`w-full max-w-sm ${className}`}>{children}</div>
-		</div>
+		<Center mih="100dvh" px="md">
+			<Stack w="100%" maw={384} gap="lg">
+				{children}
+			</Stack>
+		</Center>
 	);
 }

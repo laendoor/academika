@@ -1,9 +1,10 @@
+import { Box } from "@mantine/core";
 import { ImportPlanillas } from "@/components/admin/ImportPlanillas";
 
 export default function AdminImportarPage() {
 	return (
-		<div className="p-8">
+		<Box p="xl">
 			<ImportPlanillas />
-		</div>
+		</Box>
 	);
 }

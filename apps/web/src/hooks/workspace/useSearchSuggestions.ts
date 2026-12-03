@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
 
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useDebouncedValue } from "@mantine/hooks";
+import { useEffect, useState } from "react";
 import type { ApiResult } from "@/lib/api/client";
 import type { SearchHit } from "@/lib/api/search";
 
@@ -12,7 +12,7 @@ export function useSearchSuggestions(
 	search: (q: string) => Promise<ApiResult<SearchHit[]>>,
 	term: string,
 ): SearchHit[] {
-	const debounced = useDebouncedValue(term);
+	const [debounced] = useDebouncedValue(term, 300);
 	const [hits, setHits] = useState<SearchHit[]>(NO_HITS);
 
 	useEffect(() => {

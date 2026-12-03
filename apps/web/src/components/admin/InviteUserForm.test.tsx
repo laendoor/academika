@@ -1,9 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
 import { InviteUserForm } from "@/components/admin/InviteUserForm";
 import { useInviteUser } from "@/hooks/admin";
 import type { LookupOption } from "@/lib/api/lookups";
+import { render } from "@/test-utils";
 
 vi.mock("@/hooks/admin", () => ({ useInviteUser: vi.fn() }));
 
@@ -58,10 +58,10 @@ describe("InviteUserForm", () => {
 
 		render(<InviteUserForm roles={ROLES} />);
 
-		fireEvent.change(screen.getByLabelText("Email"), {
+		fireEvent.change(screen.getByRole("textbox", { name: "Email" }), {
 			target: { value: "nuevo@unq.edu.ar" },
 		});
-		fireEvent.change(screen.getByLabelText("Rol"), {
+		fireEvent.change(screen.getByRole("combobox", { name: "Rol" }), {
 			target: { value: "docente" },
 		});
 
@@ -103,8 +103,8 @@ describe("InviteUserForm", () => {
 
 		render(<InviteUserForm roles={ROLES} />);
 
-		expect(screen.getByLabelText("Email")).toBeDisabled();
-		expect(screen.getByLabelText("Rol")).toBeDisabled();
+		expect(screen.getByRole("textbox", { name: "Email" })).toBeDisabled();
+		expect(screen.getByRole("combobox", { name: "Rol" })).toBeDisabled();
 		expect(screen.getByRole("button", { name: "Invitando..." })).toBeDisabled();
 	});
 });

@@ -1,8 +1,15 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
-
-import { Pagination } from "@/components/ui/Pagination";
-import { Table, Tbody, Th } from "@/components/ui/Table";
+import {
+	Alert,
+	Anchor,
+	Group,
+	NativeSelect,
+	Stack,
+	Table,
+	Text,
+} from "@mantine/core";
+import { useEffect, useRef, useState } from "react";
+import { ListPagination } from "@/components/ListPagination";
 import { PlanDetailModal } from "@/components/workspace/PlanDetailModal";
 import { usePlanes } from "@/hooks/workspace";
 import type { LookupOption } from "@/lib/api/lookups";
@@ -10,9 +17,9 @@ import * as lookups from "@/lib/api/lookups";
 import { toLabels } from "@/lib/api/lookups";
 import type { CarreraOption, PlanDetail, PlanRow } from "@/lib/api/workspace";
 import * as workspace from "@/lib/api/workspace";
+import { HEADER_HEIGHT } from "@/lib/constants";
 
 const PAGE_SIZE = 20;
-
 export function PlanesList() {
 	const [skip, setSkip] = useState(0);
 	const [carreraId, setCarreraId] = useState("");
@@ -49,11 +56,8 @@ export function PlanesList() {
 	const nivelLabels = toLabels(niveles);
 	const nucleoLabels = toLabels(nucleos);
 
-	const closeDetail = useCallback(() => {
-		setSelected(false);
-		setDetail(null);
-		setDetailError(undefined);
-	}, []);
+	// Detail stays until the next open so the closing transition keeps its content.
+	const closeDetail = () => setSelected(false);
 
 	async function openDetail(plan: PlanRow) {
 		const id = ++requestId.current;
@@ -69,94 +73,82 @@ export function PlanesList() {
 	}
 
 	return (
-		<div className="p-8">
-			<h2 className="mb-4 text-lg font-medium text-sage-800">
-				Planes de estudio
-			</h2>
-
-			<div className="mb-4 flex gap-4">
-				<select
+		<Stack p="xl" gap="md">
+			<Group>
+				<NativeSelect
 					aria-label="Filtrar por carrera"
 					value={carreraId}
 					onChange={(e) => {
-						setCarreraId(e.target.value);
+						setCarreraId(e.currentTarget.value);
 						setSkip(0);
 					}}
-					className="rounded border border-sage-200 px-3 py-1.5 text-sm text-sage-800"
-				>
-					<option value="">Todas las carreras</option>
-					{carreras.map((c) => (
-						<option key={c.id} value={c.id}>
-							{c.nombre}
-						</option>
-					))}
-				</select>
-			</div>
+					data={[
+						{ value: "", label: "Todas las carreras" },
+						...carreras.map((c) => ({ value: c.id, label: c.nombre })),
+					]}
+				/>
+			</Group>
 
-			{error && (
-				<div className="mb-4 rounded border border-danger/20 bg-danger/10 p-3 text-sm text-danger">
-					{error}
-				</div>
-			)}
+			{error && <Alert color="red">{error}</Alert>}
 
-			<Table>
-				<thead>
-					<tr>
-						<Th>Nombre</Th>
-						<Th>Carrera</Th>
-						<Th>Año</Th>
-						<Th>Nivel</Th>
-						<Th>Vigente</Th>
-					</tr>
-				</thead>
-				<Tbody>
+			<Table highlightOnHover stickyHeader stickyHeaderOffset={HEADER_HEIGHT}>
+				<Table.Thead>
+					<Table.Tr>
+						<Table.Th>Nombre</Table.Th>
+						<Table.Th>Carrera</Table.Th>
+						<Table.Th>Año</Table.Th>
+						<Table.Th>Nivel</Table.Th>
+						<Table.Th>Vigente</Table.Th>
+					</Table.Tr>
+				</Table.Thead>
+				<Table.Tbody>
 					{items.map((item) => (
-						<tr key={item.id} className="bg-white">
-							<td className="px-4 py-3">
-								<button
+						<Table.Tr key={item.id}>
+							<Table.Td>
+								<Anchor
+									component="button"
 									type="button"
+									size="sm"
 									aria-haspopup="dialog"
 									onClick={() => openDetail(item)}
-									className="text-sage-800 underline decoration-sage-300 underline-offset-2 hover:decoration-sage-600"
 								>
 									{item.nombre}
-								</button>
-							</td>
-							<td className="px-4 py-3 text-sage-700">{item.carrera_nombre}</td>
-							<td className="px-4 py-3 text-sage-700">{item.anio}</td>
-							<td className="px-4 py-3 text-sage-700">
+								</Anchor>
+							</Table.Td>
+							<Table.Td>{item.carrera_nombre}</Table.Td>
+							<Table.Td>{item.anio}</Table.Td>
+							<Table.Td>
 								{item.nivel ? (nivelLabels[item.nivel] ?? item.nivel) : "—"}
-							</td>
-							<td className="px-4 py-3 text-sage-700">
-								{item.vigente ? "Sí" : "No"}
-							</td>
-						</tr>
+							</Table.Td>
+							<Table.Td>{item.vigente ? "Sí" : "No"}</Table.Td>
+						</Table.Tr>
 					))}
-				</Tbody>
+				</Table.Tbody>
 			</Table>
 
 			{total === 0 && !loading && !error && (
-				<p className="mt-4 text-sm text-sage-700">Sin planes.</p>
+				<Text size="sm" c="dimmed">
+					Sin planes.
+				</Text>
 			)}
 
-			<Pagination
+			<ListPagination
 				skip={skip}
 				total={total}
 				pageSize={PAGE_SIZE}
 				loading={loading}
-				onChange={setSkip}
+				onSkip={setSkip}
 			/>
 
-			{selected && (
-				<PlanDetailModal
-					detail={detail}
-					loading={detailLoading}
-					error={detailError}
-					nivelLabels={nivelLabels}
-					nucleoLabels={nucleoLabels}
-					onClose={closeDetail}
-				/>
-			)}
-		</div>
+			<PlanDetailModal
+				opened={selected}
+				detail={detail}
+				loading={detailLoading}
+				error={detailError}
+				nivelLabels={nivelLabels}
+				nucleoLabels={nucleoLabels}
+				onClose={closeDetail}
+			/>
+		</Stack>
 	);
 }

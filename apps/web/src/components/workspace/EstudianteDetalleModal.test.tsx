@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EstudianteDetalleModal } from "@/components/workspace/EstudianteDetalleModal";
 import { useEstudianteDetalle } from "@/hooks/workspace";
+import { render } from "@/test-utils";
 
 vi.mock("@/hooks/workspace", () => ({ useEstudianteDetalle: vi.fn() }));
 
@@ -16,7 +17,7 @@ const LABELS = {
 };
 
 function renderModal() {
-	render(<EstudianteDetalleModal alumnoId="a1" {...LABELS} />);
+	render(<EstudianteDetalleModal opened alumnoId="a1" {...LABELS} />);
 }
 
 beforeEach(() => {
@@ -37,6 +38,20 @@ describe("EstudianteDetalleModal", () => {
 			screen.getByRole("dialog", { name: "Detalle del estudiante" }),
 		).toBeInTheDocument();
 		expect(screen.getByText("Cargando…")).toBeInTheDocument();
+	});
+
+	it("enfoca el título al abrir para que se anuncie", async () => {
+		useEstudianteDetalleMock.mockReturnValue({
+			detail: null,
+			loading: true,
+			error: undefined,
+		});
+
+		renderModal();
+
+		await waitFor(() =>
+			expect(screen.getByText("Detalle del estudiante")).toHaveFocus(),
+		);
 	});
 
 	it("muestra el error sin detalle", () => {
