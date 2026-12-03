@@ -1,6 +1,10 @@
 import { type ApiResult, get } from "./client";
 
-export type ParamSource = "alumnos" | "carreras" | "estado_academico";
+export type ParamSource =
+	| "alumnos"
+	| "carreras"
+	| "estado_academico"
+	| "planes";
 
 export interface MetricaParam {
 	name: string;
@@ -8,6 +12,8 @@ export interface MetricaParam {
 	required: boolean;
 	options: string[];
 	multiple: boolean;
+	/** Most values a `multiple` param takes, when capped. */
+	max_values: number | null;
 	source: ParamSource | null;
 }
 
