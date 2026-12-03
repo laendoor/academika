@@ -1,4 +1,5 @@
 "use client";
+import { Stack } from "@mantine/core";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
@@ -21,7 +22,7 @@ function isTokenValid(token: string): boolean {
 
 function InvalidInviteToken() {
 	return (
-		<AuthCard className="space-y-4 text-center">
+		<AuthCard>
 			<AuthHeader
 				title="Enlace inválido"
 				subtitle="El enlace de invitación es inválido o expiró."
@@ -46,29 +47,31 @@ function RegisterForm() {
 				title="Crear cuenta"
 				subtitle="Elegí una contraseña para acceder a Académika."
 			/>
-			<form action={handleAction} className="space-y-4">
-				<FormField
-					id="password"
-					name="password"
-					label="Contraseña"
-					type="password"
-					required
-					autoComplete="new-password"
-				/>
-				<FormField
-					id="confirm_password"
-					name="confirm_password"
-					label="Repetir contraseña"
-					type="password"
-					required
-					autoComplete="new-password"
-				/>
-				<FormError error={error} />
-				<FormButton
-					pending={pending}
-					label="Crear cuenta"
-					pendingLabel="Creando cuenta..."
-				/>
+			<form action={handleAction}>
+				<Stack gap="md">
+					<FormField
+						id="password"
+						name="password"
+						label="Contraseña"
+						type="password"
+						required
+						autoComplete="new-password"
+					/>
+					<FormField
+						id="confirm_password"
+						name="confirm_password"
+						label="Repetir contraseña"
+						type="password"
+						required
+						autoComplete="new-password"
+					/>
+					<FormError error={error} />
+					<FormButton
+						pending={pending}
+						label="Crear cuenta"
+						pendingLabel="Creando cuenta..."
+					/>
+				</Stack>
 			</form>
 		</AuthCard>
 	);

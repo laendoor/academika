@@ -1,27 +1,18 @@
-import { Group, Panel, Separator } from "react-resizable-panels";
+import { AppShell, AppShellHeader, AppShellMain } from "@mantine/core";
 
-import { ChatPanel } from "@/components/workspace/ChatPanel";
-import { SourcesPanel } from "@/components/workspace/SourcesPanel";
-import { StudioPanel } from "@/components/workspace/StudioPanel";
+import { SiteHeader } from "@/components/SiteHeader";
+import { WorkspacePanels } from "@/components/workspace/WorkspacePanels";
+import { HEADER_HEIGHT } from "@/lib/constants";
 
 export default function WorkspaceLayout() {
 	return (
-		<Group orientation="horizontal" className="flex-1">
-			<Panel defaultSize={30} minSize={20}>
-				<div className="h-full overflow-y-auto border-r border-sage-200">
-					<SourcesPanel />
-				</div>
-			</Panel>
-			<Separator className="w-1 bg-transparent transition-colors hover:bg-sage-300" />
-			<Panel defaultSize={40} minSize={25}>
-				<ChatPanel />
-			</Panel>
-			<Separator className="w-1 bg-transparent transition-colors hover:bg-sage-300" />
-			<Panel defaultSize={30} minSize={20}>
-				<div className="h-full overflow-y-auto border-l border-sage-200">
-					<StudioPanel />
-				</div>
-			</Panel>
-		</Group>
+		<AppShell header={{ height: HEADER_HEIGHT }}>
+			<AppShellHeader bg="gray.1">
+				<SiteHeader />
+			</AppShellHeader>
+			<AppShellMain h="100dvh">
+				<WorkspacePanels />
+			</AppShellMain>
+		</AppShell>
 	);
 }

@@ -3,6 +3,8 @@ export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION ?? "dev";
 export const APP_SHA = process.env.NEXT_PUBLIC_APP_SHA ?? "dev";
 export const IS_PRODUCTION = process.env.NODE_ENV === "production";
 export const ADMIN_ROLE = "admin";
+// AppShell header height; sticky table headers sit right below it.
+export const HEADER_HEIGHT = 56;
 
 export function buildWsUrl(location: {
 	protocol: string;

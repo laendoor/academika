@@ -1,4 +1,5 @@
 "use client";
+import { Stack } from "@mantine/core";
 
 import { AuthCard } from "@/components/auth/AuthCard";
 import { AuthFooterLink } from "@/components/auth/AuthFooterLink";
@@ -10,7 +11,7 @@ import { useForgotPasswordForm } from "@/hooks/auth";
 
 function EmailSentConfirmation() {
 	return (
-		<AuthCard className="space-y-4 text-center">
+		<AuthCard>
 			<AuthHeader
 				title="Revisá tu email"
 				subtitle="Si existe una cuenta asociada a ese email, te enviamos un enlace para restablecer tu contraseña."
@@ -31,22 +32,24 @@ export default function ForgotPasswordPage() {
 				title="Recuperar contraseña"
 				subtitle="Ingresá tu email UNQ y te enviamos un enlace de recuperación."
 			/>
-			<form action={handleAction} className="space-y-4">
-				<FormField
-					id="email"
-					name="email"
-					label="Email"
-					type="email"
-					required
-					autoComplete="email"
-					placeholder="usuario@unq.edu.ar"
-				/>
-				<FormError error={error} />
-				<FormButton
-					pending={pending}
-					label="Enviar enlace"
-					pendingLabel="Enviando..."
-				/>
+			<form action={handleAction}>
+				<Stack gap="md">
+					<FormField
+						id="email"
+						name="email"
+						label="Email"
+						type="email"
+						required
+						autoComplete="email"
+						placeholder="usuario@unq.edu.ar"
+					/>
+					<FormError error={error} />
+					<FormButton
+						pending={pending}
+						label="Enviar enlace"
+						pendingLabel="Enviando..."
+					/>
+				</Stack>
 			</form>
 			<AuthFooterLink href="/login">Volver al inicio de sesión</AuthFooterLink>
 		</AuthCard>

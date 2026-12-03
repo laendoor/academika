@@ -1,8 +1,7 @@
 import { decodeJwt } from "jose";
 import { cookies } from "next/headers";
-import Link from "next/link";
 
-import { ADMIN_ROLE } from "@/lib/constants";
+import { SiteHeaderBar } from "@/components/SiteHeaderBar";
 import { ACCESS_TOKEN } from "@/lib/cookies";
 
 export async function SiteHeader() {
@@ -18,37 +17,5 @@ export async function SiteHeader() {
 		} catch {} // ponytail: proxy already verified the token; decode failure = render without user
 	}
 
-	return (
-		<header className="flex items-center justify-between bg-ink px-6 py-3">
-			<Link href="/workspace" className="text-sm font-semibold text-surface">
-				Académika
-			</Link>
-
-			{email && role && (
-				<nav className="flex items-center gap-6">
-					<Link
-						href="/workspace"
-						className="text-sm text-sage-300 hover:text-white"
-					>
-						Workspace
-					</Link>
-					{role === ADMIN_ROLE && (
-						<Link
-							href="/admin"
-							className="text-sm text-sage-300 hover:text-white"
-						>
-							Admin
-						</Link>
-					)}
-					<span className="text-sm text-sage-400">{email}</span>
-					<a
-						href="/api/auth/signout"
-						className="text-sm text-sage-300 underline hover:text-white"
-					>
-						Salir
-					</a>
-				</nav>
-			)}
-		</header>
-	);
+	return <SiteHeaderBar email={email} role={role} />;
 }

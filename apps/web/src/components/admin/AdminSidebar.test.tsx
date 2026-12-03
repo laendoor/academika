@@ -1,52 +1,35 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import { render } from "@/test-utils";
 
-vi.mock("next/navigation", () => ({
-	usePathname: () => "/admin/estudiantes",
-}));
+const pathname = vi.hoisted(() => ({ value: "/admin/materias" }));
+vi.mock("next/navigation", () => ({ usePathname: () => pathname.value }));
 
 describe("AdminSidebar", () => {
-	it("muestra las secciones y links de navegación", () => {
+	it("muestra los cuatro destinos de admin", () => {
 		render(<AdminSidebar />);
 
-		expect(screen.getByText("Datos Académicos")).toBeInTheDocument();
-		expect(screen.getByText("Sistema")).toBeInTheDocument();
-		expect(screen.getByRole("link", { name: "Estudiantes" })).toHaveAttribute(
-			"href",
-			"/admin/estudiantes",
-		);
-		expect(screen.getByRole("link", { name: "Materias" })).toHaveAttribute(
-			"href",
-			"/admin/materias",
-		);
-		expect(
-			screen.getByRole("link", { name: "Cursadas e Inscripciones" }),
-		).toHaveAttribute("href", "/admin/cursadas");
-		expect(screen.getByRole("link", { name: "Planes" })).toHaveAttribute(
-			"href",
-			"/admin/planes",
-		);
-		expect(screen.getByRole("link", { name: "Usuarios" })).toHaveAttribute(
-			"href",
-			"/admin/usuarios",
-		);
-		expect(
-			screen.getByRole("link", { name: "Importar Datos" }),
-		).toHaveAttribute("href", "/admin/importar");
-		expect(
-			screen.queryByRole("link", { name: "Ver Datos Importados" }),
-		).not.toBeInTheDocument();
+		for (const [name, href] of [
+			["Datos académicos", "/admin/estudiantes"],
+			["Importar datos", "/admin/importar"],
+			["Usuarios", "/admin/usuarios"],
+			["Configuración", "/admin/settings"],
+		]) {
+			expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
+		}
 	});
 
-	it("resalta el link activo según el pathname", () => {
+	it("marca Datos académicos activo en cualquiera de sus tablas", () => {
 		render(<AdminSidebar />);
 
-		const active = screen.getByRole("link", { name: "Estudiantes" });
-		expect(active.className).toContain("bg-accent-100");
-		const inactive = screen.getByRole("link", { name: "Materias" });
-		expect(inactive.className).not.toContain("bg-accent-100");
+		expect(
+			screen.getByRole("link", { name: "Datos académicos" }),
+		).toHaveAttribute("data-active");
+		expect(screen.getByRole("link", { name: "Usuarios" })).not.toHaveAttribute(
+			"data-active",
+		);
 	});
 
 	it("muestra la versión y el sha (dev en local)", () => {
