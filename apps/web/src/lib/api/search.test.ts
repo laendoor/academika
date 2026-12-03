@@ -19,7 +19,14 @@ describe("lib/api/search", () => {
 	});
 
 	it("searchAlumnos pega en el BFF de alumnos con q urlencodeado", async () => {
-		const hits = [{ id: "a1", label: "Núñez, Lucía", term: "Núñez Lucía" }];
+		const hits = [
+			{
+				id: "a1",
+				label: "Núñez, Lucía",
+				term: "Núñez Lucía",
+				code: "33333333",
+			},
+		];
 		vi.mocked(fetch).mockResolvedValue(jsonResponse(hits));
 
 		const result = await searchAlumnos("Núñez");

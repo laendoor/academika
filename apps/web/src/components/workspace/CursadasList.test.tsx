@@ -207,6 +207,7 @@ describe("CursadasList", () => {
 							id: "a1",
 							label: "Núñez, Lucía · DNI 33333333",
 							term: "Núñez Lucía",
+							code: "33333333",
 						},
 					]
 				: [],

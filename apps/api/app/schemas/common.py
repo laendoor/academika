@@ -14,3 +14,4 @@ class SearchHitResponse(BaseModel):
     id: uuid.UUID
     label: str
     term: str
+    code: str | None = None  # alumno DNI, what the metrics take; materias leave it out until a client needs it

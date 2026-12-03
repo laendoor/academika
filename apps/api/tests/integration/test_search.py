@@ -25,6 +25,7 @@ async def test_search_alumnos_ignores_accents_case_and_enye(auth_client: AsyncCl
         assert len(hits) == 1, q
         assert hits[0]["label"] == "Núñez, Lucía · DNI 33333333"
         assert hits[0]["term"] == "Núñez Lucía"
+        assert hits[0]["code"] == "33333333"
 
 
 @pytest.mark.asyncio
