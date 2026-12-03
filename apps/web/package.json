@@ -12,6 +12,8 @@
 		"test:watch": "vitest"
 	},
 	"dependencies": {
+		"@mantine/core": "9.8.3",
+		"@mantine/hooks": "9.8.3",
 		"jose": "^6.2.17",
 		"lucide-react": "1.74.0",
 		"next": "16.4.6",

@@ -1,6 +1,11 @@
+import "@mantine/core/styles.css";
+import "./globals.css";
+
+import { MantineProvider, mantineHtmlProps } from "@mantine/core";
 import type { Metadata } from "next";
 import { JetBrains_Mono, Libre_Franklin } from "next/font/google";
-import "./globals.css";
+
+import { theme } from "@/theme";
 
 const libreFranklin = Libre_Franklin({
 	variable: "--font-libre-franklin",
@@ -25,10 +30,15 @@ export default function RootLayout({
 	return (
 		<html
 			lang="es"
-			className={`${libreFranklin.variable} ${jetbrainsMono.variable} h-full antialiased`}
-			suppressHydrationWarning
+			className={`${libreFranklin.variable} ${jetbrainsMono.variable}`}
+			{...mantineHtmlProps}
 		>
-			<body className="min-h-full flex flex-col">{children}</body>
+			<body>
+				{/* No dark mode (ADR-008): the OS scheme is ignored. */}
+				<MantineProvider theme={theme} forceColorScheme="light">
+					{children}
+				</MantineProvider>
+			</body>
 		</html>
 	);
 }
