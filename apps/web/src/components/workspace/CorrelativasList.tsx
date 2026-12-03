@@ -1,12 +1,11 @@
 "use client";
+import { Alert, Group, NativeSelect, Stack, Table, Text } from "@mantine/core";
 import { useState } from "react";
-
-import { Pagination } from "@/components/ui/Pagination";
-import { Table, Tbody, Th } from "@/components/ui/Table";
+import { ListPagination } from "@/components/ListPagination";
 import { useCorrelativas, useMaterias } from "@/hooks/workspace";
+import { HEADER_HEIGHT } from "@/lib/constants";
 
 const PAGE_SIZE = 20;
-
 export function CorrelativasList() {
 	const [skip, setSkip] = useState(0);
 	const [materiaId, setMateriaId] = useState("");
@@ -20,73 +19,65 @@ export function CorrelativasList() {
 	const { items: materiasItems } = useMaterias({ skip: 0, limit: 100 });
 
 	return (
-		<div className="p-8">
-			<h2 className="mb-4 text-lg font-medium text-sage-800">Correlativas</h2>
-
-			<div className="mb-4 flex gap-4">
-				<select
+		<Stack p="xl" gap="md">
+			<Group>
+				<NativeSelect
 					aria-label="Filtrar por materia"
 					value={materiaId}
 					onChange={(e) => {
-						setMateriaId(e.target.value);
+						setMateriaId(e.currentTarget.value);
 						setSkip(0);
 					}}
-					className="rounded border border-sage-200 px-3 py-1.5 text-sm text-sage-800"
-				>
-					<option value="">Todas las materias</option>
-					{materiasItems.map((m) => (
-						<option key={m.id} value={m.id}>
-							{m.codigo} — {m.nombre}
-						</option>
-					))}
-				</select>
-			</div>
+					data={[
+						{ value: "", label: "Todas las materias" },
+						...materiasItems.map((m) => ({
+							value: m.id,
+							label: `${m.codigo} — ${m.nombre}`,
+						})),
+					]}
+				/>
+			</Group>
 
-			{error && (
-				<div className="mb-4 rounded border border-danger/20 bg-danger/10 p-3 text-sm text-danger">
-					{error}
-				</div>
-			)}
+			{error && <Alert color="red">{error}</Alert>}
 
-			<Table>
-				<thead>
-					<tr>
-						<Th>Materia</Th>
-						<Th>Requisito</Th>
-						<Th>Tipo</Th>
-					</tr>
-				</thead>
-				<Tbody>
+			<Table highlightOnHover stickyHeader stickyHeaderOffset={HEADER_HEIGHT}>
+				<Table.Thead>
+					<Table.Tr>
+						<Table.Th>Materia</Table.Th>
+						<Table.Th>Requisito</Table.Th>
+						<Table.Th>Tipo</Table.Th>
+					</Table.Tr>
+				</Table.Thead>
+				<Table.Tbody>
 					{items.map((item) => (
-						<tr
-							key={`${item.materia.id}-${item.requisito.id}`}
-							className="bg-white"
-						>
-							<td className="px-4 py-3 text-sage-800">
+						<Table.Tr key={`${item.materia.id}-${item.requisito.id}`}>
+							<Table.Td>
 								{item.materia.codigo} — {item.materia.nombre}
-							</td>
-							<td className="px-4 py-3 text-sage-700">
+							</Table.Td>
+							<Table.Td>
 								{item.requisito.codigo} — {item.requisito.nombre}
-							</td>
-							<td className="px-4 py-3 text-sage-700">
+							</Table.Td>
+							<Table.Td>
 								{item.es_obligatoria ? "Obligatoria" : "Recomendada"}
-							</td>
-						</tr>
+							</Table.Td>
+						</Table.Tr>
 					))}
-				</Tbody>
+				</Table.Tbody>
 			</Table>
 
 			{total === 0 && !loading && !error && (
-				<p className="mt-4 text-sm text-sage-700">Sin correlativas.</p>
+				<Text size="sm" c="dimmed">
+					Sin correlativas.
+				</Text>
 			)}
 
-			<Pagination
+			<ListPagination
 				skip={skip}
 				total={total}
 				pageSize={PAGE_SIZE}
 				loading={loading}
-				onChange={setSkip}
+				onSkip={setSkip}
 			/>
-		</div>
+		</Stack>
 	);
 }

@@ -1,16 +1,15 @@
 "use client";
+import { Alert, Group, NativeSelect, Stack, Table, Text } from "@mantine/core";
 import { useEffect, useState } from "react";
-
-import { Pagination } from "@/components/ui/Pagination";
-import { Table, Tbody, Th } from "@/components/ui/Table";
+import { ListPagination } from "@/components/ListPagination";
 import { useEstudiantes } from "@/hooks/workspace";
 import type { LookupOption } from "@/lib/api/lookups";
 import * as lookups from "@/lib/api/lookups";
 import type { CarreraOption } from "@/lib/api/workspace";
 import * as workspace from "@/lib/api/workspace";
+import { HEADER_HEIGHT } from "@/lib/constants";
 
 const PAGE_SIZE = 20;
-
 export function EstudiantesList() {
 	const [skip, setSkip] = useState(0);
 	const [carreraId, setCarreraId] = useState("");
@@ -39,89 +38,79 @@ export function EstudiantesList() {
 	}, []);
 
 	return (
-		<div className="p-8">
-			<h2 className="mb-4 text-lg font-medium text-sage-800">Estudiantes</h2>
-
-			<div className="mb-4 flex gap-4">
-				<select
+		<Stack p="xl" gap="md">
+			<Group>
+				<NativeSelect
+					aria-label="Filtrar por carrera"
 					value={carreraId}
 					onChange={(e) => {
-						setCarreraId(e.target.value);
+						setCarreraId(e.currentTarget.value);
 						setSkip(0);
 					}}
-					className="rounded border border-sage-200 px-3 py-1.5 text-sm text-sage-800"
-				>
-					<option value="">Todas las carreras</option>
-					{carreras.map((c) => (
-						<option key={c.id} value={c.id}>
-							{c.nombre}
-						</option>
-					))}
-				</select>
+					data={[
+						{ value: "", label: "Todas las carreras" },
+						...carreras.map((c) => ({ value: c.id, label: c.nombre })),
+					]}
+				/>
 
-				<select
+				<NativeSelect
+					aria-label="Filtrar por estado"
 					value={estadoAcademicoId}
 					onChange={(e) => {
-						setEstadoAcademicoId(e.target.value);
+						setEstadoAcademicoId(e.currentTarget.value);
 						setSkip(0);
 					}}
-					className="rounded border border-sage-200 px-3 py-1.5 text-sm text-sage-800"
-				>
-					<option value="">Todos los estados</option>
-					{estadosAcademicos.map((e) => (
-						<option key={e.key} value={e.key}>
-							{e.label}
-						</option>
-					))}
-				</select>
-			</div>
+					data={[
+						{ value: "", label: "Todos los estados" },
+						...estadosAcademicos.map((e) => ({ value: e.key, label: e.label })),
+					]}
+				/>
+			</Group>
 
-			{error && (
-				<div className="mb-4 rounded border border-danger/20 bg-danger/10 p-3 text-sm text-danger">
-					{error}
-				</div>
-			)}
+			{error && <Alert color="red">{error}</Alert>}
 
-			<Table>
-				<thead>
-					<tr>
-						<Th>Legajo</Th>
-						<Th>DNI</Th>
-						<Th>Apellido</Th>
-						<Th>Nombre</Th>
-						<Th>Carreras</Th>
-						<Th>Estado</Th>
-					</tr>
-				</thead>
-				<Tbody>
+			<Table highlightOnHover stickyHeader stickyHeaderOffset={HEADER_HEIGHT}>
+				<Table.Thead>
+					<Table.Tr>
+						<Table.Th>Legajo</Table.Th>
+						<Table.Th>DNI</Table.Th>
+						<Table.Th>Apellido</Table.Th>
+						<Table.Th>Nombre</Table.Th>
+						<Table.Th>Carreras</Table.Th>
+						<Table.Th>Estado</Table.Th>
+					</Table.Tr>
+				</Table.Thead>
+				<Table.Tbody>
 					{items.map((item) => (
-						<tr key={item.id} className="bg-white">
-							<td className="px-4 py-3 text-sage-700">{item.legajo ?? "—"}</td>
-							<td className="px-4 py-3 text-sage-700">{item.dni}</td>
-							<td className="px-4 py-3 text-sage-800">{item.apellido}</td>
-							<td className="px-4 py-3 text-sage-800">{item.nombre}</td>
-							<td className="px-4 py-3 text-sage-700">
+						<Table.Tr key={item.id}>
+							<Table.Td>{item.legajo ?? "—"}</Table.Td>
+							<Table.Td>{item.dni}</Table.Td>
+							<Table.Td>{item.apellido}</Table.Td>
+							<Table.Td>{item.nombre}</Table.Td>
+							<Table.Td>
 								{item.carreras.map((c) => c.carrera_nombre).join(", ")}
-							</td>
-							<td className="px-4 py-3 text-sage-700">
+							</Table.Td>
+							<Table.Td>
 								{item.carreras.map((c) => c.estado_academico).join(", ")}
-							</td>
-						</tr>
+							</Table.Td>
+						</Table.Tr>
 					))}
-				</Tbody>
+				</Table.Tbody>
 			</Table>
 
 			{total === 0 && !loading && (
-				<p className="mt-4 text-sm text-sage-700">Sin estudiantes.</p>
+				<Text size="sm" c="dimmed">
+					Sin estudiantes.
+				</Text>
 			)}
 
-			<Pagination
+			<ListPagination
 				skip={skip}
 				total={total}
 				pageSize={PAGE_SIZE}
 				loading={loading}
-				onChange={setSkip}
+				onSkip={setSkip}
 			/>
-		</div>
+		</Stack>
 	);
 }

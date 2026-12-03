@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PlanesList } from "@/components/workspace/PlanesList";
@@ -7,6 +7,7 @@ import type { ApiResult } from "@/lib/api/client";
 import * as lookups from "@/lib/api/lookups";
 import type { PlanDetail, PlanRow } from "@/lib/api/workspace";
 import * as workspace from "@/lib/api/workspace";
+import { render } from "@/test-utils";
 
 vi.mock("@/hooks/workspace", () => ({ usePlanes: vi.fn() }));
 vi.mock("@/lib/api/workspace", () => ({
@@ -246,5 +247,23 @@ describe("PlanesList", () => {
 		await waitFor(() =>
 			expect(screen.queryByText("Matemática I")).not.toBeInTheDocument(),
 		);
+	});
+
+	it("enfoca el título al abrir y devuelve el foco al plan al cerrar", async () => {
+		mockList([makePlan("p1")], 1);
+		getPlanDetail.mockResolvedValue({ ok: true, data: makeDetail() });
+
+		render(<PlanesList />);
+		const trigger = screen.getByRole("button", { name: "Plan p1" });
+		trigger.focus();
+		fireEvent.click(trigger);
+
+		const dialog = await screen.findByRole("dialog", { name: "Plan p1" });
+		await waitFor(() =>
+			expect(within(dialog).getByText("Plan p1")).toHaveFocus(),
+		);
+
+		fireEvent.keyDown(dialog, { key: "Escape" });
+		await waitFor(() => expect(trigger).toHaveFocus());
 	});
 });

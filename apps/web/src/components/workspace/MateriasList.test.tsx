@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { MateriasList } from "@/components/workspace/MateriasList";
 import { useMaterias } from "@/hooks/workspace";
 import type { MateriaRow } from "@/lib/api/workspace";
+import { render } from "@/test-utils";
 
 vi.mock("@/hooks/workspace", () => ({ useMaterias: vi.fn() }));
 

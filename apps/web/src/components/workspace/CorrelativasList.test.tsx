@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { CorrelativasList } from "@/components/workspace/CorrelativasList";
 import { useCorrelativas, useMaterias } from "@/hooks/workspace";
 import type { CorrelativaRow } from "@/lib/api/workspace";
+import { render } from "@/test-utils";
 
 vi.mock("@/hooks/workspace", () => ({
 	useCorrelativas: vi.fn(),

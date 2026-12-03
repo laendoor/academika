@@ -1,31 +1,60 @@
 "use client";
+import {
+	Alert,
+	Anchor,
+	Autocomplete,
+	type AutocompleteProps,
+	Group,
+	NativeSelect,
+	Stack,
+	Table,
+	Text,
+	TextInput,
+} from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
 import { useState } from "react";
-
-import { Combobox } from "@/components/ui/Combobox";
-import { Pagination } from "@/components/ui/Pagination";
-import { Table, Tbody, Th } from "@/components/ui/Table";
-import { Tabs } from "@/components/ui/Tabs";
+import { ListPagination } from "@/components/ListPagination";
 import { EstudianteDetalleModal } from "@/components/workspace/EstudianteDetalleModal";
 import {
 	useEstadosAcademicos,
 	useEstadosCursada,
 	useTiposCursada,
 } from "@/hooks/lookups";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
 	useCarreras,
 	useCursadas,
 	useSearchSuggestions,
 } from "@/hooks/workspace";
 import { toLabels } from "@/lib/api/lookups";
-import { searchAlumnos, searchMaterias } from "@/lib/api/search";
+import {
+	type SearchHit,
+	searchAlumnos,
+	searchMaterias,
+} from "@/lib/api/search";
+import { HEADER_HEIGHT } from "@/lib/constants";
 
 const PAGE_SIZE = 20;
-const INPUT_CLASS =
-	"rounded border border-sage-200 px-3 py-1.5 text-sm text-sage-800 placeholder-sage-700";
+const HISTORIAL = "historial";
 
-export function CursadasList() {
-	const [tab, setTab] = useState(0);
+// Picking an option writes the hit's term (what the backend filters by) but the list shows its label.
+// The server already filtered the hits, so Mantine's own filter is turned off.
+function suggestionProps(hits: SearchHit[]): AutocompleteProps {
+	const labels = new Map(hits.map((h) => [h.id, h.label]));
+	return {
+		data: hits.map((h) => ({ value: h.id, label: h.term })),
+		renderOption: ({ option }) => labels.get(option.value),
+		filter: ({ options }) => options,
+		clearable: true,
+		clearButtonProps: { "aria-label": "Limpiar filtro", "aria-hidden": false },
+	};
+}
+
+/** Historial (/admin/cursadas) or open enrollments (/admin/inscripciones): same table, different preset. */
+export function CursadasList({
+	vista: tab = HISTORIAL,
+}: {
+	vista?: "historial" | "inscripciones";
+}) {
 	const [skip, setSkip] = useState(0);
 	const [carreraId, setCarreraId] = useState("");
 	const [alumno, setAlumno] = useState("");
@@ -34,10 +63,12 @@ export function CursadasList() {
 	const [cuatrimestre, setCuatrimestre] = useState("");
 	const [estado, setEstado] = useState("");
 	const [tipo, setTipo] = useState("");
+	// The id outlives the close so the modal keeps its content while it animates out.
 	const [selectedAlumno, setSelectedAlumno] = useState<string | null>(null);
-	const alumnoDebounced = useDebouncedValue(alumno);
-	const materiaDebounced = useDebouncedValue(materia);
-	const anioDebounced = useDebouncedValue(anio);
+	const [detalleOpened, setDetalleOpened] = useState(false);
+	const [alumnoDebounced] = useDebouncedValue(alumno, 300);
+	const [materiaDebounced] = useDebouncedValue(materia, 300);
+	const [anioDebounced] = useDebouncedValue(anio, 300);
 	// Menos de dos caracteres no filtra: el backend lo rechaza y no distingue nada.
 	const alumnoTerm = alumnoDebounced.trim();
 	const materiaTerm = materiaDebounced.trim();
@@ -53,12 +84,12 @@ export function CursadasList() {
 	const historialKeys = estados
 		.filter((e) => e.key !== "inscripto")
 		.map((e) => e.key);
-	const preset = tab === 0 ? historialKeys : ["inscripto"];
+	const preset = tab === HISTORIAL ? historialKeys : ["inscripto"];
 	const estadosFiltrados = estado ? [estado] : preset;
 	// Sin el lookup, Historial no sabe qué excluir: se espera a tenerlo.
-	const listo = tab !== 0 || historialKeys.length > 0;
+	const listo = tab !== HISTORIAL || historialKeys.length > 0;
 	// Y si falla, se muestra el error en vez de una tabla sin filtrar (D3).
-	const lookupError = tab === 0 ? estadosError : undefined;
+	const lookupError = tab === HISTORIAL ? estadosError : undefined;
 
 	const { items, total, loading, error } = useCursadas({
 		skip,
@@ -85,201 +116,167 @@ export function CursadasList() {
 	}
 
 	const contenido = (
-		<>
-			<div className="mb-4 flex flex-wrap gap-3">
-				<select
+		<Stack gap="md" pt="md">
+			<Group gap="sm">
+				<NativeSelect
 					aria-label="Filtrar por carrera"
 					value={carreraId}
-					onChange={(e) => cambiarFiltro(setCarreraId)(e.target.value)}
-					className={INPUT_CLASS}
-				>
-					<option value="">Todas las carreras</option>
-					{carreras.map((c) => (
-						<option key={c.id} value={c.id}>
-							{c.nombre}
-						</option>
-					))}
-				</select>
+					onChange={(e) => cambiarFiltro(setCarreraId)(e.currentTarget.value)}
+					data={[
+						{ value: "", label: "Todas las carreras" },
+						...carreras.map((c) => ({ value: c.id, label: c.nombre })),
+					]}
+				/>
 
-				<Combobox
-					label="Filtrar por alumno"
+				<Autocomplete
+					aria-label="Filtrar por alumno"
 					placeholder="Alumno (DNI o nombre)"
 					value={alumno}
 					onChange={cambiarFiltro(setAlumno)}
-					suggestions={alumnoSugerencias}
+					{...suggestionProps(alumnoSugerencias)}
 				/>
 
-				<Combobox
-					label="Filtrar por materia"
+				<Autocomplete
+					aria-label="Filtrar por materia"
 					placeholder="Materia (código o nombre)"
 					value={materia}
 					onChange={cambiarFiltro(setMateria)}
-					suggestions={materiaSugerencias}
+					{...suggestionProps(materiaSugerencias)}
 				/>
 
-				<input
+				<TextInput
 					aria-label="Filtrar por año"
 					type="number"
 					placeholder="Año"
+					w={96}
 					value={anio}
-					onChange={(e) => cambiarFiltro(setAnio)(e.target.value)}
-					className={`${INPUT_CLASS} w-24`}
+					onChange={(e) => cambiarFiltro(setAnio)(e.currentTarget.value)}
 				/>
 
-				<select
+				<NativeSelect
 					aria-label="Filtrar por cuatrimestre"
 					value={cuatrimestre}
-					onChange={(e) => cambiarFiltro(setCuatrimestre)(e.target.value)}
-					className={INPUT_CLASS}
-				>
-					<option value="">Todos los cuatrimestres</option>
-					<option value="1C">1C</option>
-					<option value="2C">2C</option>
-				</select>
+					onChange={(e) =>
+						cambiarFiltro(setCuatrimestre)(e.currentTarget.value)
+					}
+					data={[{ value: "", label: "Todos los cuatrimestres" }, "1C", "2C"]}
+				/>
 
-				<select
+				<NativeSelect
 					aria-label="Filtrar por estado"
 					value={estado}
-					onChange={(e) => cambiarFiltro(setEstado)(e.target.value)}
-					className={INPUT_CLASS}
-				>
-					<option value="">Todos los estados</option>
-					{estados.map((e) => (
-						<option key={e.key} value={e.key}>
-							{e.label}
-						</option>
-					))}
-				</select>
+					onChange={(e) => cambiarFiltro(setEstado)(e.currentTarget.value)}
+					data={[
+						{ value: "", label: "Todos los estados" },
+						...estados.map((e) => ({ value: e.key, label: e.label })),
+					]}
+				/>
 
-				<select
+				<NativeSelect
 					aria-label="Filtrar por tipo"
 					value={tipo}
-					onChange={(e) => cambiarFiltro(setTipo)(e.target.value)}
-					className={INPUT_CLASS}
-				>
-					<option value="">Todos los tipos</option>
-					{tipos.map((t) => (
-						<option key={t.key} value={t.key}>
-							{t.label}
-						</option>
-					))}
-				</select>
-			</div>
+					onChange={(e) => cambiarFiltro(setTipo)(e.currentTarget.value)}
+					data={[
+						{ value: "", label: "Todos los tipos" },
+						...tipos.map((t) => ({ value: t.key, label: t.label })),
+					]}
+				/>
+			</Group>
 
-			{error && (
-				<div className="mb-4 rounded border border-danger/20 bg-danger/10 p-3 text-sm text-danger">
-					{error}
-				</div>
-			)}
+			{error && <Alert color="red">{error}</Alert>}
 
 			{lookupError && (
-				<div
-					role="alert"
-					className="mb-4 rounded border border-danger/20 bg-danger/10 p-3 text-sm text-danger"
-				>
+				<Alert color="red">
 					No se pudo cargar el filtro de estados: {lookupError}
-				</div>
+				</Alert>
 			)}
 
 			{!lookupError && (
 				<>
-					<Table>
-						<thead>
-							<tr>
-								<Th>Alumno</Th>
-								<Th>Materia</Th>
-								<Th>Carrera</Th>
-								<Th>Año</Th>
-								<Th>Cuat.</Th>
-								<Th>Comisión</Th>
-								<Th>Tipo</Th>
-								<Th>Estado</Th>
-								<Th>Nota</Th>
-							</tr>
-						</thead>
-						<Tbody>
+					<Table
+						highlightOnHover
+						stickyHeader
+						stickyHeaderOffset={HEADER_HEIGHT}
+					>
+						<Table.Thead>
+							<Table.Tr>
+								<Table.Th>Alumno</Table.Th>
+								<Table.Th>Materia</Table.Th>
+								<Table.Th>Carrera</Table.Th>
+								<Table.Th>Año</Table.Th>
+								<Table.Th>Cuat.</Table.Th>
+								<Table.Th>Comisión</Table.Th>
+								<Table.Th>Tipo</Table.Th>
+								<Table.Th>Estado</Table.Th>
+								<Table.Th>Nota</Table.Th>
+							</Table.Tr>
+						</Table.Thead>
+						<Table.Tbody>
 							{items.map((item) => (
-								<tr key={item.id} className="bg-white">
-									<td className="px-4 py-3">
-										<button
+								<Table.Tr key={item.id}>
+									<Table.Td>
+										<Anchor
+											component="button"
 											type="button"
-											onClick={() => setSelectedAlumno(item.alumno.id)}
-											className="text-sage-800 underline-offset-2 hover:underline"
+											size="sm"
+											aria-haspopup="dialog"
+											onClick={() => {
+												setSelectedAlumno(item.alumno.id);
+												setDetalleOpened(true);
+											}}
 										>
 											{item.alumno.apellido}, {item.alumno.nombre}
-										</button>
-									</td>
-									<td className="px-4 py-3 text-sage-800">
+										</Anchor>
+									</Table.Td>
+									<Table.Td>
 										{item.materia.codigo} — {item.materia.nombre}
-									</td>
-									<td className="px-4 py-3 text-sage-700">
-										{item.carrera.codigo}
-									</td>
-									<td className="px-4 py-3 text-sage-700">{item.anio}</td>
-									<td className="px-4 py-3 text-sage-700">
-										{item.cuatrimestre}
-									</td>
-									<td className="px-4 py-3 text-sage-700">
-										{item.comision ?? "—"}
-									</td>
-									<td className="px-4 py-3 text-sage-700">
+									</Table.Td>
+									<Table.Td>{item.carrera.codigo}</Table.Td>
+									<Table.Td>{item.anio}</Table.Td>
+									<Table.Td>{item.cuatrimestre}</Table.Td>
+									<Table.Td>{item.comision ?? "—"}</Table.Td>
+									<Table.Td>
 										{tipoLabels[item.tipo_cursada] ?? item.tipo_cursada}
-									</td>
-									<td className="px-4 py-3 text-sage-700">
+									</Table.Td>
+									<Table.Td>
 										{estadoLabels[item.estado_cursada] ?? item.estado_cursada}
-									</td>
-									<td className="px-4 py-3 text-sage-700">
-										{item.nota ?? "—"}
-									</td>
-								</tr>
+									</Table.Td>
+									<Table.Td>{item.nota ?? "—"}</Table.Td>
+								</Table.Tr>
 							))}
-						</Tbody>
+						</Table.Tbody>
 					</Table>
 
 					{total === 0 && !loading && !error && (
-						<p className="mt-4 text-sm text-sage-700">Sin cursadas.</p>
+						<Text size="sm" c="dimmed">
+							Sin cursadas.
+						</Text>
 					)}
 
-					<Pagination
+					<ListPagination
 						skip={skip}
 						total={total}
 						pageSize={PAGE_SIZE}
 						loading={loading}
-						onChange={setSkip}
+						onSkip={setSkip}
 					/>
 				</>
 			)}
-		</>
+		</Stack>
 	);
 
 	return (
-		<div className="p-8">
-			<h2 className="mb-4 text-lg font-medium text-sage-800">
-				Cursadas e Inscripciones
-			</h2>
+		<Stack p="xl" gap="md">
+			{contenido}
 
-			<Tabs
-				active={tab}
-				onChange={(i) => {
-					setTab(i);
-					setEstado("");
-					setSkip(0);
-				}}
-				items={[
-					{ label: "Historial", content: contenido },
-					{ label: "Inscripciones", content: contenido },
-				]}
+			<EstudianteDetalleModal
+				opened={detalleOpened}
+				alumnoId={selectedAlumno}
+				estadoAcademicoLabels={estadoAcademicoLabels}
+				estadoCursadaLabels={estadoLabels}
+				tipoCursadaLabels={tipoLabels}
+				onClose={() => setDetalleOpened(false)}
 			/>
-
-			{selectedAlumno && (
-				<EstudianteDetalleModal
-					alumnoId={selectedAlumno}
-					estadoAcademicoLabels={estadoAcademicoLabels}
-					estadoCursadaLabels={estadoLabels}
-					tipoCursadaLabels={tipoLabels}
-					onClose={() => setSelectedAlumno(null)}
-				/>
-			)}
-		</div>
+		</Stack>
 	);
 }

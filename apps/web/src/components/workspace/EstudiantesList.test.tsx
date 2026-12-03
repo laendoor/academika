@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EstudiantesList } from "@/components/workspace/EstudiantesList";
 import { useEstudiantes } from "@/hooks/workspace";
 import * as lookups from "@/lib/api/lookups";
 import * as workspace from "@/lib/api/workspace";
+import { render } from "@/test-utils";
 
 vi.mock("@/hooks/workspace", () => ({ useEstudiantes: vi.fn() }));
 vi.mock("@/lib/api/workspace", () => ({

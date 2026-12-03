@@ -1,23 +1,52 @@
 "use client";
-import { Modal } from "@/components/ui/Modal";
-import { Table, Tbody, Th } from "@/components/ui/Table";
+import {
+	Alert,
+	Group,
+	List,
+	Loader,
+	Modal,
+	Table,
+	Text,
+	Title,
+} from "@mantine/core";
+
 import { useEstudianteDetalle } from "@/hooks/workspace";
 
-interface EstudianteDetalleModalProps {
-	alumnoId: string;
+interface DetalleLabels {
 	estadoAcademicoLabels: Record<string, string>;
 	estadoCursadaLabels: Record<string, string>;
 	tipoCursadaLabels: Record<string, string>;
+}
+
+interface EstudianteDetalleModalProps extends DetalleLabels {
+	opened: boolean;
+	alumnoId: string | null;
 	onClose: () => void;
 }
 
+// Compound Modal: the title comes from the fetched detail, and the fetch only runs while open.
 export function EstudianteDetalleModal({
+	opened,
+	alumnoId,
+	onClose,
+	...labels
+}: EstudianteDetalleModalProps) {
+	return (
+		<Modal.Root opened={opened} onClose={onClose} size="xl">
+			<Modal.Overlay />
+			<Modal.Content>
+				{alumnoId && <Detalle alumnoId={alumnoId} {...labels} />}
+			</Modal.Content>
+		</Modal.Root>
+	);
+}
+
+function Detalle({
 	alumnoId,
 	estadoAcademicoLabels,
 	estadoCursadaLabels,
 	tipoCursadaLabels,
-	onClose,
-}: EstudianteDetalleModalProps) {
+}: DetalleLabels & { alumnoId: string }) {
 	const { detail, loading, error } = useEstudianteDetalle(alumnoId);
 
 	const title = detail
@@ -25,83 +54,99 @@ export function EstudianteDetalleModal({
 		: "Detalle del estudiante";
 
 	return (
-		<Modal title={title} onClose={onClose}>
-			{loading && <p className="text-sm text-sage-700">Cargando…</p>}
-			{error && (
-				<p className="text-sm text-danger" role="alert">
-					{error}
-				</p>
-			)}
-			{detail && (
-				<>
-					<p className="text-sm text-sage-700">
-						Legajo {detail.legajo ?? "—"} · DNI {detail.dni}
-					</p>
+		<>
+			<Modal.Header>
+				{/* The title takes the initial focus so screen readers announce it on open. */}
+				<Modal.Title data-autofocus tabIndex={-1}>
+					{title}
+				</Modal.Title>
+				<Modal.CloseButton aria-label="Cerrar detalle" />
+			</Modal.Header>
+			<Modal.Body>
+				{loading && (
+					<Group gap="xs">
+						<Loader size="xs" />
+						<Text size="sm" c="dimmed">
+							Cargando…
+						</Text>
+					</Group>
+				)}
+				{error && <Alert color="red">{error}</Alert>}
+				{detail && (
+					<>
+						<Text size="sm" c="dimmed">
+							Legajo {detail.legajo ?? "—"} · DNI {detail.dni}
+						</Text>
 
-					<h3 className="mt-4 mb-2 text-sm font-medium text-sage-800">
-						Carreras ({detail.carreras.length})
-					</h3>
-					{detail.carreras.length > 0 ? (
-						<ul className="mb-4 space-y-1 text-sm text-sage-700">
-							{detail.carreras.map((c) => (
-								<li key={c.plan_id}>
-									<span className="text-sage-800">{c.carrera_nombre}</span> ·
-									Plan {c.plan_nombre} ({c.anio}) ·{" "}
-									{estadoAcademicoLabels[c.estado_academico] ??
-										c.estado_academico}
-								</li>
-							))}
-						</ul>
-					) : (
-						<p className="mb-4 text-sm text-sage-700">Sin carreras.</p>
-					)}
-
-					<h3 className="mt-4 mb-2 text-sm font-medium text-sage-800">
-						Historial de cursadas ({detail.cursadas.length})
-					</h3>
-					{detail.cursadas.length > 0 ? (
-						<Table>
-							<thead>
-								<tr>
-									<Th>Materia</Th>
-									<Th>Carrera</Th>
-									<Th>Año</Th>
-									<Th>Cuat.</Th>
-									<Th>Tipo</Th>
-									<Th>Estado</Th>
-									<Th>Nota</Th>
-								</tr>
-							</thead>
-							<Tbody>
-								{detail.cursadas.map((c) => (
-									<tr key={c.id} className="bg-white">
-										<td className="px-4 py-2 text-sage-800">
-											{c.materia.codigo} — {c.materia.nombre}
-										</td>
-										<td className="px-4 py-2 text-sage-700">
-											{c.carrera.codigo}
-										</td>
-										<td className="px-4 py-2 text-sage-700">{c.anio}</td>
-										<td className="px-4 py-2 text-sage-700">
-											{c.cuatrimestre}
-										</td>
-										<td className="px-4 py-2 text-sage-700">
-											{tipoCursadaLabels[c.tipo_cursada] ?? c.tipo_cursada}
-										</td>
-										<td className="px-4 py-2 text-sage-700">
-											{estadoCursadaLabels[c.estado_cursada] ??
-												c.estado_cursada}
-										</td>
-										<td className="px-4 py-2 text-sage-700">{c.nota ?? "—"}</td>
-									</tr>
+						<Title order={3} size="h6" mt="md" mb="xs">
+							Carreras ({detail.carreras.length})
+						</Title>
+						{detail.carreras.length > 0 ? (
+							<List size="sm" spacing={4}>
+								{detail.carreras.map((c) => (
+									<List.Item key={c.plan_id}>
+										<Text span inherit fw={500}>
+											{c.carrera_nombre}
+										</Text>{" "}
+										· Plan {c.plan_nombre} ({c.anio}) ·{" "}
+										{estadoAcademicoLabels[c.estado_academico] ??
+											c.estado_academico}
+									</List.Item>
 								))}
-							</Tbody>
-						</Table>
-					) : (
-						<p className="text-sm text-sage-700">Sin cursadas.</p>
-					)}
-				</>
-			)}
-		</Modal>
+							</List>
+						) : (
+							<Text size="sm" c="dimmed">
+								Sin carreras.
+							</Text>
+						)}
+
+						<Title order={3} size="h6" mt="md" mb="xs">
+							Historial de cursadas ({detail.cursadas.length})
+						</Title>
+						{detail.cursadas.length > 0 ? (
+							<Table.ScrollContainer minWidth={640}>
+								<Table>
+									<Table.Thead>
+										<Table.Tr>
+											<Table.Th>Materia</Table.Th>
+											<Table.Th>Carrera</Table.Th>
+											<Table.Th>Año</Table.Th>
+											<Table.Th>Cuat.</Table.Th>
+											<Table.Th>Tipo</Table.Th>
+											<Table.Th>Estado</Table.Th>
+											<Table.Th>Nota</Table.Th>
+										</Table.Tr>
+									</Table.Thead>
+									<Table.Tbody>
+										{detail.cursadas.map((c) => (
+											<Table.Tr key={c.id}>
+												<Table.Td>
+													{c.materia.codigo} — {c.materia.nombre}
+												</Table.Td>
+												<Table.Td>{c.carrera.codigo}</Table.Td>
+												<Table.Td>{c.anio}</Table.Td>
+												<Table.Td>{c.cuatrimestre}</Table.Td>
+												<Table.Td>
+													{tipoCursadaLabels[c.tipo_cursada] ?? c.tipo_cursada}
+												</Table.Td>
+												<Table.Td>
+													{estadoCursadaLabels[c.estado_cursada] ??
+														c.estado_cursada}
+												</Table.Td>
+												<Table.Td>{c.nota ?? "—"}</Table.Td>
+											</Table.Tr>
+										))}
+									</Table.Tbody>
+								</Table>
+							</Table.ScrollContainer>
+						) : (
+							<Text size="sm" c="dimmed">
+								Sin cursadas.
+							</Text>
+						)}
+					</>
+				)}
+			</Modal.Body>
+		</>
 	);
 }
