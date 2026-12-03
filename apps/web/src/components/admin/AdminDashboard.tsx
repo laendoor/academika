@@ -1,4 +1,13 @@
 "use client";
+import {
+	Box,
+	Card,
+	Group,
+	SimpleGrid,
+	Text,
+	ThemeIcon,
+	Title,
+} from "@mantine/core";
 import type { LucideIcon } from "lucide-react";
 import {
 	BookOpen,
@@ -15,15 +24,19 @@ export function AdminDashboard() {
 	const { estudiantes, materias, carreras, planes, status } = useAdminStats();
 
 	return (
-		<div className="p-8">
-			<div className="mb-6 flex items-center gap-2">
-				<LayoutList className="h-5 w-5 text-sage-700" />
-				<h1 className="text-lg font-medium text-sage-800">Datos Académicos</h1>
-			</div>
+		<Box p="xl">
+			<Group gap="xs" mb="lg">
+				<LayoutList size={20} aria-hidden />
+				<Title order={1} size="h4">
+					Datos Académicos
+				</Title>
+			</Group>
 			{status === "error" && (
-				<p className="mb-4 text-sm text-danger">Error al cargar datos.</p>
+				<Text mb="md" size="sm" c="red">
+					Error al cargar datos.
+				</Text>
 			)}
-			<div className="grid grid-cols-2 gap-4">
+			<SimpleGrid cols={2}>
 				<StatCard
 					label="Carreras"
 					href="/admin/carreras"
@@ -48,8 +61,8 @@ export function AdminDashboard() {
 					value={estudiantes}
 					Icon={GraduationCap}
 				/>
-			</div>
-		</div>
+			</SimpleGrid>
+		</Box>
 	);
 }
 
@@ -65,18 +78,18 @@ function StatCard({
 	Icon: LucideIcon;
 }) {
 	return (
-		<Link
-			href={href}
-			className="block rounded-lg border border-sage-200 bg-white p-5 transition-colors hover:bg-sage-50"
-		>
-			<div className="flex items-center gap-3">
-				<div className="rounded-lg bg-sage-100 p-2 text-sage-700">
-					<Icon className="h-5 w-5" />
-				</div>
-				<p className="text-lg text-sage-800">
-					<span className="font-semibold">{value ?? "—"}</span> {label}
-				</p>
-			</div>
-		</Link>
+		<Card component={Link} href={href} withBorder padding="lg">
+			<Group gap="sm">
+				<ThemeIcon variant="light" size="lg">
+					<Icon size={20} />
+				</ThemeIcon>
+				<Text size="lg">
+					<Text span fw={600} inherit>
+						{value ?? "—"}
+					</Text>{" "}
+					{label}
+				</Text>
+			</Group>
+		</Card>
 	);
 }

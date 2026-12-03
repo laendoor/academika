@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-
 import { ImportPlanillas } from "@/components/admin/ImportPlanillas";
 import { useAdminImport } from "@/hooks/admin";
+import { render } from "@/test-utils";
 
 vi.mock("@/hooks/admin", () => ({
 	useAdminImport: vi.fn(),

@@ -1,7 +1,7 @@
 "use client";
+import { Button, Code, Table, TextInput, VisuallyHidden } from "@mantine/core";
 import { useState } from "react";
 
-import { Table, Tbody, Th } from "@/components/ui/Table";
 import type { SettingItem } from "@/lib/api/admin";
 
 function SettingRow({
@@ -33,33 +33,31 @@ function SettingRow({
 	}
 
 	return (
-		<tr className="border-t border-sage-200">
-			<td className="px-4 py-2 font-mono text-sm text-sage-900">
-				{setting.key}
-			</td>
-			<td className="px-4 py-2 text-sm text-sage-700">{setting.description}</td>
-			<td className="px-4 py-2">
-				<input
+		<Table.Tr>
+			<Table.Td>
+				<Code>{setting.key}</Code>
+			</Table.Td>
+			<Table.Td c="dimmed">{setting.description}</Table.Td>
+			<Table.Td>
+				<TextInput
+					size="xs"
 					value={text}
 					disabled={isUpdating}
 					onChange={(e) => setDraft(e.target.value)}
-					className="w-full rounded border border-sage-200 bg-white px-2 py-1 font-mono text-sm text-sage-800 disabled:opacity-50"
+					error={invalidJson && "JSON inválido"}
 				/>
-				{invalidJson && (
-					<p className="mt-1 text-xs text-danger">JSON inválido</p>
-				)}
-			</td>
-			<td className="px-4 py-2 text-right">
-				<button
-					type="button"
+			</Table.Td>
+			<Table.Td ta="right">
+				<Button
+					size="xs"
+					variant="light"
 					disabled={isUpdating || !dirty}
 					onClick={handleSave}
-					className="rounded px-2 py-1 text-xs font-medium text-sage-800 hover:bg-sage-100 disabled:opacity-50"
 				>
 					{isUpdating ? "Guardando…" : "Guardar"}
-				</button>
-			</td>
-		</tr>
+				</Button>
+			</Table.Td>
+		</Table.Tr>
 	);
 }
 
@@ -74,17 +72,17 @@ export function SettingsTable({
 }) {
 	return (
 		<Table>
-			<thead>
-				<tr>
-					<Th>Clave</Th>
-					<Th>Descripción</Th>
-					<Th>Valor</Th>
-					<Th>
-						<span className="sr-only">Acciones</span>
-					</Th>
-				</tr>
-			</thead>
-			<Tbody>
+			<Table.Thead>
+				<Table.Tr>
+					<Table.Th>Clave</Table.Th>
+					<Table.Th>Descripción</Table.Th>
+					<Table.Th>Valor</Table.Th>
+					<Table.Th>
+						<VisuallyHidden>Acciones</VisuallyHidden>
+					</Table.Th>
+				</Table.Tr>
+			</Table.Thead>
+			<Table.Tbody>
 				{settings.map((setting) => (
 					<SettingRow
 						key={setting.key}
@@ -93,7 +91,7 @@ export function SettingsTable({
 						onUpdate={onUpdate}
 					/>
 				))}
-			</Tbody>
+			</Table.Tbody>
 		</Table>
 	);
 }

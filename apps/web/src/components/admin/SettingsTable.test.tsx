@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-
 import { SettingsTable } from "@/components/admin/SettingsTable";
 import type { SettingItem } from "@/lib/api/admin";
+import { render } from "@/test-utils";
 
 const SETTINGS: SettingItem[] = [
 	{

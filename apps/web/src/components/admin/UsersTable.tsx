@@ -1,6 +1,12 @@
+import {
+	ActionIcon,
+	Button,
+	NativeSelect,
+	Table,
+	VisuallyHidden,
+} from "@mantine/core";
 import { Trash2 } from "lucide-react";
 
-import { Table, Tbody, Th } from "@/components/ui/Table";
 import type { UserItem, UserRole, UserUpdate } from "@/lib/api/admin";
 import type { LookupOption } from "@/lib/api/lookups";
 
@@ -16,18 +22,13 @@ function RoleSelect({
 	onChange: (role: UserRole) => void;
 }) {
 	return (
-		<select
+		<NativeSelect
+			size="xs"
 			value={role}
 			disabled={disabled}
 			onChange={(e) => onChange(e.target.value as UserRole)}
-			className="rounded border border-sage-200 bg-white px-2 py-1 text-sm text-sage-800 disabled:opacity-50"
-		>
-			{roles.map((r) => (
-				<option key={r.key} value={r.key}>
-					{r.label}
-				</option>
-			))}
-		</select>
+			data={roles.map((r) => ({ value: r.key, label: r.label }))}
+		/>
 	);
 }
 
@@ -41,18 +42,15 @@ function StatusToggle({
 	onToggle: () => void;
 }) {
 	return (
-		<button
-			type="button"
+		<Button
+			size="xs"
+			variant="light"
+			color={isActive ? "green" : "gray"}
 			disabled={disabled}
 			onClick={onToggle}
-			className={`rounded px-2 py-1 text-xs font-medium disabled:opacity-50 ${
-				isActive
-					? "bg-success/10 text-success hover:bg-success/15"
-					: "bg-sage-100 text-sage-800 hover:bg-sage-200"
-			}`}
 		>
 			{isActive ? "Activo" : "Inactivo"}
-		</button>
+		</Button>
 	);
 }
 
@@ -82,35 +80,35 @@ function UserRow({
 	}
 
 	return (
-		<tr className="bg-white">
-			<td className="px-4 py-3 text-sage-800">{user.email}</td>
-			<td className="px-4 py-3">
+		<Table.Tr>
+			<Table.Td>{user.email}</Table.Td>
+			<Table.Td>
 				<RoleSelect
 					role={user.role}
 					roles={roles}
 					disabled={isUpdating}
 					onChange={(role) => onUpdate(user.id, { role })}
 				/>
-			</td>
-			<td className="px-4 py-3">
+			</Table.Td>
+			<Table.Td>
 				<StatusToggle
 					isActive={user.is_active}
 					disabled={isUpdating}
 					onToggle={() => onUpdate(user.id, { is_active: !user.is_active })}
 				/>
-			</td>
-			<td className="px-4 py-3 text-right">
-				<button
-					type="button"
+			</Table.Td>
+			<Table.Td ta="right">
+				<ActionIcon
+					variant="subtle"
+					color="red"
 					aria-label="Eliminar"
 					disabled={isUpdating || isDeleting}
 					onClick={handleDelete}
-					className="rounded p-1 text-sage-600 hover:bg-danger/10 hover:text-danger disabled:opacity-50"
 				>
-					<Trash2 className="h-4 w-4" />
-				</button>
-			</td>
-		</tr>
+					<Trash2 size={16} />
+				</ActionIcon>
+			</Table.Td>
+		</Table.Tr>
 	);
 }
 
@@ -131,17 +129,17 @@ export function UsersTable({
 }) {
 	return (
 		<Table>
-			<thead>
-				<tr>
-					<Th>Email</Th>
-					<Th>Rol</Th>
-					<Th>Estado</Th>
-					<Th>
-						<span className="sr-only">Acciones</span>
-					</Th>
-				</tr>
-			</thead>
-			<Tbody>
+			<Table.Thead>
+				<Table.Tr>
+					<Table.Th>Email</Table.Th>
+					<Table.Th>Rol</Table.Th>
+					<Table.Th>Estado</Table.Th>
+					<Table.Th>
+						<VisuallyHidden>Acciones</VisuallyHidden>
+					</Table.Th>
+				</Table.Tr>
+			</Table.Thead>
+			<Table.Tbody>
 				{users.map((user) => (
 					<UserRow
 						key={user.id}
@@ -153,7 +151,7 @@ export function UsersTable({
 						onDelete={onDelete}
 					/>
 				))}
-			</Tbody>
+			</Table.Tbody>
 		</Table>
 	);
 }

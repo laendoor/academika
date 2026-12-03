@@ -1,8 +1,9 @@
 "use client";
-import { useRef, useState } from "react";
+import { Alert, Box, Button, FileInput, Group, Text } from "@mantine/core";
+import { useState } from "react";
 
 import { ImportLogList } from "@/components/admin/ImportLogList";
-import { Pagination } from "@/components/ui/Pagination";
+import { ListPagination } from "@/components/ListPagination";
 import { IMPORT_PAGE_SIZE, useAdminImport } from "@/hooks/admin";
 
 export function ImportPlanillas() {
@@ -10,72 +11,59 @@ export function ImportPlanillas() {
 	const { uploading, items, total, loading, error, handleUpload, refresh } =
 		useAdminImport(skip);
 	const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
-	const inputRef = useRef<HTMLInputElement>(null);
-
-	function onChange(e: React.ChangeEvent<HTMLInputElement>) {
-		setSelectedFiles(Array.from(e.target.files ?? []));
-	}
 
 	async function onSubmit(e: React.FormEvent) {
 		e.preventDefault();
 		if (!selectedFiles.length) return;
 		await handleUpload(selectedFiles);
 		setSelectedFiles([]);
-		if (inputRef.current) inputRef.current.value = "";
 	}
 
 	return (
-		<div>
-			<form onSubmit={onSubmit} className="mb-6 flex flex-wrap items-end gap-3">
-				<input
-					ref={inputRef}
-					type="file"
-					multiple
-					accept=".csv"
-					onChange={onChange}
-					disabled={uploading}
-					className="text-sm text-sage-800 file:mr-3 file:rounded file:border-0 file:bg-sage-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-sage-800 hover:file:bg-sage-200 disabled:opacity-50"
-				/>
-				<button
-					type="submit"
-					disabled={uploading || !selectedFiles.length}
-					className="rounded bg-brand px-4 py-1.5 text-sm font-medium text-ink hover:bg-brand-600 disabled:opacity-50"
-				>
-					{uploading ? "Subiendo..." : "Subir planillas"}
-				</button>
-				{!uploading && (
-					<button
-						type="button"
-						onClick={refresh}
-						disabled={loading}
-						className="text-sm text-sage-700 underline hover:text-sage-800 disabled:opacity-50"
-					>
-						Refrescar
-					</button>
-				)}
+		<Box>
+			<form onSubmit={onSubmit}>
+				<Group align="flex-end" gap="sm" mb="lg">
+					<FileInput
+						multiple
+						accept=".csv"
+						value={selectedFiles}
+						onChange={setSelectedFiles}
+						disabled={uploading}
+						placeholder="Elegí archivos .csv"
+						miw={240}
+					/>
+					<Button type="submit" disabled={uploading || !selectedFiles.length}>
+						{uploading ? "Subiendo..." : "Subir planillas"}
+					</Button>
+					{!uploading && (
+						<Button variant="subtle" onClick={refresh} disabled={loading}>
+							Refrescar
+						</Button>
+					)}
+				</Group>
 			</form>
 
 			{error && (
-				<div className="mb-4 rounded border border-danger/20 bg-danger/10 p-3 text-sm text-danger">
+				<Alert color="red" mb="md">
 					{error}
-				</div>
+				</Alert>
 			)}
 
 			<ImportLogList items={items} />
 
 			{total === 0 && !loading && (
-				<p className="mt-4 text-sm text-sage-700">
+				<Text mt="md" size="sm" c="dimmed">
 					Sin importaciones registradas todavía.
-				</p>
+				</Text>
 			)}
 
-			<Pagination
+			<ListPagination
 				skip={skip}
 				total={total}
 				pageSize={IMPORT_PAGE_SIZE}
 				loading={loading}
-				onChange={setSkip}
+				onSkip={setSkip}
 			/>
-		</div>
+		</Box>
 	);
 }

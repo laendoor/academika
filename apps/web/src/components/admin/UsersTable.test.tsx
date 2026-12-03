@@ -1,9 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
 import { UsersTable } from "@/components/admin/UsersTable";
 import type { UserItem, UserUpdate } from "@/lib/api/admin";
 import type { LookupOption } from "@/lib/api/lookups";
+import { render } from "@/test-utils";
 
 const ROLES: LookupOption[] = [
 	{ key: "admin", label: "Administrador" },

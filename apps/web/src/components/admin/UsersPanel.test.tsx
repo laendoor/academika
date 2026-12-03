@@ -1,10 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
 import { UsersPanel } from "@/components/admin/UsersPanel";
 import { useAdminUsers, useInviteUser } from "@/hooks/admin";
 import { useUserRoles } from "@/hooks/lookups";
 import type { UserItem } from "@/lib/api/admin";
+import { render } from "@/test-utils";
 
 vi.mock("@/hooks/admin", () => ({
 	useAdminUsers: vi.fn(),
@@ -109,11 +109,13 @@ describe("UsersPanel", () => {
 		mockPanel({});
 		render(<UsersPanel />);
 
-		expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("textbox", { name: "Email" }),
+		).not.toBeInTheDocument();
 
 		fireEvent.click(screen.getByRole("button", { name: "Invitar" }));
 
-		expect(screen.getByLabelText("Email")).toBeInTheDocument();
+		expect(screen.getByRole("textbox", { name: "Email" })).toBeInTheDocument();
 		expect(
 			screen.getByRole("button", { name: "Enviar invitación" }),
 		).toBeInTheDocument();
@@ -127,6 +129,8 @@ describe("UsersPanel", () => {
 		fireEvent.click(toggle);
 		fireEvent.click(toggle);
 
-		expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("textbox", { name: "Email" }),
+		).not.toBeInTheDocument();
 	});
 });

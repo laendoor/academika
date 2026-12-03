@@ -1,3 +1,4 @@
+import { Button, Group, NativeSelect, Text, TextInput } from "@mantine/core";
 import { UserPlus } from "lucide-react";
 
 import { useInviteUser } from "@/hooks/admin";
@@ -22,17 +23,10 @@ export function InviteUserForm({ roles }: { roles: LookupOption[] }) {
 				e.preventDefault();
 				handleSubmit();
 			}}
-			className="mb-6 flex flex-wrap items-end gap-3"
 		>
-			<div>
-				<label
-					htmlFor="invite-email"
-					className="block text-sm font-medium text-sage-800"
-				>
-					Email
-				</label>
-				<input
-					id="invite-email"
+			<Group align="flex-end" gap="sm" mb="lg">
+				<TextInput
+					label="Email"
 					name="email"
 					type="email"
 					required
@@ -40,46 +34,40 @@ export function InviteUserForm({ roles }: { roles: LookupOption[] }) {
 					onChange={(e) => setEmail(e.target.value)}
 					disabled={pending}
 					placeholder="usuario@unq.edu.ar"
-					className="mt-1 rounded border border-sage-300 px-3 py-1.5 text-sm text-sage-800 disabled:opacity-50"
 				/>
-			</div>
 
-			<div>
-				<label
-					htmlFor="invite-role"
-					className="block text-sm font-medium text-sage-800"
-				>
-					Rol
-				</label>
-				<select
-					id="invite-role"
+				<NativeSelect
+					label="Rol"
 					name="role"
 					required
 					value={role}
 					onChange={(e) => setRole(e.target.value as UserRole)}
 					disabled={pending}
-					className="mt-1 rounded border border-sage-300 px-3 py-1.5 text-sm text-sage-800 disabled:opacity-50"
+					data={[
+						{ value: "", label: "Seleccioná un rol" },
+						...roles.map((r) => ({ value: r.key, label: r.label })),
+					]}
+				/>
+
+				<Button
+					type="submit"
+					disabled={pending}
+					leftSection={<UserPlus size={16} />}
 				>
-					<option value="">Seleccioná un rol</option>
-					{roles.map((r) => (
-						<option key={r.key} value={r.key}>
-							{r.label}
-						</option>
-					))}
-				</select>
-			</div>
+					{pending ? "Invitando..." : "Enviar invitación"}
+				</Button>
 
-			<button
-				type="submit"
-				disabled={pending}
-				className="flex items-center gap-2 rounded bg-brand px-4 py-1.5 text-sm font-medium text-ink hover:bg-brand-600 disabled:opacity-50"
-			>
-				<UserPlus className="h-4 w-4" />
-				{pending ? "Invitando..." : "Enviar invitación"}
-			</button>
-
-			{error && <p className="w-full text-sm text-danger">{error}</p>}
-			{success && <p className="w-full text-sm text-success">{success}</p>}
+				{error && (
+					<Text w="100%" size="sm" c="red">
+						{error}
+					</Text>
+				)}
+				{success && (
+					<Text w="100%" size="sm" c="green">
+						{success}
+					</Text>
+				)}
+			</Group>
 		</form>
 	);
 }

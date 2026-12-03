@@ -1,9 +1,10 @@
+import { Box } from "@mantine/core";
 import { SettingsPanel } from "@/components/admin/SettingsPanel";
 
 export default function AdminSettingsPage() {
 	return (
-		<div className="p-8">
+		<Box p="xl">
 			<SettingsPanel />
-		</div>
+		</Box>
 	);
 }

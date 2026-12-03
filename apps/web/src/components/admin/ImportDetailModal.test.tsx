@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-
 import { ImportDetailModal } from "@/components/admin/ImportDetailModal";
 import type { SourceItem } from "@/lib/api/sources";
+import { render } from "@/test-utils";
 
 function makeItem(overrides: Partial<SourceItem> = {}): SourceItem {
 	return {
@@ -27,6 +27,7 @@ function renderModal(item: SourceItem = makeItem()) {
 	const onClose = vi.fn();
 	render(
 		<ImportDetailModal
+			opened
 			item={item}
 			subtitle="historia.csv — 2026-10-12 14:32:08 — Historial de cursadas"
 			onClose={onClose}
@@ -82,15 +83,12 @@ describe("ImportDetailModal", () => {
 		expect(screen.getByText(/mostrando 5 de 16/)).toBeInTheDocument();
 	});
 
-	it("cierra con Escape, backdrop y botón", () => {
+	it("cierra con Escape y con el botón", () => {
 		const onClose = renderModal();
-		fireEvent.keyDown(document, { key: "Escape" });
+		fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 		expect(onClose).toHaveBeenCalledTimes(1);
 
-		fireEvent.click(screen.getByTestId("modal-backdrop"));
-		expect(onClose).toHaveBeenCalledTimes(2);
-
 		fireEvent.click(screen.getByRole("button", { name: "Cerrar detalle" }));
-		expect(onClose).toHaveBeenCalledTimes(3);
+		expect(onClose).toHaveBeenCalledTimes(2);
 	});
 });
