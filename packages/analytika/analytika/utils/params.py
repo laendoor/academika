@@ -13,6 +13,17 @@ def param(params: dict[str, Any], key: str) -> str | None:
     return value or None
 
 
+def param_list(params: dict[str, Any], key: str, max_values: int | None = None) -> list[str]:
+    """Comma-separated values of a `multiple` param, deduplicated in order; [] when absent."""
+    value = param(params, key)
+    if value is None:
+        return []
+    values = list(dict.fromkeys(v.strip() for v in value.split(",") if v.strip()))
+    if max_values is not None and len(values) > max_values:
+        raise MetricaParamError(f"'{key}' acepta hasta {max_values} valores")
+    return values
+
+
 def require_param(params: dict[str, Any], key: str) -> str:
     value = param(params, key)
     if value is None:

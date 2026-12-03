@@ -11,6 +11,8 @@ class SmokeMetrica(MetricaBase):
 
     key = "smoke"
     name = "Smoke"
+    description = "Verifica que el motor llega a la DB."
+    params = ()
 
     async def run(self, session: AsyncSession, params: dict[str, Any]) -> dict[str, Any]:
         await session.execute(text("SELECT 1"))
