@@ -1,148 +1,121 @@
 # Diseño — Académika
 
-Referencia de la paleta, la tipografía y las superficies de la app. El origen del
-color es `apps/web/src/app/globals.css`: este documento explica los roles y los
-contrastes que se midieron para elegirlos, no los reemplaza.
+La web usa Mantine 9 y un único `theme`, en `apps/web/src/theme.ts`. Ese archivo es la
+fuente de verdad del diseño. Este documento explica los roles de cada color y los
+contrastes que se midieron para elegirlos; no los reemplaza. La decisión de fondo
+está en [ADR-008](https://github.com/laendoor/proyecto-finisterre/blob/main/decisiones/ADR-008-ui-kit-mantine.md).
 
-Todos los contrastes son WCAG 2.1 medidos contra blanco (`#FFFFFF`), salvo
-donde se aclare.
+Todos los contrastes son WCAG 2.1 medidos contra blanco (`#FFFFFF`), salvo donde se
+aclare.
+
+## Regla: nada de CSS propio
+
+Las pantallas se arman solo con componentes de Mantine (`AppShell`, `Stack`, `Group`,
+`Table`, `Modal`…) y sus style props (`p`, `gap`, `c="dimmed"`, `bg="gray.1"`). No hay
+`className`, ni `style={{}}`, ni archivos `.css`: el único CSS de la app es el de
+Mantine. La excepción es la `className` de `next/font` en `<html>`: así `next/font` expone
+las variables de fuente que lee el `theme`, y sin ella la app cae a la fuente del sistema.
+
+Un ajuste visual va al `theme`, nunca a una pantalla: los colores en `colors`, y el
+default de un componente en `theme.components`. Así, cambiar cómo se ve un botón en
+toda la app es tocar un solo lugar. Una regla CSS en una pantalla es un bug.
+
+Cuando Mantine tiene algo, se usa eso aunque se vea distinto de lo que había: el
+objetivo es no tener que diseñar cada pantalla.
 
 ## Paleta
 
-### Anclas
+Las rampas tienen los 10 tonos que pide Mantine (`0` es el más claro). Se generaron
+en OKLCH desde cada ancla con el
+[laboratorio de paletas](https://claude.ai/artifact/JJ5AvNGHSRaPrt4T63Pg9K), y el ancla
+reemplaza al tono de luminosidad más cercana.
 
-| Token     | Hex       | Rol                                   | Contraste |
-| --------- | --------- | ------------------------------------- | --------- |
-| `ink`     | `#020B07` | Texto principal y tinta sobre relleno | 19.93:1   |
-| `surface` | `#F2FDFA` | Texto y tinta sobre fondos oscuros    | —         |
-| `brand`   | `#57BC99` | Marca, éxito, relleno de acciones     | 2.32:1    |
-| `soft`    | `#A0B8DA` | Azul pálido de la paleta, hoy sin uso | 2.03:1    |
-| `accent`  | `#4DADE6` | Foco y enlaces                        | 2.49:1    |
+| Color     | Ancla     | Tono | Rol                                                         |
+| --------- | --------- | ---- | ----------------------------------------------------------- |
+| `primary` | `#0F6E73` | 7    | Verde petróleo: acciones, links, foco, navegación activa    |
+| `red`     | `#B01C2E` | 7    | Pantone 187 C: identidad UNQ **y** error / acción peligrosa |
+| `green`   | `#2B8A3E` | 6    | Éxito                                                       |
+| `yellow`  | `#A16207` | 6    | Aviso                                                       |
+| `gray`    | hue 200   | —    | Neutro levemente azulado                                    |
+| `dark`    | `#111718` | 9    | Tinta: texto principal                                      |
 
-Ninguno de los tres colores de marca sirve como tinta: sobre el blanco dan 2.32,
-2.03 y 2.49:1, muy por debajo de AA. Son rellenos: encima va `ink`, que da 8.60,
-9.84 y 8.01:1. Para texto de color se baja un escalón a `brand-700` (5.55:1) o
-`accent-700` (5.78:1).
+- **`primaryShade: 7`.** Mantine rellena **todos** los colores con ese tono, no solo el
+  primario: un botón rojo usa `red[7]`, uno verde `green[7]`.
+- **`autoContrast: true`.** Mantine elige texto blanco o tinta según el relleno.
+- **Un solo rojo.** El 187 (RGB 176/28/46 del manual de la UNQ) cae justo en `red[7]`,
+  el tono de relleno. El rojo de error es el institucional: si convivieran dos rojos
+  parecidos, el usuario no sabría cuál es alarma.
+- **`gray` se pisa** porque los componentes de Mantine lo leen para bordes y texto
+  atenuado; sin pisarlo, el neutro queda frío y desparejo con la marca.
+- **`black` es la tinta** (`dark[9]`), así que el texto principal no es negro puro.
 
-### Rampas
+### Contrastes
 
-Cada familia va de 50 a 950 con el ancla en el 500. `soft` no tiene rampa: es un
-ancla sola, sin uso todavía. Las rampas se generaron en OKLCH desde el ancla, con
-el croma topado en el del 500 para que ningún escalón se salga del gamut sRGB.
+| Uso                                    | Color               | Contraste |
+| -------------------------------------- | ------------------- | --------- |
+| Texto principal                        | `dark[9]` `#111718` | 18.11:1   |
+| Relleno primario (texto blanco encima) | `primary[7]`        | 6.00:1    |
+| Relleno de peligro                     | `red[7]`            | 6.88:1    |
+| Relleno de éxito                       | `green[7]`          | 6.29:1    |
+| Relleno de aviso                       | `yellow[7]`         | 6.87:1    |
+| Texto atenuado (`c="dimmed"`)          | `gray[6]`           | 4.85:1    |
+| Borde de input                         | `gray[4]`           | 2.00:1    |
+| Texto de la barra, sobre niebla        | `dark[9]` / `gray.1`| 15.89:1   |
+| Email en la barra, sobre niebla        | `gray[7]` / `gray.1`| 6.21:1    |
+| Link Salir, sobre niebla               | `primary[7]`        | 5.27:1    |
 
-**brand**
-
-| 50        | 100       | 200       | 300       | 400       | 500       | 600       | 700       | 800       | 900       | 950       |
-| --------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- |
-| `#EDFFF7` | `#D6F6E8` | `#B4E7D2` | `#90D7BB` | `#73CBAA` | `#57BC99` | `#319B79` | `#007759` | `#00634A` | `#004B37` | `#002D20` |
-
-**accent**
-
-| 50        | 100       | 200       | 300       | 400       | 500       | 600       | 700       | 800       | 900       | 950       |
-| --------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- |
-| `#F5FBFF` | `#DBF0FF` | `#B0DFFF` | `#89CCF8` | `#6BBEF2` | `#4DADE6` | `#258CC3` | `#006C9D` | `#00577F` | `#004060` | `#00263A` |
-
-**sage**
-
-| 50        | 100       | 200       | 300       | 400       | 500       | 600       | 700       | 800       | 900       | 950       |
-| --------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- | --------- |
-| `#EDFAF5` | `#E5F2EC` | `#D1DED9` | `#BBC8C2` | `#9CA8A3` | `#808C87` | `#727C78` | `#5D6763` | `#38433E` | `#212C27` | `#050D0A` |
-
-`sage` es el neutro y sale del hue del texto (168°), no del brand: un gris con un
-dejo verde, del mismo lado del círculo cromático que la tinta. No se pisa la
-paleta `zinc` de Tailwind: un `text-zinc-600` que apunta a verde es una mentira
-semántica para el que lee el código después.
-
-Los escalones de `sage` tienen roles fijos:
-
-| Escalón    | Uso                      | Contraste |
-| ---------- | ------------------------ | --------- |
-| `sage-200` | Bordes de cards y tablas | —         |
-| `sage-600` | Íconos                   | 4.31:1    |
-| `sage-700` | Texto secundario         | 5.86:1    |
-| `sage-800` | Texto con peso medio     | 10.29:1   |
-
-`sage-600` no llega a AA para texto: queda para íconos. Un texto secundario que se
-lea va en `sage-700`.
-
-Los bordes de los controles van en `sage-300` y, en los filtros, en `sage-200`:
-1.73:1 y 1.39:1. Ninguno llega al 3:1 que WCAG 1.4.11 pide cuando el borde es la
-única señal de que hay un campo; si en algún momento se suben, el escalón más
-suave que lo cumple es `sage-500` (3.49:1).
-
-### Semánticos
-
-| Token     | Hex       | Rol                       | Contraste |
-| --------- | --------- | ------------------------- | --------- |
-| `success` | `#007759` | Operación completada      | 5.55:1    |
-| `warning` | `#A16207` | Aviso, dato parcial       | 4.92:1    |
-| `danger`  | `#B42318` | Error, acción destructiva | 6.57:1    |
-
-Verde es marca y también éxito: `success` es el `brand-700`, así que no hay dos
-verdes compitiendo. Un badge de estado usa el semántico como texto y el mismo
-color al 10% como fondo, no la escala de Tailwind. El tinte cuesta contraste: al
-10% `warning` baja a 4.32:1, así que ese badge usa el 5% (4.61:1).
+Los bordes de input quedan por debajo del 3:1 que pide WCAG 1.4.11 cuando el borde es
+la única señal de que hay un campo, igual que el default de Mantine. Si hace falta
+subirlos, el escalón que cumple es `gray[5]` (3.10:1), y se cambia en el `theme`.
 
 ## Tipografía
 
-**Libre Franklin** en toda la app (`--font-sans`). Es el revival libre de
-Franklin Gothic, la tipografía que el manual de la UNQ define para piezas
-gráficas.
+**Libre Franklin** para todo el texto: es el revival libre de Franklin Gothic, la
+tipografía que el manual de la UNQ define para piezas gráficas.
 
-**JetBrains Mono** para lo técnico (`--font-mono`): log de imports, hash y sha,
-valores de configuración y bloques `<pre>`. Se eligió por la altura de x, que
-aguanta el peso de Libre Franklin, y por tener `0`/`O` y `1`/`l`/`I`
-distinguibles, que es justo lo que se lee ahí.
+**JetBrains Mono** para lo técnico (`fontFamilyMonospace`, con `ff="monospace"` o
+`Code`): log de imports, hash y sha, valores de configuración. Tiene `0`/`O` y
+`1`/`l`/`I` distinguibles, que es justo lo que se lee ahí.
 
-No hay una escala tipográfica con tokens: los tamaños se escriben con las
-utilidades de Tailwind (`text-sm`, `text-xs`, `text-2xl`), como hasta ahora.
+Las dos se cargan con `next/font` en `app/layout.tsx`. La escala de tamaños es la de
+Mantine (`size="xs"` … `"xl"`); no hay una propia.
 
 ## Superficies
 
-- El fondo de la app es blanco puro; el texto, `ink`.
-- La barra superior es `ink` con texto `surface`; los links, `sage-300`, que
-  sobre `ink` da 11.5:1.
-- La sidebar de admin es `accent-50`, con el link activo en `accent-100`: es el
-  único lugar de la app con superficie celeste, así que marca navegación.
-- Los encabezados de tabla son `sage-800` con texto `surface` (9.9:1): la única
-  superficie oscura del contenido, y viven en `Th`, no en cada tabla.
-- Las cards son blancas con borde `sage-200`. Sin sombras nuevas: la elevación
-  que hay (modales, dropdowns) se queda como está.
-- El login usa `brand` en el botón principal, con `ink` encima: la sidebar va en
-  `accent` y ninguno de los dos comparte superficie con el otro. Las tablas y
-  badges, `sage` para estructura y los semánticos para estado.
-- Los enlaces de texto llevan `accent-700` (5.78:1) y subrayado; sobre `ink`,
-  `sage-300`. No hay un token aparte: link es el rol de `accent`. Las acciones de
-  fila que se ven como link (abrir un plan, un alumno) van en `sage-800` con
-  subrayado `sage-300`: son botones, no navegación, y en una tabla pesa más el
-  contraste de `sage-800` (10.29:1).
-- **Sin dark mode.** La app se ve igual con el sistema en claro o en oscuro. Un
-  dark mode real es otro trabajo, con sus propios contrastes.
+- `AppShell` en admin y workspace, con la barra superior en niebla (`gray.1`) y su borde
+  `gray.3`. Las secciones (Workspace, Admin) son `Tabs variant="outline"` en una sola línea,
+  apoyadas sobre ese borde: la pestaña activa se abre hacia el contenido blanco. El email
+  va en `gray.7`, porque `dimmed` (`gray.6`) sobre niebla da 4.26:1 y no llega a AA.
+- La navbar de admin es simple: cuatro `NavLink` con ícono (Datos académicos, Importar
+  datos, Usuarios, Configuración), el activo en el `primary` light de Mantine y la versión
+  arriba, en un `Code`. Las tablas académicas son una sola sección con `Tabs` (siete pestañas; cursadas
+  e inscripciones van separadas, son la misma tabla con otro preset): cada
+  pestaña conserva su URL (`/admin/estudiantes`, `/admin/planes`…).
+- Las pestañas que navegan (header y datos académicos) muestran el cursor de link: lo fija
+  `theme.components.Tabs`.
+- El workspace tiene tres paneles redimensionables (`react-resizable-panels`, porque
+  Mantine no los trae). Los separadores son una franja `gray.2`, sin color al pasar el
+  mouse: resaltarla pediría CSS propio.
+- Fondo blanco, cards y tablas con el estilo por defecto de Mantine. Las tablas no llevan
+  borde exterior (como los ejemplos de Mantine) y separan
+  filas con borde y resaltado al pasar el mouse, sin rayado: con celdas de dos o tres líneas,
+  la franja se lee como bloque y no guía el ojo. Las listas de datos fijan el encabezado
+  bajo la barra (`stickyHeader`, offset `HEADER_HEIGHT`), y por eso no van dentro de
+  `Table.ScrollContainer`: su overflow ataría el sticky a la caja y no a la página.
+- **Sin dark mode.** La app fuerza el esquema claro y se ve igual con el sistema en
+  claro o en oscuro. El `theme` ya define la rampa `dark`: activarlo es un cambio de
+  configuración más su QA de contrastes, no un rediseño.
 
-## Paleta de datos
+## Gráficos
 
-Seis series para gráficos, en este orden:
-
-| #   | Hex       | Nota                           |
-| --- | --------- | ------------------------------ |
-| 1   | `#007759` | `brand-700`                    |
-| 2   | `#006C9D` | `accent-700`                   |
-| 3   | `#A16207` | `warning`                      |
-| 4   | `#B42318` | `danger`                       |
-| 5   | `#727C78` | `sage-600`                     |
-| 6   | `#7F84CC` | periwinkle, sólo para gráficos |
-
-Dos advertencias que no se pueden resolver con color:
-
-- `soft` y `accent` están a ΔE 9.5: son dos azules y no se usan juntas en el
-  mismo gráfico. Por eso la serie 2 es `accent-700` y no `accent-500`.
-- Bajo deuteranopia, `warning` y `danger` colapsan (ΔE 3.7). Cuando esas dos
-  categorías conviven, necesitan etiqueta directa o patrón: nunca sólo color.
+Los trae `@mantine/charts` a partir de
+[laendoor/academika#162](https://github.com/laendoor/academika/issues/162), con los
+colores del `theme`. Bajo deuteranopia `yellow` y `red` se acercan: cuando esas dos
+categorías conviven en un gráfico necesitan etiqueta directa, nunca solo color.
 
 ## Reglas
 
-- Ningún `--color-*` vive fuera de `@theme`: una variable suelta en `:root` no
-  genera utilidades y termina siendo un token muerto.
-- Los colores se usan por su rampa (`sage-700`), no por un alias semántico
-  nuevo. Migrar todo a `bg-surface` / `text-muted` es otra pasada.
-- El logo (ticket #82) hereda esta paleta: no se agrega un color fuera de acá.
+- Ningún color con hex fuera del `theme`: en una pantalla se usa por nombre
+  (`c="red"`, `bg="gray.1"`).
+- El logo ([#82](https://github.com/laendoor/academika/issues/82)) hereda esta paleta:
+  no se agrega un color fuera de acá.
