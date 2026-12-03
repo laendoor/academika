@@ -1,5 +1,4 @@
 import "@mantine/core/styles.css";
-import "./globals.css";
 
 import { MantineProvider, mantineHtmlProps } from "@mantine/core";
 import type { Metadata } from "next";
@@ -28,6 +27,7 @@ export default function RootLayout({
 	children: React.ReactNode;
 }>) {
 	return (
+		// next/font exposes each family as a CSS variable through this class; theme.ts reads them.
 		<html
 			lang="es"
 			className={`${libreFranklin.variable} ${jetbrainsMono.variable}`}

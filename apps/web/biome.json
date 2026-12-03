@@ -5,10 +5,6 @@
 		"ignoreUnknown": false,
 		"includes": ["**", "!.next", "!out", "!build", "!next-env.d.ts"]
 	},
-	"css": {
-		"parser": { "tailwindDirectives": true },
-		"formatter": { "enabled": true }
-	},
 	"formatter": {
 		"enabled": true,
 		"indentStyle": "tab",
