@@ -52,6 +52,7 @@ async function refreshAccessToken(
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ refresh_token: refreshToken }),
 	});
+	// ponytail: any non-ok (a 503 mid-deploy too) ends the session; retry 5xx once if deploys log users out.
 	if (!res.ok) return null;
 	const { access_token } = await res.json();
 	return access_token;
@@ -73,6 +74,10 @@ export async function proxy(request: NextRequest) {
 		payload = refreshedToken ? await verifyAccessToken(refreshedToken) : null;
 	}
 
+	// BFF calls never redirect: a missing session ends in the route's own 401.
+	if (path.startsWith("/api"))
+		return withRefreshedToken(request, refreshedToken);
+
 	const isAuthenticated = !!payload;
 
 	if (isAuthenticated && (isPublic || path === "/")) {
@@ -80,28 +85,39 @@ export async function proxy(request: NextRequest) {
 	}
 
 	if (!isAuthenticated && !isPublic) {
-		return NextResponse.redirect(new URL("/login", request.nextUrl));
+		const login = new URL("/login", request.nextUrl);
+		login.searchParams.set("next", path + request.nextUrl.search);
+		return NextResponse.redirect(login);
 	}
 
 	if (payload && path.startsWith(ADMIN_ROUTE) && payload.role !== ADMIN_ROLE) {
 		return NextResponse.redirect(new URL(HOME_ROUTE, request.nextUrl));
 	}
 
-	const response = NextResponse.next();
-	if (refreshedToken) {
-		response.cookies.set(ACCESS_TOKEN, refreshedToken, {
-			httpOnly: true,
-			secure: IS_PRODUCTION,
-			sameSite: "lax",
-			maxAge: ACCESS_TOKEN_MAX_AGE,
-			path: "/",
-		});
-	}
+	return withRefreshedToken(request, refreshedToken);
+}
+
+function withRefreshedToken(
+	request: NextRequest,
+	token: string | null,
+): NextResponse {
+	if (!token) return NextResponse.next();
+	// Route handlers read the request's cookies, so the new token has to reach them in this same request.
+	request.cookies.set(ACCESS_TOKEN, token);
+	const response = NextResponse.next({ request: { headers: request.headers } });
+	response.cookies.set(ACCESS_TOKEN, token, {
+		httpOnly: true,
+		secure: IS_PRODUCTION,
+		sameSite: "lax",
+		maxAge: ACCESS_TOKEN_MAX_AGE,
+		path: "/",
+	});
 	return response;
 }
 
 export const config = {
 	matcher: [
-		"/((?!api|_next/static|_next/image|.*\\.png$|.*\\.svg$|favicon\\.ico).*)",
+		// Public auth endpoints stay out: they run without a session by design.
+		"/((?!api/auth/login|api/auth/register|api/auth/forgot-password|api/auth/reset-password|api/auth/signout|_next/static|_next/image|.*\\.png$|.*\\.svg$|favicon\\.ico).*)",
 	],
 };
