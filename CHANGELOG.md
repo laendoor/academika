@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.1](https://github.com/laendoor/academika/compare/v0.7.0...v0.7.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **web:** mandar al login con la sesión vencida y volver a la página ([490ef33](https://github.com/laendoor/academika/commit/490ef3327a0ce45ea96e1c9b19982dd57721d1f9))
+* **web:** matchear /api/ con barra en el proxy ([836c6bd](https://github.com/laendoor/academika/commit/836c6bdeb4f613c3a2380fa80ea72e0001fdc91d))
+* **web:** no volver a rutas del BFF después del login ([d73b847](https://github.com/laendoor/academika/commit/d73b84721c60497292360d6f93ed17e4ef9cc09a))
+* **web:** pasar por signout ante un 401 para cortar el loop de un usuario desactivado ([a1ccf27](https://github.com/laendoor/academika/commit/a1ccf27db788b0b1b0bead02d653b3f0707ee353))
+* **web:** renovar el access token también en las llamadas al BFF ([f20806a](https://github.com/laendoor/academika/commit/f20806a85d5d30df03532d004290409337336ac6))
+* **web:** subir el tope de body del proxy para el upload de Guaraní ([9816e18](https://github.com/laendoor/academika/commit/9816e18bef376dc30eddb17a3f0b983642a3c15b))
+
 ## [0.7.0](https://github.com/laendoor/academika/compare/v0.6.0...v0.7.0) (2026-12-04)
 
 ### Features
