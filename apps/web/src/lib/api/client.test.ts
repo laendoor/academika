@@ -26,7 +26,7 @@ describe("sesión vencida", () => {
 		assign.mockReset();
 	});
 
-	it("un 401 del BFF manda a /login con la página actual en next", async () => {
+	it("un 401 del BFF cierra la sesión y manda a /login con la página actual en next", async () => {
 		vi.mocked(fetch).mockResolvedValue(
 			jsonResponse(401, { error: "No autorizado" }),
 		);
@@ -34,7 +34,7 @@ describe("sesión vencida", () => {
 		await get("/api/carreras");
 
 		expect(assign).toHaveBeenCalledWith(
-			"/login?next=%2Fworkspace%3Fcarrera%3Dtpi",
+			"/api/auth/signout?next=%2Fworkspace%3Fcarrera%3Dtpi",
 		);
 	});
 

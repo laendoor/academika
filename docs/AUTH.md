@@ -67,8 +67,11 @@ su cuenta: el refresh es un JWT stateless, no de un solo uso, así que no se pis
 ## Sesión vencida del todo
 
 Si el refresh también venció (o la API lo rechaza), la llamada termina en 401 y
-`lib/api/client.ts` manda al login guardando la página actual. Después del login,
-el usuario vuelve a donde estaba.
+`lib/api/client.ts` pasa por `/api/auth/signout`, que borra las cookies y manda al
+login guardando la página actual. Después del login, el usuario vuelve a donde
+estaba. Pasar por signout importa cuando el JWT es válido pero la API lo rechaza
+(usuario desactivado): sin borrar la cookie, el proxy lo devolvería de `/login` a
+la página y el 401 se repetiría en loop.
 
 ```mermaid
 sequenceDiagram
@@ -82,7 +85,8 @@ sequenceDiagram
     C->>P: GET /api/carreras (sin cookies válidas)
     P->>R: pasa sin renovar
     R-->>C: 401 No autorizado
-    C->>B: location.assign("/login?next=%2Fworkspace%3Fcarrera%3Dtpi")
+    C->>B: location.assign("/api/auth/signout?next=%2Fworkspace%3Fcarrera%3Dtpi")
+    Note over B: signout borra las cookies y<br/>redirige a /login?next=…
     B->>L: login OK
     Note over L: safeNext(next): ¿resuelve<br/>dentro de la app?
     L->>B: router.push("/workspace?carrera=tpi")
