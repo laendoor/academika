@@ -5,7 +5,7 @@ API_EXEC = docker compose -f compose.yaml exec -w /app/apps/api api uv run
 
 .PHONY: help install clean dev dev-down dev-logs dev-exec-migrate dev-exec-seed dev-exec-seed-dev db-start db-stop clika check format \
         test test-api test-web test-integration test-api-cov test-web-cov alembic-current alembic-upgrade alembic-downgrade \
-        alembic-check alembic-revision seed seed-dev seed-admin release
+        alembic-check alembic-revision seed seed-dev seed-admin
 
 help: ## Muestra esta ayuda
 	@grep -E '^## |^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -108,10 +108,3 @@ seed-dev: ## Seeds de desarrollo (datos de muestra + admin@unq.edu.ar/admin) —
 
 seed-admin: ## Crea primer usuario admin (interactivo)
 	cd apps/api && DATABASE_URL=$(DB_URL) uv run python -m seeds.create_admin
-
-## Release
-release: ## Crea release (bump version + git tag + push). Solo desde main en sync con origin/main.
-	@test "$$(git branch --show-current)" = "main" || (echo "ERROR: release solo desde main (estás en $$(git branch --show-current))" >&2; exit 1)
-	@git fetch origin main --quiet
-	@test "$$(git rev-parse main)" = "$$(git rev-parse origin/main)" || (echo "ERROR: main no está en sync con origin/main (hacé pull/push primero)" >&2; exit 1)
-	npm run release
