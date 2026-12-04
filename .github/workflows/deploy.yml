@@ -4,10 +4,17 @@ on:
   push:
     tags:
       - "v*"
+  # Redeploy or rollback to a published tag (>= v0.7.0, see docs/DEPLOY.md), without rebuilding its images (#176, D6).
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published tag to deploy (vX.Y.Z)"
+        required: true
 
 jobs:
   build-push:
     name: Build & push images
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -54,13 +61,23 @@ jobs:
   deploy:
     name: Deploy to droplet
     needs: build-push
+    # A dispatch skips build-push; a failed build must still block a tag deploy.
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@v7
-
+      # The tag ends up in a remote shell command: reject anything that is not vX.Y.Z.
       - name: Extract version from tag
         id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "invalid tag: $TAG" >&2; exit 1; }
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      # The tag's own compose.prod.yaml, so a rollback runs the stack it shipped with.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
 
       - name: Configure SSH
         run: |
