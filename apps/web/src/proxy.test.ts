@@ -4,6 +4,7 @@ import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { GET as getCarreras } from "./app/api/carreras/route";
 import { config, proxy } from "./proxy";
 
 const secret = new TextEncoder().encode("dev-secret-key-change-in-production");
@@ -88,6 +89,40 @@ describe("proxy", () => {
 
 			expect(fetch).not.toHaveBeenCalled();
 			expect(res.cookies.get("access_token")).toBeUndefined();
+		});
+	});
+
+	describe("proxy → ruta del BFF", () => {
+		it("la ruta usa el access renovado en el mismo request", async () => {
+			const fresh = await signAccess();
+			vi.mocked(fetch)
+				.mockResolvedValueOnce(refreshResponse(200, fresh))
+				.mockResolvedValueOnce(
+					new Response(JSON.stringify({ total: 0, items: [] }), {
+						status: 200,
+					}),
+				);
+
+			const proxied = await proxy(
+				makeRequest("/api/carreras", { refresh_token: "refresh-arya" }),
+			);
+			// Next applies the forwarded cookie header to the request the route receives.
+			const forwarded = proxied.headers.get("x-middleware-request-cookie");
+			const res = await getCarreras(
+				new NextRequest("http://localhost:3000/api/carreras", {
+					headers: { cookie: forwarded ?? "" },
+				}),
+			);
+
+			expect(res.status).toBe(200);
+			expect(fetch).toHaveBeenLastCalledWith(
+				expect.stringContaining("/api/v1/carreras"),
+				expect.objectContaining({
+					headers: expect.objectContaining({
+						Authorization: `Bearer ${fresh}`,
+					}),
+				}),
+			);
 		});
 	});
 
