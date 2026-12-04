@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { safeNext, useLoginForm } from "@/hooks/auth/useLoginForm";
 
-const { routerMock } = vi.hoisted(() => ({
+const { routerMock, loginMock } = vi.hoisted(() => ({
 	routerMock: { push: vi.fn() },
+	loginMock: vi.fn(),
 }));
-const { loginMock } = vi.hoisted(() => ({ loginMock: vi.fn() }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => routerMock }));
 vi.mock("@/lib/api/auth", () => ({ login: loginMock }));
