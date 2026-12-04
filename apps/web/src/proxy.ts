@@ -75,7 +75,7 @@ export async function proxy(request: NextRequest) {
 	}
 
 	// BFF calls never redirect: a missing session ends in the route's own 401.
-	if (path.startsWith("/api"))
+	if (path.startsWith("/api/"))
 		return withRefreshedToken(request, refreshedToken);
 
 	const isAuthenticated = !!payload;
