@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.7.0](https://github.com/laendoor/academika/compare/v0.6.0...v0.7.0) (2026-12-04)
+
+### Features
+
+* **analytics:** analytics router with list and run endpoints ([5e015e6](https://github.com/laendoor/academika/commit/5e015e6f1d8c83d5dc834e34fb6edae41d220394))
+* **analytics:** analytika engine with metric contract, registry and smoke metric ([94b8790](https://github.com/laendoor/academika/commit/94b8790b52ee10129cd65e47bc641f011ef49663))
+* **analytics:** metadata de params por métrica en GET /analytics ([d966253](https://github.com/laendoor/academika/commit/d966253dfeab7c62ff8968b811a7afaac3cb2ed5)), references [#162](https://github.com/laendoor/academika/issues/162) [#156](https://github.com/laendoor/academika/issues/156)
+* **analytika:** add historia, promedios and avance metrics ([ade4cd2](https://github.com/laendoor/academika/commit/ade4cd2b789adc54c49c550e8ec80bf37a543332))
+* **analytika:** widen metric result and add academic rules ([68f5163](https://github.com/laendoor/academika/commit/68f5163f11c71ec60305065dc2f4da1067a2334d))
+* **api:** add search endpoints for alumnos and materias ([f02476e](https://github.com/laendoor/academika/commit/f02476ed92471b355956a623e737a24bbc79c63e))
+* **api:** search alumnos and materias without accents or ñ ([5e03227](https://github.com/laendoor/academika/commit/5e0322733b085c3a0e4ff4aef89c164dfe0b8251))
+* **api:** workspace read model for cursadas and student detail ([b9081e0](https://github.com/laendoor/academika/commit/b9081e04b4da6b4e736d2112b5e4167d1a62adc4))
+* **cli:** add lyka command parser with unit tests ([1cb80ef](https://github.com/laendoor/academika/commit/1cb80efcbc8612c56c6c0b57ed101dfd8cc257be))
+* **cli:** add lyka REPL with autocomplete and tabulated output ([cddc70a](https://github.com/laendoor/academika/commit/cddc70ad4db407392b9337ab6eb4185d5053701a))
+* **datos-prueba:** extend history with failing and pending cases ([f0387f2](https://github.com/laendoor/academika/commit/f0387f26da7f1a3d64c4a6fc12bfe03a6249786c)), references [#96](https://github.com/laendoor/academika/issues/96)
+* **import:** store materia area for avance breakdowns ([f310fef](https://github.com/laendoor/academika/commit/f310fef1115026b5b37d462e749e6ea4596ce036))
+* **search:** code en el hit de alumnos y suggestionProps compartido ([38e13fe](https://github.com/laendoor/academika/commit/38e13fefbe1e1decc458b5c81c2dce68361314f7))
+* **seeds:** create a dev admin user in seed-dev ([36087f3](https://github.com/laendoor/academika/commit/36087f3ca93d0072b4f454797ff06703a7819e2d))
+* **web:** add sage palette and app fonts in theme ([0ced873](https://github.com/laendoor/academika/commit/0ced8733fdf669045d93df6da784dad1339b8d47))
+* **web:** admin sobre Mantine ([61d04c1](https://github.com/laendoor/academika/commit/61d04c1bfe41014359f0c3155d0e5ffb3ffd1dd0))
+* **web:** autocomplete the alumno and materia filters ([3b30c41](https://github.com/laendoor/academika/commit/3b30c419a7d30e5462b22a860e6ad30fafa40908))
+* **web:** base de Mantine con el theme Petróleo + Pantone 187 ([3783e52](https://github.com/laendoor/academika/commit/3783e5240dfade94c7222116c9627743c8152cf2)), references [#0F6E73](https://github.com/laendoor/academika/issues/0F6E73) [#B01C2E](https://github.com/laendoor/academika/issues/B01C2E) [#111718](https://github.com/laendoor/academika/issues/111718)
+* **web:** cursadas and enrollment backoffice page with student detail ([76e2e77](https://github.com/laendoor/academika/commit/76e2e771e59b4ee01cf8f75b6691d5625b48f180))
+* **web:** cursadas api client, lookup routes and hooks ([0e2ae9e](https://github.com/laendoor/academika/commit/0e2ae9ef73bbf9cade0a24777d75de0ae5a0f271))
+* **web:** move the app to the sage palette and brand surfaces ([fdd2be2](https://github.com/laendoor/academika/commit/fdd2be2856ca2bbd7016f471e1d303b20fae0f04))
+* **web:** proxy y cliente de analytics ([197c9eb](https://github.com/laendoor/academika/commit/197c9ebb23dd412ea9a398dbe81bc42750ee5be7))
+* **web:** rebuild Modal, Tabs and Combobox on radix ([0ae35d7](https://github.com/laendoor/academika/commit/0ae35d7334bcabdaa50bc1860e786de5d32747c8))
+* **web:** shell y pantallas de auth sobre Mantine ([74cb678](https://github.com/laendoor/academika/commit/74cb6785d62d1324083a002f5888752eacd9035e))
+* **web:** Studio con cards de métricas, modal y gráfico de avance ([54ded69](https://github.com/laendoor/academika/commit/54ded69402b64aa6a6527ee77aafb6d3b26e4dba))
+* **web:** workspace sobre Mantine y baja de components/ui ([e229195](https://github.com/laendoor/academika/commit/e22919525f91ffaabf55209e260ab59c5321216d))
+
+### Bug Fixes
+
+* **cli:** pass DATABASE_URL from make lyka like other db targets ([53bd74a](https://github.com/laendoor/academika/commit/53bd74a75809bb1bf3463c10a133be93ace1f9fa))
+* **config:** anchor env_file to app dir so tests never leak root .env ([7034145](https://github.com/laendoor/academika/commit/7034145ad2aa5bf1b28b8fda4040d8e6005bfbff))
+* **infra:** build de la imagen de api con el workspace de uv ([79680a3](https://github.com/laendoor/academika/commit/79680a31e2e7cd13e366f3368b4f65f3a40defc3))
+* **infra:** node_modules de web renovado en cada make dev ([d379493](https://github.com/laendoor/academika/commit/d379493c96f7faa015604c631495f3a4e82f3ac4))
+* **infra:** stack de dev en docker con web funcionando ([7d37129](https://github.com/laendoor/academika/commit/7d37129b3315eda4b79e8e09e2af8c07561cb992))
+* **infra:** stage dev de web corre como node ([90377af](https://github.com/laendoor/academika/commit/90377af7b618ffa895f8e917d1ed5082b09fa20e))
+* **release:** sincronizar version de uv.lock en el hook after:bump ([9e8abd7](https://github.com/laendoor/academika/commit/9e8abd7eb07e59d189f43e86907b9fe601c50b8d))
+* **studio:** findings de la review del PR [#173](https://github.com/laendoor/academika/issues/173) ([58b37a5](https://github.com/laendoor/academika/commit/58b37a540085824a3a3f18fd4c1393b44ab239de))
+* **web:** debounce the year filter and show the estado lookup error ([d1a7bd0](https://github.com/laendoor/academika/commit/d1a7bd0706299340b15f8aebfd9a235a28a2efca))
+* **web:** keep the combo index in range and close two contrast gaps ([a54faed](https://github.com/laendoor/academika/commit/a54faedb676b1ee1d92911096f0dcb18c74ecd74))
+* **web:** pin turbopack root to apps/web for dual lockfiles ([5dadf2a](https://github.com/laendoor/academika/commit/5dadf2aed81ed7e157ff3bef429af190a90e5d1d))
+
 ## [0.6.0](https://github.com/laendoor/academika/compare/v0.5.0...v0.6.0) (2026-10-13)
 
 ### Features
