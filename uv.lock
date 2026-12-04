@@ -441,7 +441,7 @@ wheels = [
 
 [[package]]
 name = "clika"
-version = "0.1.0"
+version = "0.7.0"
 source = { editable = "apps/cli" }
 dependencies = [
     { name = "academika-db" },
