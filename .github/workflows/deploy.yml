@@ -60,6 +60,8 @@ jobs:
 
   deploy:
     name: Deploy to droplet
+    # A manual redeploy and a release deploy must not interleave on the same droplet.
+    concurrency: { group: deploy-prod, cancel-in-progress: false }
     needs: build-push
     # A dispatch skips build-push; a failed build must still block a tag deploy.
     if: ${{ !failure() && !cancelled() }}
