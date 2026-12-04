@@ -29,10 +29,19 @@ Boundary dura, en este orden de dependencia (nada importa hacia arriba):
 
 ## Métricas (analytika)
 
-Una métrica es una subclase de `MetricaBase` con `key`, `name` y
+Una métrica es una subclase de `MetricaBase` con `key`, `name`, `description`, `params` y
 `run(session, params) -> MetricaResult` (`dict` o `list[dict]`), en `analytika/metricas/` y registrada
 por `register_metricas()` al importar `analytika`. `clika` las lista y ejecuta sin comando nuevo:
-`metrica <key> [clave=valor ...]` contra `DATABASE_URL`.
+`metrica <key> [clave=valor ...]` contra `DATABASE_URL`; la web, desde las cards de Studio.
+
+- `params` es una tupla de `Param` (nombre, tipo `text | year | enum`, obligatorio, opciones, `multiple`,
+  `source`) que `GET /api/v1/analytics` expone y de la que Studio arma el form: una métrica nueva
+  funciona sin tocar el front. El label legible de un param, el ícono de la card y el gráfico sí
+  viven en el front (`ParamInput`, `StudioPanel`, `MetricaResult`). `source` nombra el origen de los valores (`alumnos`,
+  `carreras`, `estado_academico`, `planes`) y cada cliente lo mapea a su búsqueda; un test falla si una métrica
+  registrada no declara su metadata o usa un `source` desconocido.
+- Un param `multiple` llega unido por comas (`group_by=area,nucleo`); `max_values` lo topea, y la
+  métrica lo valida con `param_list`. Las que comparan alumnos o carreras usan `MAX_COMPARADOS` (5).
 
 - Las queries que tocan la DB viven en `analytika/services/` (una clase con la sesión en el
   constructor, igual que los services de la API); las métricas solo orquestan.

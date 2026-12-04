@@ -11,7 +11,7 @@ router = APIRouter(dependencies=[DirectorOrAdminRole])
 
 @router.get("", response_model=list[MetricaInfo])
 async def list_metrics() -> list[MetricaInfo]:
-    return [MetricaInfo(key=m.key, name=m.name) for m in analytika.list_metrics()]
+    return [MetricaInfo.model_validate(m) for m in analytika.list_metrics()]
 
 
 @router.get("/{nombre}")

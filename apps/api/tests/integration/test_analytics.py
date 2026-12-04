@@ -19,6 +19,22 @@ async def test_list_metricas_incluye_smoke(client: AsyncClient, admin_token: str
 
 
 @pytest.mark.asyncio
+async def test_list_metricas_serializa_metadata(client: AsyncClient, admin_token: str) -> None:
+    response = await client.get("/api/v1/analytics", headers=_auth(admin_token))
+    historia = next(item for item in response.json() if item["key"] == "historia")
+    assert historia["description"]
+    assert historia["params"][0] == {
+        "name": "alu",
+        "type": "text",
+        "required": True,
+        "options": [],
+        "multiple": False,
+        "max_values": None,
+        "source": "alumnos",
+    }
+
+
+@pytest.mark.asyncio
 async def test_run_smoke_end_to_end(client: AsyncClient, admin_token: str) -> None:
     response = await client.get("/api/v1/analytics/smoke", headers=_auth(admin_token))
     assert response.status_code == 200

@@ -40,3 +40,13 @@ async def test_run_params_repetidos_como_lista() -> None:
         registry.find_metric.return_value = metrica
         assert await run_metric("m", _request(b"a=1&a=2&b=3"), session) == {"ok": True}
         metrica.run.assert_awaited_once_with(session, {"a": ["1", "2"], "b": "3"})
+
+
+@pytest.mark.asyncio
+async def test_list_expone_metadata_de_params() -> None:
+    avance = next(m for m in await list_metrics() if m.key == "avance")
+    assert avance.description
+    group_by = next(p for p in avance.params if p.name == "group_by")
+    assert (group_by.type, group_by.multiple, group_by.options) == ("enum", True, ("area", "nucleo"))
+    alu = next(p for p in avance.params if p.name == "alu")
+    assert (alu.required, alu.source) == (True, "alumnos")

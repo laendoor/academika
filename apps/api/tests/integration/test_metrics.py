@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -56,7 +57,8 @@ async def test_historia(db_session: AsyncSession) -> None:
 
     rows = await _run(db_session, "historia", alu="35120001")
     assert len(rows) == 21
-    assert all(set(row) == {"carrera", "cod_mat", "materia", "nota", "estado", "fecha"} for row in rows)
+    assert all(set(row) == {"carrera", "cod_mat", "materia", "nota", "estado", "fecha", "periodo"} for row in rows)
+    assert all(re.fullmatch(r"\d{4}-S[12]", row["periodo"]) for row in rows)
     assert [row["fecha"] for row in rows] == sorted(row["fecha"] for row in rows)
     aplazos = [(row["cod_mat"], row["nota"]) for row in rows if row["estado"] == "desaprobado"]
     assert aplazos == [("1042", "2")]
@@ -83,6 +85,11 @@ async def test_promedios(db_session: AsyncSession) -> None:
     [por_plan] = await _run(db_session, "promedios", plan="2019")
     assert (por_plan["general"], por_plan["general_sin_aplazos"]) == (6.89, 7.28)
 
+    por_carrera = await _run(db_session, "promedios", carrera="P, W,P")
+    assert [row["carrera"] for row in por_carrera] == ["P", "W"]
+    assert por_carrera[0] == (await _run(db_session, "promedios", carrera="P"))[0]
+    assert set(por_carrera[1]) == {"carrera", "general", "general_sin_aplazos", "reciente", "reciente_sin_aplazos"}
+
     [sin_cohorte] = await _run(db_session, "promedios", estado="no_regular")
     assert sin_cohorte == {"general": None, "general_sin_aplazos": None, "reciente": None, "reciente_sin_aplazos": None}
 
@@ -94,7 +101,19 @@ async def test_avance(db_session: AsyncSession) -> None:
     await _seed(db_session)
 
     [total] = await _run(db_session, "avance", alu="35120001")
-    assert total == {"carrera": "P", "corte": "total", "aprobadas": 20, "total": 52, "porcentaje": 38.5}
+    assert total == {
+        "alu": "35120001",
+        "carrera": "P",
+        "corte": "total",
+        "aprobadas": 20,
+        "total": 52,
+        "porcentaje": 38.5,
+    }
+
+    dos = await _run(db_session, "avance", alu="35120001,37450023")
+    assert [fila["alu"] for fila in dos if fila["corte"] == "total"][:2] == ["35120001", "37450023"]
+    with pytest.raises(MetricaParamError, match="hasta 5"):
+        await _run(db_session, "avance", alu="1,2,3,4,5,6")
 
     filas = await _run(db_session, "avance", alu="35120001", group_by="area")
     cortes = [fila for fila in filas if fila["corte"] != "total"]

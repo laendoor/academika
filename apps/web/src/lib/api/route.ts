@@ -14,6 +14,14 @@ export class RouteError extends Error {
 	}
 }
 
+/** RouteError from a failed API response: its string `detail`, or the generic message. */
+export async function apiError(res: Response): Promise<RouteError> {
+	const json = (await res.json().catch(() => ({}))) as { detail?: unknown };
+	const message =
+		typeof json.detail === "string" ? json.detail : UNEXPECTED_ERROR;
+	return new RouteError(message, Math.min(res.status, 500));
+}
+
 type RouteContext = { params: Promise<Record<string, string>> };
 
 export function apiHandler(

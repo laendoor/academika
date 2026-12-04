@@ -93,6 +93,8 @@ Mantine (`size="xs"` … `"xl"`); no hay una propia.
   pestaña conserva su URL (`/admin/estudiantes`, `/admin/planes`…).
 - Las pestañas que navegan (header y datos académicos) muestran el cursor de link: lo fija
   `theme.components.Tabs`.
+- Los botones y lo que abre algo (las cards de Studio) también muestran la mano: lo fija
+  `cursorType: "pointer"` en el `theme`; un botón deshabilitado sigue con `not-allowed`.
 - El workspace tiene tres paneles redimensionables (`react-resizable-panels`, porque
   Mantine no los trae). Los separadores son una franja `gray.2`, sin color al pasar el
   mouse: resaltarla pediría CSS propio.
@@ -101,16 +103,19 @@ Mantine (`size="xs"` … `"xl"`); no hay una propia.
   filas con borde y resaltado al pasar el mouse, sin rayado: con celdas de dos o tres líneas,
   la franja se lee como bloque y no guía el ojo. Las listas de datos fijan el encabezado
   bajo la barra (`stickyHeader`, offset `HEADER_HEIGHT`), y por eso no van dentro de
-  `Table.ScrollContainer`: su overflow ataría el sticky a la caja y no a la página.
+  `Table.ScrollContainer`: su overflow ataría el sticky a la caja y no a la página. La
+  excepción es una tabla dentro de un modal (el resultado de una métrica en Studio): ahí sí va en
+  `Table.ScrollContainer` con `maxHeight`, porque lo que tiene que quedar fijo es la caja.
 - **Sin dark mode.** La app fuerza el esquema claro y se ve igual con el sistema en
   claro o en oscuro. El `theme` ya define la rampa `dark`: activarlo es un cambio de
   configuración más su QA de contrastes, no un rediseño.
 
 ## Gráficos
 
-Los trae `@mantine/charts` a partir de
-[laendoor/academika#162](https://github.com/laendoor/academika/issues/162), con los
-colores del `theme`. Bajo deuteranopia `yellow` y `red` se acercan: cuando esas dos
+Una barra de avance sobre una escala fija de 0 a 100% es un `Progress` de Mantine core, como
+en Studio ([laendoor/academika#162](https://github.com/laendoor/academika/issues/162)): su
+largo es el dato. Un gráfico de verdad (una evolución en el tiempo) suma `@mantine/charts`
+cuando aparezca, con los colores del `theme`. Bajo deuteranopia `yellow` y `red` se acercan: cuando esas dos
 categorías conviven en un gráfico necesitan etiqueta directa, nunca solo color.
 
 ## Reglas

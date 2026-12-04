@@ -88,6 +88,8 @@ export const theme = createTheme({
 	primaryColor: "primary",
 	primaryShade: 7,
 	autoContrast: true,
+	// Clickable controls (buttons, cards that open something) show the hand, as links do.
+	cursorType: "pointer",
 	black: dark[9],
 	colors: { primary, red, green, yellow, gray, dark },
 	fontFamily: sans,
@@ -97,5 +99,7 @@ export const theme = createTheme({
 	components: {
 		// Tabs navigate in this app (header, academic data), so they get the link cursor.
 		Tabs: { styles: { tab: { cursor: "pointer" } } },
+		// A tooltip arrow, where a screen asks for one, big enough to read as pointing at its anchor.
+		Tooltip: { defaultProps: { arrowSize: 8 } },
 	},
 });

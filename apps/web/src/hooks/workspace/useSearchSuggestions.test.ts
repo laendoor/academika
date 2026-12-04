@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 import { useSearchSuggestions } from "@/hooks/workspace/useSearchSuggestions";
 import type { SearchHit } from "@/lib/api/search";
 
-const HIT: SearchHit = { id: "a1", label: "Núñez, Lucía", term: "Núñez Lucía" };
+const HIT: SearchHit = {
+	id: "a1",
+	label: "Núñez, Lucía",
+	term: "Núñez Lucía",
+	code: "33333333",
+};
 
 describe("useSearchSuggestions", () => {
 	it("pide las sugerencias del término debounced", async () => {

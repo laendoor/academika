@@ -3,11 +3,11 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from analytika.base import MetricaBase, MetricaResult
+from analytika.base import MAX_COMPARADOS, MetricaBase, MetricaResult, Param
 from analytika.services import AlumnoService, CursadaService
 from analytika.utils.fechas import indice_periodo, periodo
 from analytika.utils.numeros import nota_numerica, promedio
-from analytika.utils.params import param
+from analytika.utils.params import param, param_list
 
 
 class PromediosMetrica(MetricaBase):
@@ -15,11 +15,26 @@ class PromediosMetrica(MetricaBase):
 
     key = "promedios"
     name = "Promedios"
+    description = "Promedio general, sin aplazos y reciente de una cohorte de alumnos."
+    params = (
+        Param("carrera", source="carreras", multiple=True, max_values=MAX_COMPARADOS),
+        Param("ingreso", "year"),
+        Param("estado", source="estado_academico"),
+        Param("plan", "year", source="planes"),
+    )
 
     async def run(self, session: AsyncSession, params: dict[str, Any]) -> MetricaResult:
-        pairs = AlumnoService.pares_cohorte_query(
-            param(params, "carrera"), param(params, "ingreso"), param(params, "estado"), param(params, "plan")
-        )
+        filtros = (param(params, "ingreso"), param(params, "estado"), param(params, "plan"))
+        carreras = param_list(params, "carrera", MAX_COMPARADOS)
+        if not carreras:
+            return [await self._cohorte(session, None, *filtros)]
+        # One row per carrera, so a client can compare them side by side.
+        return [{"carrera": carrera, **await self._cohorte(session, carrera, *filtros)} for carrera in carreras]
+
+    async def _cohorte(
+        self, session: AsyncSession, carrera: str | None, ingreso: str | None, estado: str | None, plan: str | None
+    ) -> dict[str, float | None]:
+        pairs = AlumnoService.pares_cohorte_query(carrera, ingreso, estado, plan)
         rows = await CursadaService(session).notas_cohorte(pairs)
 
         # shortcut: la ventana reciente se computa en Python sobre las cursadas filtradas.
@@ -34,11 +49,9 @@ class PromediosMetrica(MetricaBase):
             ancla = max(indice_periodo(clave) for clave, _ in registros)
             recientes += [nota for clave, nota in registros if indice_periodo(clave) >= ancla - 2 and nota is not None]
 
-        return [
-            {
-                "general": promedio(todas),
-                "general_sin_aplazos": promedio([nota for nota in todas if nota >= 4]),
-                "reciente": promedio(recientes),
-                "reciente_sin_aplazos": promedio([nota for nota in recientes if nota >= 4]),
-            }
-        ]
+        return {
+            "general": promedio(todas),
+            "general_sin_aplazos": promedio([nota for nota in todas if nota >= 4]),
+            "reciente": promedio(recientes),
+            "reciente_sin_aplazos": promedio([nota for nota in recientes if nota >= 4]),
+        }

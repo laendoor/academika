@@ -24,7 +24,9 @@ async def list_alumnos(service: ServiceDep, skip: int = 0, limit: int = 20):
 async def search_alumnos(service: ServiceDep, q: str = Query(min_length=2), limit: int = Query(default=8, le=20)):
     alumnos = await service.search(q, limit)
     return [
-        SearchHitResponse(id=a.id, label=f"{a.apellido}, {a.nombre} · DNI {a.dni}", term=f"{a.apellido} {a.nombre}")
+        SearchHitResponse(
+            id=a.id, label=f"{a.apellido}, {a.nombre} · DNI {a.dni}", term=f"{a.apellido} {a.nombre}", code=a.dni
+        )
         for a in alumnos
     ]
 

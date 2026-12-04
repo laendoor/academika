@@ -3,7 +3,6 @@ import {
 	Alert,
 	Anchor,
 	Autocomplete,
-	type AutocompleteProps,
 	Group,
 	NativeSelect,
 	Stack,
@@ -15,6 +14,7 @@ import { useDebouncedValue } from "@mantine/hooks";
 import { useState } from "react";
 import { ListPagination } from "@/components/ListPagination";
 import { EstudianteDetalleModal } from "@/components/workspace/EstudianteDetalleModal";
+import { suggestionProps } from "@/components/workspace/searchSuggestions";
 import {
 	useEstadosAcademicos,
 	useEstadosCursada,
@@ -26,28 +26,11 @@ import {
 	useSearchSuggestions,
 } from "@/hooks/workspace";
 import { toLabels } from "@/lib/api/lookups";
-import {
-	type SearchHit,
-	searchAlumnos,
-	searchMaterias,
-} from "@/lib/api/search";
+import { searchAlumnos, searchMaterias } from "@/lib/api/search";
 import { HEADER_HEIGHT } from "@/lib/constants";
 
 const PAGE_SIZE = 20;
 const HISTORIAL = "historial";
-
-// Picking an option writes the hit's term (what the backend filters by) but the list shows its label.
-// The server already filtered the hits, so Mantine's own filter is turned off.
-function suggestionProps(hits: SearchHit[]): AutocompleteProps {
-	const labels = new Map(hits.map((h) => [h.id, h.label]));
-	return {
-		data: hits.map((h) => ({ value: h.id, label: h.term })),
-		renderOption: ({ option }) => labels.get(option.value),
-		filter: ({ options }) => options,
-		clearable: true,
-		clearButtonProps: { "aria-label": "Limpiar filtro", "aria-hidden": false },
-	};
-}
 
 /** Historial (/admin/cursadas) or open enrollments (/admin/inscripciones): same table, different preset. */
 export function CursadasList({

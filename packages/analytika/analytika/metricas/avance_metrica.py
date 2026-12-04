@@ -3,12 +3,12 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from analytika.base import MetricaBase, MetricaResult
+from analytika.base import MAX_COMPARADOS, MetricaBase, MetricaResult, Param
 from analytika.errors import MetricaNotFoundError, MetricaParamError
 from analytika.reglas import APROBADAS, clasificar_nota
 from analytika.services import AlumnoService, CursadaService, PlanDeEstudioService
 from analytika.utils.numeros import porcentaje
-from analytika.utils.params import param, require_param
+from analytika.utils.params import param, param_list
 
 _GROUP_BY = {"area", "nucleo"}
 
@@ -25,24 +25,47 @@ def _group_by(params: dict[str, Any]) -> list[str]:
 
 
 class AvanceMetrica(MetricaBase):
-    """Porcentaje de avance por par (alumno, carrera), con cortes a pedido."""
+    """Porcentaje de avance por par (alumno, carrera), con cortes a pedido; hasta cinco alumnos."""
 
     key = "avance"
     name = "Avance de carrera"
+    description = "Cuántas materias del plan aprobó cada alumno, en total y por área o núcleo."
+    params = (
+        Param("alu", required=True, source="alumnos", multiple=True, max_values=MAX_COMPARADOS),
+        Param("carrera", source="carreras"),
+        Param("group_by", "enum", options=tuple(sorted(_GROUP_BY)), multiple=True),
+    )
 
     async def run(self, session: AsyncSession, params: dict[str, Any]) -> MetricaResult:
-        dni = require_param(params, "alu")
+        # Checked on the parsed list: "alu=," is a value, but names no alumno.
+        dnis = param_list(params, "alu", MAX_COMPARADOS)
+        if not dnis:
+            raise MetricaParamError("falta el parámetro 'alu'")
         alumno_service = AlumnoService(session)
-        alumno = await alumno_service.find_by_dni(dni)
-        if alumno is None:
-            raise MetricaNotFoundError(f"alumno no encontrado: {dni}")
+        alumnos = []
+        for dni in dnis:
+            alumno = await alumno_service.find_by_dni(dni)
+            if alumno is None:
+                raise MetricaNotFoundError(f"alumno no encontrado: {dni}")
+            alumnos.append(alumno)
         group_by = _group_by(params)
+        carrera = param(params, "carrera")
+        # Each row names its alumno, so several can be compared side by side.
+        return [
+            {"alu": alumno.dni, **fila}
+            for alumno in alumnos
+            for fila in await self._avance(session, alumno, carrera, group_by)
+        ]
 
+    async def _avance(
+        self, session: AsyncSession, alumno: Any, carrera: str | None, group_by: list[str]
+    ) -> list[dict[str, Any]]:
+        alumno_service = AlumnoService(session)
         cursada_service = CursadaService(session)
         plan_service = PlanDeEstudioService(session)
 
         result: list[dict[str, Any]] = []
-        for plan, plan_carrera in await alumno_service.pares(alumno.id, param(params, "carrera")):
+        for plan, plan_carrera in await alumno_service.pares(alumno.id, carrera):
             materias = await plan_service.materias(plan.id)
             plan_ids = {materia.id for materia in materias}
             cursadas = await cursada_service.notas_de_carrera(alumno.id, plan.carrera_id)
