@@ -15,6 +15,16 @@ async function parseResult<T>(res: Response): Promise<ApiResult<T>> {
 	};
 }
 
+// An expired session goes through signout, so a JWT the API rejects (inactive user)
+// is cleared instead of bouncing between /login and here. Auth endpoints keep
+// their 401 (bad credentials); ponytail: the prefix also skips invite (admin) and
+// ws-token, which useSources calls with a raw fetch anyway.
+function redirectOnExpiredSession(path: string, res: Response) {
+	if (res.status !== 401 || path.startsWith("/api/auth/")) return;
+	const here = window.location.pathname + window.location.search;
+	window.location.assign(`/api/auth/signout?next=${encodeURIComponent(here)}`);
+}
+
 async function request<T>(
 	method: string,
 	path: string,
@@ -28,6 +38,7 @@ async function request<T>(
 				body: JSON.stringify(body),
 			}),
 		});
+		redirectOnExpiredSession(path, res);
 		return await parseResult<T>(res);
 	} catch {
 		return { ok: false, error: UNEXPECTED_ERROR };
@@ -59,6 +70,7 @@ export async function postFormData<T>(
 			method: "POST",
 			body: formData,
 		});
+		redirectOnExpiredSession(path, res);
 		return await parseResult<T>(res);
 	} catch {
 		return { ok: false, error: UNEXPECTED_ERROR };

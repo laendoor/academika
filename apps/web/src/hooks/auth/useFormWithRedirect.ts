@@ -6,7 +6,7 @@ import type { ApiResult } from "@/lib/api/client";
 
 export function useFormWithRedirect(
 	action: (fd: FormData) => Promise<ApiResult<unknown>>,
-	redirectTo: string,
+	redirectTo: string | (() => string),
 ) {
 	const [error, setError] = useState<string | undefined>();
 	const [pending, setPending] = useState(false);
@@ -18,7 +18,7 @@ export function useFormWithRedirect(
 		const result = await action(fd);
 		setPending(false);
 		if (result.ok) {
-			router.push(redirectTo);
+			router.push(typeof redirectTo === "function" ? redirectTo() : redirectTo);
 			return;
 		}
 		setError(result.error);
