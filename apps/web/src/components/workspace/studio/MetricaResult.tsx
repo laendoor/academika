@@ -285,8 +285,11 @@ function Cronologia({
 				{carreras.map((carrera) => (
 					<CronologiaCarrera
 						key={carrera}
-						title={carreraLabels[carrera] ?? carrera}
-						rows={rows.filter((r) => r.carrera === carrera)}
+						title={
+							carreraLabels[carrera] ??
+							(carrera === "null" ? "Sin carrera" : carrera)
+						}
+						rows={rows.filter((r) => String(r.carrera) === carrera)}
 					/>
 				))}
 			</Stack>

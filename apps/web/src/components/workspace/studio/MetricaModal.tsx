@@ -69,7 +69,6 @@ export function MetricaModal({
 	const [loading, setLoading] = useState(false);
 	const request = useRef(0);
 	const { items: carreras } = useCarreras({ limit: 100 });
-	const alumnoParam = metrica.params.find((p) => p.source === "alumnos");
 	const carreraParam = metrica.params.find(
 		(p) => p.source === "carreras",
 	)?.name;
@@ -82,11 +81,12 @@ export function MetricaModal({
 		setDisplays((prev) => ({ ...prev, [name]: display }));
 	}
 
-	// With a single alumno (historia), a new one drops the carrera: it may not be one it is enrolled in.
+	// New alumnos drop the carrera: it may not be one they are enrolled in, and the picker would hide it.
+	// ponytail: clears even when the carrera still applies; keep the enrolled ones if that gets annoying.
 	function pickAlumnos(next: Alumno[]) {
 		setAlumnos(next);
 		for (const p of metrica.params)
-			if (p.source === "carreras" && !alumnoParam?.multiple)
+			if (p.source === "carreras" && filled(values[p.name]))
 				change(p.name, p.multiple ? [] : "", "");
 	}
 
@@ -164,7 +164,7 @@ export function MetricaModal({
 							</Text>
 						</Group>
 					)}
-					{outcome.state === "error" && (
+					{outcome.state === "error" && !loading && (
 						<Alert color="red">{outcome.message}</Alert>
 					)}
 					{outcome.state === "done" && (

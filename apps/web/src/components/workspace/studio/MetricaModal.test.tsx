@@ -117,6 +117,11 @@ describe("MetricaModal", () => {
 	beforeEach(() => {
 		runMetrica.mockReset();
 		getEstudianteDetalle.mockReset();
+		// Typing a listed DNI picks that alumno, which looks up its carreras.
+		getEstudianteDetalle.mockResolvedValue({
+			ok: true,
+			data: { carreras: [] } as unknown as workspace.EstudianteDetalle,
+		});
 	});
 
 	it("arma el form desde la metadata", () => {

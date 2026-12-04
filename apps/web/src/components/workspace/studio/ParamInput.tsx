@@ -222,14 +222,17 @@ function AlumnoInput({
 			placeholder="DNI o nombre"
 			value={value}
 			description={alumno?.code === value ? alumno.label : undefined}
+			// The pick is resolved here from the hit: Mantine fires onChange after onOptionSubmit, so
+			// comparing against `alumno` would see the previous pick and clear the new one.
 			onChange={(v) => {
+				const hit = options.find((o) => o.code === v);
+				if (hit?.code) {
+					onChange(v, hit.label);
+					onAlumno({ id: hit.id, label: hit.label, code: hit.code });
+					return;
+				}
 				onChange(v, alumno?.code === v ? alumno.label : v);
 				if (alumno && alumno.code !== v) onAlumno(null);
-			}}
-			onOptionSubmit={(id) => {
-				const hit = options.find((o) => o.id === id);
-				if (hit?.code)
-					onAlumno({ id: hit.id, label: hit.label, code: hit.code });
 			}}
 			{...suggestionProps(options, (hit) => hit.code)}
 		/>
@@ -326,7 +329,8 @@ function CarreraInput({
 		let active = true;
 		Promise.all(ids.split(",").map((id) => getEstudianteDetalle(id))).then(
 			(results) => {
-				if (!active) return;
+				// A failed lookup leaves the list unfiltered rather than empty.
+				if (!active || results.some((r) => !r.ok)) return;
 				setEnrolled(
 					new Set(
 						results.flatMap((r) =>
@@ -452,14 +456,18 @@ function PlanYearInput({
 	carreraIds,
 	...props
 }: SourceInputProps & { carreraIds: string[] }) {
-	const { items } = usePlanes({ limit: 100 });
+	const { items, loading } = usePlanes({ limit: 100 });
 	const planes = carreraIds.length
 		? items.filter((p) => carreraIds.includes(p.carrera_id))
 		: items;
-	return (
-		<YearInput
-			{...props}
-			allowed={new Set(planes.map((p) => String(p.anio)))}
-		/>
-	);
+	const years = new Set(planes.map((p) => String(p.anio)));
+	// A year left over from other carreras is dropped once the plans are known: it would match no plan.
+	const known = !loading && years.size > 0;
+	const stale = known && props.value !== "" && !years.has(props.value);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: stale is the trigger; onChange is a fresh closure each render
+	useEffect(() => {
+		if (stale) props.onChange("", "");
+	}, [stale]);
+	// While loading, or with no plans to choose from, the panel stays open instead of all-disabled.
+	return <YearInput {...props} allowed={known ? years : undefined} />;
 }

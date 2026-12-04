@@ -8,7 +8,7 @@ from analytika.errors import MetricaNotFoundError, MetricaParamError
 from analytika.reglas import APROBADAS, clasificar_nota
 from analytika.services import AlumnoService, CursadaService, PlanDeEstudioService
 from analytika.utils.numeros import porcentaje
-from analytika.utils.params import param, param_list, require_param
+from analytika.utils.params import param, param_list
 
 _GROUP_BY = {"area", "nucleo"}
 
@@ -37,10 +37,13 @@ class AvanceMetrica(MetricaBase):
     )
 
     async def run(self, session: AsyncSession, params: dict[str, Any]) -> MetricaResult:
-        require_param(params, "alu")
+        # Checked on the parsed list: "alu=," is a value, but names no alumno.
+        dnis = param_list(params, "alu", MAX_COMPARADOS)
+        if not dnis:
+            raise MetricaParamError("falta el parámetro 'alu'")
         alumno_service = AlumnoService(session)
         alumnos = []
-        for dni in param_list(params, "alu", MAX_COMPARADOS):
+        for dni in dnis:
             alumno = await alumno_service.find_by_dni(dni)
             if alumno is None:
                 raise MetricaNotFoundError(f"alumno no encontrado: {dni}")
