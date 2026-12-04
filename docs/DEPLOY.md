@@ -2,10 +2,31 @@
 
 ## Flujo de deploy
 
-1. `make release` crea un tag `vX.Y.Z` y lo pushea
-2. El workflow `.github/workflows/deploy.yml` se dispara con el tag
-3. Build + push de imágenes (`leandrojdl/academika-api` + `academika-web`) a Docker Hub
-4. Deploy al droplet: `pull` → `migrate` → `seed` → `up`
+1. Cada push a `main` corre `.github/workflows/release-please.yml`, que abre o actualiza el PR de release (`chore(main): release X.Y.Z`) con el bump y el CHANGELOG. CI corre sobre ese PR como sobre cualquier otro.
+2. Mergear ese PR **es** el release: release-please crea el tag `vX.Y.Z` y la GitHub Release. Lo mergea solo Lean.
+3. El tag dispara `.github/workflows/deploy.yml`.
+4. Build + push de imágenes (`leandrojdl/academika-api` + `academika-web`) a Docker Hub
+5. Deploy al droplet: `pull` → `migrate` → `seed` → `up`
+
+El bump sale de los conventional commits (`feat` → minor y `fix` → patch mientras estemos en 0.x). La versión es una sola para todo el monorepo: `release-please-config.json` la propaga a los `pyproject.toml`, a `apps/web/package.json` / `package-lock.json` y a `uv.lock`. CI corre `uv sync --locked`, así que si `uv.lock` queda desfasado el PR de release falla en vez de mergearse.
+
+### GitHub App de release
+
+release-please actúa con un token de una GitHub App, no con el `GITHUB_TOKEN`: lo que crea el `GITHUB_TOKEN` no dispara otros workflows, y sin eso ni CI correría en el PR de release (y `main` exige los checks de codecov) ni el tag dispararía el deploy.
+
+- App propia de la cuenta, instalada solo en `academika`. Permisos de repo: `Contents`, `Pull requests` e `Issues` en Read and write. Webhook apagado.
+- Client ID en la variable de Actions `RELEASE_APP_CLIENT_ID`; private key en el secret `RELEASE_APP_PRIVATE_KEY`.
+- Si se pierde o se filtra la key: generar una nueva en la página de la App, revocar la anterior y volver a cargar el secret (`gh secret set RELEASE_APP_PRIVATE_KEY < key.pem`).
+
+## Redeploy
+
+Para reintentar un deploy que falló, o volver a una versión publicada desde v0.7.0: Actions → **Deploy** → *Run workflow* con el tag (`vX.Y.Z`). No reconstruye imágenes: deploya las que ya están en Docker Hub, con el `compose.prod.yaml` de ese tag.
+
+Corre el mismo `migrate` que un deploy normal. Si la versión elegida es anterior a una migración ya aplicada, su alembic no conoce la revisión de la base y el job falla **antes** de `up -d`: prod queda como estaba. Ese caso es el [rollback manual](#rollback-manual).
+
+Los tags anteriores a v0.7.0 no se pueden redeployar así: el comando de deploy sale del workflow de `main` y busca `apps/api/alembic.ini`, pero esas imágenes tienen el layout viejo (`/app/alembic.ini`). Fallan en `migrate`, antes de `up -d`.
+
+Ojo: el `compose.prod.yaml` del tag se copia al servidor **antes** de `migrate`. Si el redeploy falla ahí, el servidor queda con el compose del tag elegido aunque los contenedores sigan siendo los de antes; volver a correr el redeploy con el tag actual lo restaura.
 
 ## Migraciones
 
@@ -70,8 +91,9 @@ sudo nginx -t && sudo systemctl reload nginx
 
 Si un deploy sale mal **después** de aplicar (la migración pasó pero hay un bug):
 
+1. Redeployar la versión anterior: desde GitHub con el [Redeploy](#redeploy), o en el servidor:
+
 ```bash
-# 1. Redeployar la imagen anterior (en el servidor)
 cd /opt/academika && IMAGE_TAG=<version_vieja> docker compose -f compose.prod.yaml up -d
 ```
 
