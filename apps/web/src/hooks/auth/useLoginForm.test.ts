@@ -27,7 +27,8 @@ describe("safeNext", () => {
 		"/\t/braavos.example",
 		"javascript:alert(1)",
 		"//[",
-	])("ignora el destino externo o inválido %j", (next) => {
+		"/api/auth/signout",
+	])("ignora el destino externo, inválido o del BFF %j", (next) => {
 		expect(safeNext(next)).toBe("/workspace");
 	});
 });
