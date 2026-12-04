@@ -159,6 +159,13 @@ cliente no lo ve ni lo maneja.
 - Para endpoints autenticados se usa `fetchWithToken(req, url, init)`: lee la cookie `access_token`,
   agrega `Authorization: Bearer` y, ante 401/403, lanza `RouteError` con el `detail` que devolvió la API
   (así el usuario ve "El email debe pertenecer al dominio @unq.edu.ar" y no un "No autorizado" genérico).
+- La sesión se renueva en `apps/web/src/proxy.ts`, que corre para las páginas y para `/api` (salvo los
+  endpoints públicos de auth). Con el access vencido y el refresh vigente, el proxy pide un access nuevo y se
+  lo pasa a la ruta en el mismo request: un handler nunca renueva por su cuenta, solo lee la cookie. En `/api`
+  el proxy no redirige; sin sesión, la ruta responde 401.
+- Ante un 401 del BFF (fuera de `/api/auth/*`), `lib/api/client.ts` manda a `/login?next=<página actual>`, y
+  el login vuelve ahí solo si `next` resuelve al mismo origin. Diagramas del flujo completo en
+  [docs/AUTH.md](AUTH.md).
 - Las funciones cliente viven en `apps/web/src/lib/api/*` y devuelven `ApiResult<T>`
   (`{ ok: true, data } | { ok: false, error }`). Para endpoints sin payload existe `OkResponse`.
 
@@ -254,6 +261,9 @@ expect(await res.json()).toEqual({ ok: true });
 
 Casos que valen la pena: 204 del API → `ok()`, error del API con `detail` (409/401), 422 con lista de
 `msg`, y request sin cookie → 401 sin llamar a `fetch`. Ver `apps/web/src/app/api/auth/invite/route.test.ts`.
+
+El proxy se testea en el environment `node` (`// @vitest-environment node` en `apps/web/src/proxy.test.ts`):
+en jsdom, `jose` rechaza las keys `Uint8Array` y no se puede firmar ni verificar un JWT.
 
 ### Unit vs Integration
 
