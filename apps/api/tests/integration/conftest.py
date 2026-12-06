@@ -86,6 +86,7 @@ def _seed_lkp(engine) -> None:
         session.add_all(
             [
                 LkpLogAction(key="import_guarani", label="Importación Guaraní"),
+                LkpLogAction(key="reset_imported_data", label="Borrado de datos importados"),
             ]
         )
         session.add_all(

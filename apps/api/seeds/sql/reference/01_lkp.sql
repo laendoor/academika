@@ -38,7 +38,8 @@ INSERT INTO lkp_nucleo_carrera (key, label) VALUES
 ON CONFLICT DO NOTHING;
 
 INSERT INTO lkp_log_action (key, label) VALUES
-    ('import_guarani', 'Importación Guaraní')
+    ('import_guarani',       'Importación Guaraní'),
+    ('reset_imported_data',  'Borrado de datos importados')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO lkp_log_status (key, label) VALUES

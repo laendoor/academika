@@ -137,24 +137,29 @@ async def test_sources_orders_by_created_at_desc(client: AsyncClient, test_user:
 
 
 @pytest.mark.asyncio
-async def test_sources_filters_only_import_guarani(client: AsyncClient, test_user: User, db_session) -> None:
-    await _seed_event(db_session, test_user.id)
-    other = LogEvent(
-        id=generate_uuid(),
-        user_id=test_user.id,
-        action="import_guarani",  # único action disponible en lkp por ahora
-        status="ok",
-        details={"sheet_type": "alumnos", "files": ["x.csv"], "processed": 1, "skipped": 0, "error": None},
+async def test_sources_lists_imports_and_resets(client: AsyncClient, test_user: User, db_session) -> None:
+    await _seed_event(db_session, test_user.id, created_at=_BASE_AT)
+    db_session.add(
+        LogEvent(
+            id=generate_uuid(),
+            created_at=_BASE_AT + timedelta(minutes=1),
+            user_id=test_user.id,
+            action="reset_imported_data",
+            status="ok",
+            details={"deleted": {"alumnos": 3, "carreras": 1}, "uploader_email": test_user.email},
+        )
     )
-    db_session.add(other)
     await db_session.commit()
     token = create_access_token(test_user.id, test_user.role, test_user.email)
 
     response = await client.get("/api/v1/sources", headers={"Authorization": f"Bearer {token}"})
     body = response.json()
     assert body["total"] == 2
-    for item in body["items"]:
-        assert item["details"]["sheet_type"] in {"carreras", "alumnos"}
+    reset, imported = body["items"]
+    assert reset["action"] == "reset_imported_data"
+    assert reset["details"] == {"deleted": {"alumnos": 3, "carreras": 1}, "uploader_email": test_user.email}
+    assert imported["action"] == "import_guarani"
+    assert imported["details"]["sheet_type"] == "carreras"
 
 
 @pytest.mark.asyncio
