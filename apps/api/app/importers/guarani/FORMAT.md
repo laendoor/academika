@@ -207,17 +207,19 @@ Materias de un plan de estudios. Una fila por materia-plan. Archivos separados p
 | Codigo Carrera | `string` | `PlanDeEstudio` (vía carrera)    | Debe existir en `degree.code`                                      |
 | Plan           | `int`    | `PlanDeEstudio.anio`             | Año del plan; ej: 2015, 2018                                       |
 | Cuatrimestre   | `string` | —                                | Ignorado (posición en el plan, sin columna; ver #68)               |
-| Nucleo         | `string` | `Materia.nucleo` (normalizado)   | Label ("Básico") → key lkp (`basico`); códigos de exports reales ("A"/"B") → warn + null hasta mapear |
-| Area           | `string` | —                                | Ignorado (sin columna; ver #68)                                    |
+| Nucleo         | `string` | `planes_materias.nucleo`         | Código del export: `I` introductorio, `B` básico, `A` avanzado, `C` complementario (optativa); también acepta el label ("Básico"). Desconocido → warn + null |
+| Area           | `string` | `Materia.area`                   | `Taller` marca la materia como núcleo `taller` en ese plan, con prioridad sobre el código de núcleo |
 | Codigo         | `string` | `planes_materias` (vía `Materia`) | Debe existir en `course.code`                                     |
 | Creditos       | `int`    | `Materia.creditos`               | Actualiza la materia vinculada; vacío → no toca                    |
 | Nombre         | `string` | —                                | Ignorado (nombre canónico en Course)                               |
 
-El upsert crea/actualiza el `PlanDeEstudio` con `name = "Plan {year}"`, vincula las materias en `planes_materias` (ON CONFLICT DO NOTHING) y actualiza `Materia.nucleo`/`Materia.creditos` con los valores de la fila (solo los no-vacíos).
+El upsert crea/actualiza el `PlanDeEstudio` con `name = "Plan {year}"`, vincula las materias en `planes_materias` con el núcleo de la fila (un re-import lo pisa) y actualiza `Materia.area`/`Materia.creditos` con los valores de la fila (solo los no-vacíos).
 
-> **Orden de importación:** importar `materias` antes que `planes` — los créditos y el núcleo de la materia viven en planes.csv. Si se invierte el orden, las filas de planes se skipean (warn) y hay que re-importar planes (el upsert es idempotente).
+El núcleo se guarda por plan-materia porque depende del plan: `1305` es `C` en TPI 2015 y `B` en LI. La métrica de avance cuenta las obligatorias y, de cada núcleo electivo (`complementario`, `taller`), como máximo lo que pide el plan; esos requisitos no vienen en el export y viven en `ELECTIVE_REQUIREMENTS` (`packages/analytika/analytika/reglas.py`) hasta #190. Una base migrada desde antes de #186 tiene el núcleo en null (el parser viejo no mapeaba `I/B/A/C`): hasta re-importar los planes, el avance cuenta todas las materias como obligatorias, como antes.
+
+> **Orden de importación:** importar `materias` antes que `planes` — los créditos, el área y el núcleo viven en planes.csv. Si se invierte el orden, las filas de planes se skipean (warn) y hay que re-importar planes (el upsert es idempotente).
 >
-> Si una materia aparece en varios planes con distinto núcleo/créditos, gana el último CSV procesado — el CSV manda sobre ediciones manuales.
+> Si una materia aparece en varios planes con distinta área o créditos, gana el último CSV procesado — el CSV manda sobre ediciones manuales. El núcleo no se pisa entre planes: cada plan guarda el suyo.
 
 ### Ejemplo de parseo
 
@@ -230,7 +232,9 @@ TPI;2015;1;Básico;Programación;101;8;Algoritmos
 **Produce:**
 
 ```python
-StudyPlanCourseRow(degree_code="TPI", plan_year=2015, course_code="101", nucleo="basico", creditos=8)
+StudyPlanCourseRow(
+    degree_code="TPI", plan_year=2015, course_code="101", nucleo="basico", area="Programación", creditos=8
+)
 ```
 
 ## requisitos\_\*.csv
