@@ -14,7 +14,7 @@ def _make_materia(codigo: str = "MAT1") -> MagicMock:
     materia.sigla = None
     materia.nombre = f"Materia {codigo}"
     materia.creditos = 6
-    materia.nucleo = "basico"
+    del materia.nucleo  # like the ORM Materia: the núcleo lives in planes_materias
     materia.horas_semanales = 4
     materia.carga_horaria_total = 64
     return materia
@@ -54,9 +54,11 @@ async def test_get_plan_builds_detail_sorted_by_nombre() -> None:
     service = AsyncMock()
     plan = _make_plan()
     service.get_detail.return_value = plan
+    mat2, mat1 = plan.materias
+    service.nucleos.return_value = {mat1.id: "basico"}
 
     result = await get_plan(plan.id, service)
 
     assert result.carrera_nombre == "TPI"
-    assert [m.codigo for m in result.materias] == ["MAT1", "MAT2"]
+    assert [(m.codigo, m.nucleo) for m in result.materias] == [("MAT1", "basico"), ("MAT2", None)]
     service.get_detail.assert_awaited_once_with(plan.id)

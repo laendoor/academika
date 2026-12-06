@@ -29,9 +29,12 @@ INSERT INTO lkp_nivel_carrera (key, label) VALUES
 ON CONFLICT DO NOTHING;
 
 INSERT INTO lkp_nucleo_carrera (key, label) VALUES
-    ('basico',      'Núcleo Básico'),
-    ('avanzado',    'Núcleo Avanzado'),
-    ('orientacion', 'Núcleo de Orientación')
+    ('introductorio',  'Núcleo Introductorio'),
+    ('basico',         'Núcleo Básico'),
+    ('avanzado',       'Núcleo Avanzado'),
+    ('complementario', 'Núcleo Complementario'),
+    ('orientacion',    'Núcleo de Orientación'),
+    ('taller',         'Taller')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO lkp_log_action (key, label) VALUES

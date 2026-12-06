@@ -365,7 +365,7 @@ class TestUpsertPlanes:
 
         session.commit.assert_called_once()
 
-    async def test_updates_materia_nucleo_and_creditos(self):
+    async def test_updates_materia_area_and_creditos_but_not_nucleo(self):
         session = AsyncMock()
         service = GuaraniImporterService(session)
         carrera = make_degree("TPI")
@@ -382,7 +382,7 @@ class TestUpsertPlanes:
         updates = [c[0][0] for c in session.execute.call_args_list if isinstance(c[0][0], Update)]
         assert len(updates) == 1
         params = updates[0].compile().params
-        assert params.get("nucleo") == "basico"
+        assert "nucleo" not in params
         assert params.get("area") == "Programación"
         assert params.get("creditos") == 8
 

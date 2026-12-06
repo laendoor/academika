@@ -159,6 +159,29 @@ class TestParsePlanes:
         assert rows[0].creditos is None
         assert rows[0].nucleo == "basico"
 
+    def test_export_codes_map_to_nucleo_keys(self) -> None:
+        content = (
+            "Codigo Carrera;Plan;Cuatrimestre;Nucleo;Area;Codigo;Creditos;Nombre\n"
+            "P;2015;;I;Introducción;80005;10;Elementos\n"
+            "P;2015;;B;Programación;487;18;Intro\n"
+            "P;2015;;A;Programación;1043;10;Interfaces\n"
+            "P;2015;;c;Programación;1305;8;Optativa\n"
+        )
+        assert [row.nucleo for row in parse_study_plan_courses(content)] == [
+            "introductorio",
+            "basico",
+            "avanzado",
+            "complementario",
+        ]
+
+    def test_taller_area_wins_over_nucleo_code(self) -> None:
+        content = (
+            "Codigo Carrera;Plan;Cuatrimestre;Nucleo;Area;Codigo;Creditos;Nombre\n"
+            "P;2015;;C;Taller;751;4;Taller de Trabajo Intelectual\n"
+            "W;2019;;;Taller;752;4;Taller de Trabajo Universitario\n"
+        )
+        assert [row.nucleo for row in parse_study_plan_courses(content)] == ["taller", "taller"]
+
     def test_multiple_degrees(self) -> None:
         rows = parse_study_plan_courses(_read("planes.csv"))
         assert rows[2].degree_code == "LDS"

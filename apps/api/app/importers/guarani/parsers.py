@@ -45,7 +45,7 @@ def parse_study_plan_courses(content: str) -> list[StudyPlanCourseRow]:
             degree_code=degree_code.strip(),
             plan_year=int(plan_year_str.strip()),
             course_code=course_code.strip(),
-            nucleo=_normalize_nucleo(or_none(nucleo_str)),
+            nucleo=_normalize_nucleo(or_none(nucleo_str), or_none(area_str)),
             area=or_none(area_str),
             creditos=_parse_creditos(creditos_str),
         )
@@ -64,17 +64,27 @@ def _parse_creditos(value: str) -> int | None:
 
 
 # Acoplado al seed lkp_nucleo_carrera (seeds/sql/reference/01_lkp.sql): toda key nueva va en ambos lados.
-_NUCLEO_KEYS = {"basico", "avanzado", "orientacion"}
+_NUCLEO_KEYS = {"introductorio", "basico", "avanzado", "complementario", "orientacion", "taller"}
+# Guaraní exports one-letter codes; C is the elective (optativa) núcleo.
+_NUCLEO_CODES = {"i": "introductorio", "b": "basico", "a": "avanzado", "c": "complementario"}
 
 
-def _normalize_nucleo(value: str | None) -> str | None:
+def _normalize_nucleo(value: str | None, area: str | None) -> str | None:
+    # The export marks talleres by area, whatever núcleo code the row carries.
+    if area is not None and _ascii_key(area) == "taller":
+        return "taller"
     if value is None:
         return None
-    key = unicodedata.normalize("NFKD", value.strip().lower()).encode("ascii", "ignore").decode()
+    key = _ascii_key(value)
+    key = _NUCLEO_CODES.get(key, key)
     if key in _NUCLEO_KEYS:
         return key
     logger.warning("núcleo desconocido '%s' — se ignora", value)
     return None
+
+
+def _ascii_key(value: str) -> str:
+    return unicodedata.normalize("NFKD", value.strip().lower()).encode("ascii", "ignore").decode()
 
 
 def parse_prerequisites(content: str) -> list[PrerequisiteRow]:

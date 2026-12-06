@@ -14,7 +14,7 @@ from db.models.lkp_user_role import LkpUserRole
 from db.models.log_event import LogEvent
 from db.models.materia import Materia
 from db.models.plan_de_estudio import PlanDeEstudio
-from db.models.planes_materias import planes_materias
+from db.models.planes_materias import PlanMateria, planes_materias
 from db.models.setting import Setting
 from db.models.user import User
 
@@ -35,6 +35,7 @@ __all__ = [
     "LkpUserRole",
     "Materia",
     "PlanDeEstudio",
+    "PlanMateria",
     "Setting",
     "User",
     "planes_materias",

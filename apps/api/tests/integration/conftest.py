@@ -75,9 +75,12 @@ def _seed_lkp(engine) -> None:
         )
         session.add_all(
             [
+                LkpNucleoCarrera(key="introductorio", label="Núcleo Introductorio"),
                 LkpNucleoCarrera(key="basico", label="Núcleo Básico"),
                 LkpNucleoCarrera(key="avanzado", label="Núcleo Avanzado"),
+                LkpNucleoCarrera(key="complementario", label="Núcleo Complementario"),
                 LkpNucleoCarrera(key="orientacion", label="Núcleo de Orientación"),
+                LkpNucleoCarrera(key="taller", label="Taller"),
             ]
         )
         session.add_all(
