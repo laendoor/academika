@@ -1,11 +1,11 @@
 "use client";
 import { Box, Code, Modal, Text, Title } from "@mantine/core";
 
-import type { SourceItem } from "@/lib/api/sources";
+import type { ImportSourceItem } from "@/lib/api/sources";
 
 interface ImportDetailModalProps {
 	opened: boolean;
-	item: SourceItem | null;
+	item: ImportSourceItem | null;
 	subtitle: string;
 	onClose: () => void;
 }
@@ -31,7 +31,7 @@ export function ImportDetailModal({
 	);
 }
 
-function ImportDetail({ item }: { item: SourceItem }) {
+function ImportDetail({ item }: { item: ImportSourceItem }) {
 	const { details } = item;
 	const ok = item.status !== "error";
 	const skipSample = details.skipped_sample ?? [];

@@ -10,6 +10,9 @@ interface UseSourcesOptions {
 	limit?: number;
 }
 
+// The history lists what entered the imported data and what wiped it.
+const SOURCE_ACTIONS = new Set(["import_guarani", "reset_imported_data"]);
+
 interface WsMessage {
 	type: string;
 	payload: sources.SourceItem;
@@ -34,7 +37,11 @@ export function useSources({ skip = 0, limit = 20 }: UseSourcesOptions = {}) {
 	useWebSocket<WsMessage>({
 		url: wsToken ? `${WS_URL}?token=${wsToken}` : "",
 		onMessage: (data) => {
-			if (data.type !== "log_event") return;
+			if (
+				data.type !== "log_event" ||
+				!SOURCE_ACTIONS.has(data.payload.action ?? "")
+			)
+				return;
 			setItems((prev) => [data.payload, ...prev]);
 			setTotal((prev) => prev + 1);
 			setWsEventCount((prev) => prev + 1);

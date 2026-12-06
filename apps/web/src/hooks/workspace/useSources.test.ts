@@ -11,7 +11,7 @@ vi.mock("@/lib/api/sources", () => ({ getSources: vi.fn() }));
 
 const getSources = vi.mocked(sources.getSources);
 
-function makeSource(id: string): sources.SourceItem {
+function makeSource(id: string): sources.ImportSourceItem {
 	return {
 		id,
 		created_at: "2026-01-01T00:00:00Z",
@@ -67,10 +67,15 @@ describe("useSources", () => {
 		const newItem = makeSource("s2");
 
 		act(() => {
-			opts.onMessage({ type: "log_event", payload: newItem });
+			opts.onMessage({
+				type: "log_event",
+				payload: { ...newItem, action: "import_guarani" },
+			});
 		});
 
-		expect(result.current.items).toEqual([newItem]);
+		expect(result.current.items).toEqual([
+			{ ...newItem, action: "import_guarani" },
+		]);
 		expect(result.current.total).toBe(1);
 		expect(result.current.wsEventCount).toBe(1);
 	});
@@ -87,6 +92,55 @@ describe("useSources", () => {
 
 		act(() => {
 			opts.onMessage({ type: "other", payload: makeSource("s3") });
+		});
+
+		expect(result.current.items).toEqual([]);
+		expect(result.current.wsEventCount).toBe(0);
+	});
+
+	it("suma al historial el log_event de un borrado", async () => {
+		const reset: sources.ResetSourceItem = {
+			id: "r1",
+			created_at: "2026-01-01T00:00:00Z",
+			status: "ok",
+			action: "reset_imported_data",
+			details: { deleted: { alumnos: 3 }, uploader_email: null },
+		};
+		getSources.mockResolvedValue({ ok: true, data: { total: 0, items: [] } });
+
+		const { result } = renderHook(() => useSources());
+		await waitFor(() => expect(result.current.loading).toBe(false));
+
+		const opts = useWebSocketMock.mock.calls[0][0] as {
+			onMessage: (data: WsMessage) => void;
+		};
+
+		act(() => {
+			opts.onMessage({
+				type: "log_event",
+				payload: reset,
+			});
+		});
+
+		expect(result.current.items).toEqual([reset]);
+		expect(result.current.wsEventCount).toBe(1);
+	});
+
+	it("ignora log_event de otras acciones", async () => {
+		getSources.mockResolvedValue({ ok: true, data: { total: 0, items: [] } });
+
+		const { result } = renderHook(() => useSources());
+		await waitFor(() => expect(result.current.loading).toBe(false));
+
+		const opts = useWebSocketMock.mock.calls[0][0] as {
+			onMessage: (data: { type: string; payload: unknown }) => void;
+		};
+
+		act(() => {
+			opts.onMessage({
+				type: "log_event",
+				payload: { ...makeSource("s5"), action: "login" },
+			});
 		});
 
 		expect(result.current.items).toEqual([]);

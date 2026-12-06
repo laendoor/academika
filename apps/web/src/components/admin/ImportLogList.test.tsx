@@ -6,10 +6,12 @@ import {
 	parseDate,
 	resubmittedIds,
 } from "@/components/admin/ImportLogList";
-import type { SourceItem } from "@/lib/api/sources";
+import type { ImportSourceItem, ResetSourceItem } from "@/lib/api/sources";
 import { render } from "@/test-utils";
 
-function makeSource(overrides: Partial<SourceItem> = {}): SourceItem {
+function makeSource(
+	overrides: Partial<ImportSourceItem> = {},
+): ImportSourceItem {
 	return {
 		id: "s1",
 		created_at: "2026-10-12T14:32:08",
@@ -51,7 +53,27 @@ describe("formatIsoLocal", () => {
 	});
 });
 
+const RESET: ResetSourceItem = {
+	id: "r1",
+	created_at: "2026-10-12T15:00:00",
+	status: "ok",
+	action: "reset_imported_data",
+	details: {
+		deleted: { cursadas: 980, alumnos: 240, carreras: 2 },
+		uploader_email: "lean@unq.edu.ar",
+	},
+};
+
 describe("resubmittedIds", () => {
+	it("un borrado corta la cadena: subir el mismo archivo después no es re-subida", () => {
+		const items = [
+			makeSource({ id: "nueva" }),
+			RESET,
+			makeSource({ id: "vieja" }),
+		];
+		expect(resubmittedIds(items)).toEqual(new Set());
+	});
+
 	it("marca la fila nueva cuando el hash ya apareció en una más vieja", () => {
 		const items = [makeSource({ id: "nueva" }), makeSource({ id: "vieja" })];
 		expect(resubmittedIds(items)).toEqual(new Set(["nueva"]));
@@ -73,6 +95,14 @@ describe("resubmittedIds", () => {
 });
 
 describe("ImportLogList", () => {
+	it("muestra el borrado con el total de filas y quién borró", () => {
+		render(<ImportLogList items={[RESET]} />);
+		expect(screen.getByText("Datos importados borrados")).toBeInTheDocument();
+		expect(screen.getByText(/1\.222 filas/)).toBeInTheDocument();
+		expect(screen.getByText("por lean")).toBeInTheDocument();
+		expect(screen.getByRole("img", { name: "Borrado" })).toBeInTheDocument();
+	});
+
 	it("lista plana con fecha ISO, archivo, tipo, conteos y usuario", () => {
 		render(
 			<ImportLogList
@@ -153,7 +183,7 @@ describe("ImportLogList", () => {
 });
 
 describe("ImportLogList modal", () => {
-	function openRow(item: SourceItem) {
+	function openRow(item: ImportSourceItem) {
 		render(<ImportLogList items={[item]} />);
 		fireEvent.click(screen.getByRole("button", { name: /alumnos.csv/ }));
 	}

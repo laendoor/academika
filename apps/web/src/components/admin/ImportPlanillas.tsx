@@ -3,6 +3,7 @@ import { Alert, Box, Button, FileInput, Group, Text } from "@mantine/core";
 import { useState } from "react";
 
 import { ImportLogList } from "@/components/admin/ImportLogList";
+import { ResetImportedData } from "@/components/admin/ResetImportedData";
 import { ListPagination } from "@/components/ListPagination";
 import { IMPORT_PAGE_SIZE, useAdminImport } from "@/hooks/admin";
 
@@ -40,6 +41,7 @@ export function ImportPlanillas() {
 							Refrescar
 						</Button>
 					)}
+					{!uploading && <ResetImportedData onReset={refresh} />}
 				</Group>
 			</form>
 

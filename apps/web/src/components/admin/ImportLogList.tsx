@@ -6,11 +6,15 @@ import {
 	Tooltip,
 	UnstyledButton,
 } from "@mantine/core";
-import { Check, History, X } from "lucide-react";
+import { Check, History, Trash2, X } from "lucide-react";
 import { useState } from "react";
 
 import { ImportDetailModal } from "@/components/admin/ImportDetailModal";
-import type { SourceItem } from "@/lib/api/sources";
+import type {
+	ImportSourceItem,
+	ResetSourceItem,
+	SourceItem,
+} from "@/lib/api/sources";
 import { SHEET_TYPE_LABELS } from "@/lib/constants";
 
 /** Fecha que nunca revienta el render: ISO real, con tolerancia al str() viejo de Python. */
@@ -37,6 +41,11 @@ export function resubmittedIds(items: SourceItem[]): Set<string> {
 	const seen = new Set<string>();
 	const out = new Set<string>();
 	for (const item of [...items].reverse()) {
+		// After a reset the data is gone: uploading the same file again is not a resubmission.
+		if (item.action === "reset_imported_data") {
+			seen.clear();
+			continue;
+		}
 		const hash = item.details.file_hash;
 		if (!hash) continue;
 		if (seen.has(hash)) out.add(item.id);
@@ -50,7 +59,10 @@ function typeLabel(sheetType: string | null): string {
 	return SHEET_TYPE_LABELS[sheetType] ?? sheetType;
 }
 
-function statusTooltip(item: SourceItem, isResubmission: boolean): string {
+function statusTooltip(
+	item: ImportSourceItem,
+	isResubmission: boolean,
+): string {
 	const { details } = item;
 	if (item.status === "error")
 		return `Error: ${details.error ?? "desconocido"}`;
@@ -60,7 +72,7 @@ function statusTooltip(item: SourceItem, isResubmission: boolean): string {
 	return `${base}.`;
 }
 
-function statusIcon(item: SourceItem, isResubmission: boolean) {
+function statusIcon(item: ImportSourceItem, isResubmission: boolean) {
 	const [color, label, Icon] =
 		item.status === "error"
 			? (["red", "Error", X] as const)
@@ -87,15 +99,52 @@ function statusIcon(item: SourceItem, isResubmission: boolean) {
 	);
 }
 
+function ResetRow({ item }: { item: ResetSourceItem }) {
+	const { deleted, uploader_email } = item.details;
+	const total = Object.values(deleted).reduce((sum, rows) => sum + rows, 0);
+	const perTable = Object.entries(deleted)
+		.map(([table, rows]) => `${table} ${rows.toLocaleString("es-AR")}`)
+		.join(" · ");
+	return (
+		<Group gap="xs" wrap="nowrap" px="xs" py={4}>
+			<Text ff="monospace" size="xs" c="dimmed" w={150} flex="none">
+				{formatIsoLocal(item.created_at)}
+			</Text>
+			<Tooltip label={perTable} multiline maw={256} withArrow>
+				<ThemeIcon
+					variant="transparent"
+					color="red"
+					size="sm"
+					role="img"
+					aria-label="Borrado"
+				>
+					<Trash2 aria-hidden size={16} />
+				</ThemeIcon>
+			</Tooltip>
+			<Text size="sm" flex={2} miw={0}>
+				Datos importados borrados
+			</Text>
+			<Text size="sm" c="dimmed" flex={1.5} miw={0}>
+				· {total.toLocaleString("es-AR")} filas
+			</Text>
+			<Text size="xs" c="dimmed" flex="none" title={uploader_email ?? "—"}>
+				por {emailLocal(uploader_email)}
+			</Text>
+		</Group>
+	);
+}
+
 export function ImportLogList({ items }: { items: SourceItem[] }) {
 	const resubmitted = resubmittedIds(items);
-	const [selected, setSelected] = useState<SourceItem | null>(null);
+	const [selected, setSelected] = useState<ImportSourceItem | null>(null);
 	// Kept apart from `selected` so the modal stays mounted: Mantine only returns focus on an opened→closed update.
 	const [opened, setOpened] = useState(false);
 
 	return (
 		<Stack gap={0}>
 			{items.map((item) => {
+				if (item.action === "reset_imported_data")
+					return <ResetRow key={item.id} item={item} />;
 				const { details } = item;
 				const ok = item.status !== "error";
 				return (
