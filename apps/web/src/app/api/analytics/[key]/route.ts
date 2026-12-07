@@ -1,7 +1,6 @@
-import { apiHandler, proxy, RouteError } from "@/lib/api/route";
+import { apiHandler, proxy } from "@/lib/api/route";
 
 export const GET = apiHandler(async (req, ctx) => {
-	if (!ctx) throw new RouteError("Falta contexto", 400);
 	const { key } = await ctx.params;
 	return proxy(
 		req,

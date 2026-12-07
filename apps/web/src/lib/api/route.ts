@@ -34,11 +34,12 @@ export async function apiError(res: Response): Promise<RouteError> {
 type RouteContext<P> = { params: Promise<P> };
 
 export function apiHandler<P = Record<string, string>>(
-	fn: (req: NextRequest, ctx?: RouteContext<P>) => Promise<NextResponse>,
+	fn: (req: NextRequest, ctx: RouteContext<P>) => Promise<NextResponse>,
 ) {
+	// ponytail: Next always passes ctx; optional only so static-route tests can call `GET(req)`.
 	return async (req: NextRequest, ctx?: RouteContext<P>) => {
 		try {
-			return await fn(req, ctx);
+			return await fn(req, ctx as RouteContext<P>);
 		} catch (err) {
 			if (err instanceof RouteError)
 				return NextResponse.json(

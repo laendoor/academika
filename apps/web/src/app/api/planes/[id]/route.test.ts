@@ -48,14 +48,6 @@ describe("GET /api/planes/[id]", () => {
 		);
 	});
 
-	it("lanza error sin contexto", async () => {
-		const res = await GET(makeRequest("token-dir"), undefined);
-
-		expect(res.status).toBe(400);
-		expect(await res.json()).toEqual({ error: "Falta contexto" });
-		expect(fetch).not.toHaveBeenCalled();
-	});
-
 	it("corta con 401 sin token de sesión", async () => {
 		const res = await GET(makeRequest(), CTX);
 

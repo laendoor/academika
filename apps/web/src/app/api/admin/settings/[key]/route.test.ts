@@ -55,13 +55,6 @@ describe("PUT /api/admin/settings/[key]", () => {
 		);
 	});
 
-	it("sin contexto devuelve 400", async () => {
-		const res = await PUT(makeRequest("token-admin"), undefined);
-
-		expect(res.status).toBe(400);
-		expect(fetch).not.toHaveBeenCalled();
-	});
-
 	it("sin cookie no llama al API", async () => {
 		const res = await PUT(makeRequest(), CTX);
 
