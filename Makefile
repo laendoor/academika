@@ -3,7 +3,7 @@
 DB_URL ?= postgresql+asyncpg://academika:academika@localhost:5432/academika
 API_EXEC = docker compose -f compose.yaml exec -w /app/apps/api api uv run
 
-.PHONY: help install clean dev dev-down dev-logs dev-exec-migrate dev-exec-seed dev-exec-seed-dev db-start db-stop clika check format \
+.PHONY: help install clean dev dev-down dev-logs dev-exec-migrate dev-exec-seed dev-exec-seed-dev db-start db-stop db-shell clika check format \
         test test-api test-web test-integration test-api-cov test-web-cov alembic-current alembic-upgrade alembic-downgrade \
         alembic-check alembic-revision seed seed-dev seed-admin
 
@@ -48,6 +48,9 @@ db-start: ## Levanta solo postgres en background
 
 db-stop: ## Detiene postgres
 	docker compose -f compose.yaml stop postgres
+
+db-shell: ## Consola SQL (pgcli) contra la base de DB_URL
+	uv run pgcli $(subst +asyncpg,,$(DB_URL))
 
 ## Dev local
 clika: ## REPL local para probar métricas de analytika
