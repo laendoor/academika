@@ -11,6 +11,7 @@ from analytika.utils.numeros import porcentaje
 from analytika.utils.params import param, param_list
 
 _GROUP_BY = {"area", "nucleo"}
+_ELECTIVE_LABELS = {"complementario": "optativas", "taller": "talleres"}
 
 
 def _group_by(params: dict[str, Any]) -> list[str]:
@@ -47,7 +48,8 @@ def avance_por_corte(
         # A group the plan has no materias of (núcleos not imported yet) cannot be required.
         if grupo not in {materia.nucleo for materia in materias}:
             continue
-        key = "total" if field is None else grupo
+        # Under another field (area) a capped group spans several values: label it by what it is, not by núcleo key.
+        key = "total" if field is None else grupo if field == "nucleo" else _ELECTIVE_LABELS.get(grupo, grupo)
         buckets[key][0] += min(electivas[grupo], requeridas)
         buckets[key][1] += requeridas
     return {key: tuple(cuenta) for key, cuenta in buckets.items()}

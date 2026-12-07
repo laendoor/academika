@@ -38,7 +38,7 @@ def test_por_nucleo_cada_grupo_electivo_es_un_corte_topeado() -> None:
 
 def test_por_area_los_electivos_van_en_su_grupo_y_suman_el_total() -> None:
     cortes = avance_por_corte(PLAN, {0, 100}, REQUISITOS, "area")
-    assert cortes == {"Programación": (1, 20), "Inglés": (0, 2), "complementario": (1, 3), "taller": (0, 1)}
+    assert cortes == {"Programación": (1, 20), "Inglés": (0, 2), "optativas": (1, 3), "talleres": (0, 1)}
     assert sum(total for _, total in cortes.values()) == 26
 
 

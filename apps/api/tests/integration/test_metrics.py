@@ -120,7 +120,7 @@ async def test_avance(db_session: AsyncSession) -> None:
     cortes = [fila for fila in filas if fila["corte"] != "total"]
     assert sum(fila["total"] for fila in cortes) == 26
     assert sum(fila["aprobadas"] for fila in cortes) == 20
-    assert {"area: complementario", "area: taller"} <= {fila["corte"] for fila in filas}
+    assert {"area: optativas", "area: talleres"} <= {fila["corte"] for fila in filas}
     assert await _run(db_session, "avance", alu="35120001", group_by="area,area") == filas
 
     dos_carreras = await _run(db_session, "avance", alu="37450023")
