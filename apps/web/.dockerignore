@@ -1,0 +1,6 @@
+# Build context of apps/web/Dockerfile (context: apps/web).
+# npm ci installs Linux deps in the image; host node_modules and .next would overwrite them on COPY . .
+node_modules
+.next
+# Local overrides stay local; .env.development is committed on purpose.
+.env*.local

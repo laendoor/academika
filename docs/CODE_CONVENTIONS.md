@@ -62,6 +62,9 @@ Reglas:
   de ejemplo.
 - Un path relativo a `__file__` dentro de `src/` cuenta un nivel más hasta la raíz del
   proyecto (`parents[2]` desde `src/app/config.py`).
+- Cada `pyproject.toml` declara `[build-system]` con setuptools. Un archivo que no es `.py` y
+  el código lee en runtime (los `.sql` de `seeds`) va en `[tool.setuptools.package-data]`: el
+  editable install lo ve igual, pero el wheel lo deja afuera.
 - Mover un proyecto o cambiar su `pyproject.toml` pide `uv sync`: el `.pth` editable apunta a
   su `src/`. Un package nuevo dentro de un `src/` existente es importable sin re-sync.
 
