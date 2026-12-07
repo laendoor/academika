@@ -2,6 +2,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from app.schemas.workspace import CursadaRowFilters
 from app.services.workspace_studio import WorkspaceStudioService
 
 
@@ -85,7 +86,7 @@ async def test_list_estudiantes_with_filters(service: WorkspaceStudioService, se
 async def test_list_cursadas_no_filters(service: WorkspaceStudioService, session: AsyncMock):
     session.scalar.return_value = 4
     session.execute.return_value = _scalars_result(["c1"])
-    assert await service.list_cursadas() == (4, ["c1"])
+    assert await service.list_cursadas(CursadaRowFilters()) == (4, ["c1"])
     assert "ORDER BY cursadas.anio DESC" in str(session.execute.await_args.args[0])
 
 
@@ -96,13 +97,15 @@ async def test_list_cursadas_filters_reach_count_and_page(service: WorkspaceStud
     session.scalar.return_value = 1
     session.execute.return_value = _scalars_result(["c1"])
     assert await service.list_cursadas(
-        carrera_id=uuid.uuid4(),
-        alumno="gar",
-        materia="intro",
-        anio=2024,
-        cuatrimestre="1C",
-        estado_cursada=["regular", "aprobado"],
-        tipo_cursada="regular",
+        CursadaRowFilters(
+            carrera_id=uuid.uuid4(),
+            alumno="gar",
+            materia="intro",
+            anio=2024,
+            cuatrimestre="1C",
+            estado_cursada=["regular", "aprobado"],
+            tipo_cursada="regular",
+        )
     ) == (1, ["c1"])
 
     count_stmt = str(session.scalar.await_args.args[0])
@@ -120,7 +123,7 @@ async def test_list_cursadas_filters_reach_count_and_page(service: WorkspaceStud
 async def test_list_cursadas_total_none_is_zero(service: WorkspaceStudioService, session: AsyncMock):
     session.scalar.return_value = None
     session.execute.return_value = _scalars_result([])
-    assert await service.list_cursadas() == (0, [])
+    assert await service.list_cursadas(CursadaRowFilters()) == (0, [])
 
 
 # ── get_estudiante_detalle ────────────────────────────────────────────────────

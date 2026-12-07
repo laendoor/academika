@@ -13,6 +13,7 @@ from app.schemas.workspace import (
     AlumnoRowResponse,
     CarreraInfo,
     CarreraRef,
+    CursadaRowFilters,
     CursadaRowResponse,
     EstudianteDetalleResponse,
     MateriaRef,
@@ -81,29 +82,8 @@ async def get_estudiante(alumno_id: uuid.UUID, service: ServiceDep):
     response_model=PaginatedResponse[CursadaRowResponse],
     dependencies=[DirectorOrAdminRole],
 )
-async def list_cursadas(
-    service: ServiceDep,
-    skip: int = 0,
-    limit: int = Query(default=20, le=100),
-    carrera_id: uuid.UUID | None = None,
-    alumno: str | None = Query(default=None, min_length=2),
-    materia: str | None = Query(default=None, min_length=2),
-    anio: int | None = None,
-    cuatrimestre: str | None = None,
-    estado_cursada: Annotated[list[str] | None, Query()] = None,
-    tipo_cursada: str | None = None,
-):
-    total, cursadas = await service.list_cursadas(
-        skip=skip,
-        limit=limit,
-        carrera_id=carrera_id,
-        alumno=alumno,
-        materia=materia,
-        anio=anio,
-        cuatrimestre=cuatrimestre,
-        estado_cursada=estado_cursada,
-        tipo_cursada=tipo_cursada,
-    )
+async def list_cursadas(service: ServiceDep, filters: Annotated[CursadaRowFilters, Query()]):
+    total, cursadas = await service.list_cursadas(filters)
     return PaginatedResponse(total=total, items=[_cursada_row(c) for c in cursadas])
 
 

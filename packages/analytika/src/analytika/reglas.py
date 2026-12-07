@@ -17,8 +17,16 @@ ELECTIVE_REQUIREMENTS: dict[tuple[str, int], dict[str, int]] = {
     ("W", 2019): _TPI_LI_ELECTIVES,
 }
 
-_NOTA_MIN_APROBADO = 4
-_NOTA_MIN_PROMOCIONADO = 6
+NOTA_MIN_APROBADO = 4
+NOTA_MIN_PROMOCIONADO = 6
+
+_CODIGOS_NO_NUMERICOS = {"": PENDIENTE_APROBACION, "A": EQUIVALENCIA, "D": DESAPROBADO, "PA": PENDIENTE_APROBACION}
+# Highest threshold first: the first one the grade reaches decides.
+_UMBRALES = ((NOTA_MIN_PROMOCIONADO, PROMOCIONADO), (NOTA_MIN_APROBADO, APROBADO))
+
+_MES_INICIO_S1 = 6
+_MES_FIN_S1 = 10
+_MES_INICIO_S2 = 11
 
 logger = logging.getLogger(__name__)
 
@@ -29,26 +37,15 @@ def clasificar_nota(nota: str | None) -> str:
     Los códigos no numéricos del export (`A`, `D`, `PA`) y la ausencia de nota
     se resuelven acá para que las métricas compartan un solo criterio.
     """
-    if nota is None or not nota.strip():
-        return PENDIENTE_APROBACION
-
-    value = nota.strip().upper()
-    if value == "A":
-        return EQUIVALENCIA
-    if value == "D":
-        return DESAPROBADO
-    if value == "PA":
-        return PENDIENTE_APROBACION
+    value = (nota or "").strip().upper()
+    if value in _CODIGOS_NO_NUMERICOS:
+        return _CODIGOS_NO_NUMERICOS[value]
     if not value.isdigit():
         logger.error("nota desconocida '%s' — se clasifica como pendiente", nota)
         return PENDIENTE_APROBACION
 
     numero = int(value)
-    if numero >= _NOTA_MIN_PROMOCIONADO:
-        return PROMOCIONADO
-    if numero >= _NOTA_MIN_APROBADO:
-        return APROBADO
-    return DESAPROBADO
+    return next((estado for minimo, estado in _UMBRALES if numero >= minimo), DESAPROBADO)
 
 
 def periodo_cuatrimestral(fecha: date) -> str:
@@ -59,8 +56,8 @@ def periodo_cuatrimestral(fecha: date) -> str:
     integradores); las de S2, en dic, feb y may del año siguiente. Junio y
     noviembre no tienen mesas y pertenecen a la cursada en curso.
     """
-    if 6 <= fecha.month <= 10:
+    if _MES_INICIO_S1 <= fecha.month <= _MES_FIN_S1:
         return f"{fecha.year}-S1"
-    if fecha.month >= 11:
+    if fecha.month >= _MES_INICIO_S2:
         return f"{fecha.year}-S2"
     return f"{fecha.year - 1}-S2"

@@ -4,12 +4,24 @@ import { useEffect, useState } from "react";
 import * as workspace from "@/lib/api/workspace";
 
 type Status = "loading" | "error" | "ok";
+type Total = number | null;
+
+interface Stats {
+	estudiantes: Total;
+	materias: Total;
+	carreras: Total;
+	planes: Total;
+}
+
+const EMPTY: Stats = {
+	estudiantes: null,
+	materias: null,
+	carreras: null,
+	planes: null,
+};
 
 export function useAdminStats() {
-	const [estudiantes, setEstudiantes] = useState<number | null>(null);
-	const [materias, setMaterias] = useState<number | null>(null);
-	const [carreras, setCarreras] = useState<number | null>(null);
-	const [planes, setPlanes] = useState<number | null>(null);
+	const [stats, setStats] = useState<Stats>(EMPTY);
 	const [status, setStatus] = useState<Status>("loading");
 
 	useEffect(() => {
@@ -19,15 +31,16 @@ export function useAdminStats() {
 			workspace.getCarreras(0, 1),
 			workspace.getPlanes(0, 1),
 		])
-			.then(([estR, matR, carR, plaR]) => {
-				if (estR.ok) setEstudiantes(estR.data.total);
-				if (matR.ok) setMaterias(matR.data.total);
-				if (carR.ok) setCarreras(carR.data.total);
-				if (plaR.ok) setPlanes(plaR.data.total);
-				setStatus(estR.ok && matR.ok && carR.ok && plaR.ok ? "ok" : "error");
+			.then((results) => {
+				// A failed count stays null so its card shows the error, the others still render.
+				const [estudiantes, materias, carreras, planes] = results.map((r) =>
+					r.ok ? r.data.total : null,
+				);
+				setStats({ estudiantes, materias, carreras, planes });
+				setStatus(results.every((r) => r.ok) ? "ok" : "error");
 			})
 			.catch(() => setStatus("error"));
 	}, []);
 
-	return { estudiantes, materias, carreras, planes, status };
+	return { ...stats, status };
 }

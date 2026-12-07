@@ -8,7 +8,7 @@ import {
 	TextInput,
 } from "@mantine/core";
 import { YearPickerInput } from "@mantine/dates";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { suggestionProps } from "@/components/workspace/searchSuggestions";
 import { useEstadosAcademicos } from "@/hooks/lookups";
@@ -17,7 +17,7 @@ import {
 	usePlanes,
 	useSearchSuggestions,
 } from "@/hooks/workspace";
-import type { MetricaParam } from "@/lib/api/analytics";
+import type { MetricaParam, ParamSource } from "@/lib/api/analytics";
 import type { SearchHit } from "@/lib/api/search";
 import { searchAlumnos } from "@/lib/api/search";
 import {
@@ -72,104 +72,113 @@ export function carreraLabel(c: CarreraOption): string {
 	return `${c.nombre} (${c.codigo})`;
 }
 
-/** The input for one metric param, chosen from its metadata: source first, then type. */
-export function ParamInput({
-	param,
-	value,
-	onChange,
-	context,
-}: ParamInputProps) {
-	const common = {
-		label: paramLabel(param.name),
-		withAsterisk: param.required,
-	};
-	const text = typeof value === "string" ? value : "";
+function commonProps(param: MetricaParam) {
+	return { label: paramLabel(param.name), withAsterisk: param.required };
+}
 
-	if (param.source === "alumnos" && param.multiple)
-		return (
+const asText = (value: string | string[]) =>
+	typeof value === "string" ? value : "";
+const asList = (value: string | string[]) =>
+	Array.isArray(value) ? value : [];
+
+// One input per data source; a param with a source ignores its type.
+const SOURCE_INPUTS: Record<
+	ParamSource,
+	(props: ParamInputProps) => ReactNode
+> = {
+	alumnos: ({ param, value, onChange, context }) =>
+		param.multiple ? (
 			<AlumnosInput
-				{...common}
-				value={Array.isArray(value) ? value : []}
+				{...commonProps(param)}
+				value={asList(value)}
 				onChange={onChange}
 				context={context}
 				maxValues={param.max_values ?? undefined}
-			/>
-		);
-	if (param.source === "alumnos")
-		return (
-			<AlumnoInput
-				{...common}
-				value={text}
-				onChange={onChange}
-				context={context}
-			/>
-		);
-	if (param.source === "carreras")
-		return (
-			<CarreraInput
-				{...common}
-				value={value}
-				multiple={param.multiple}
-				maxValues={param.max_values ?? undefined}
-				onChange={onChange}
-				carreras={context.carreras}
-				alumnoIds={context.alumnos.map((a) => a.id)}
-			/>
-		);
-	if (param.source === "estado_academico")
-		return <EstadoInput {...common} value={text} onChange={onChange} />;
-	if (param.source === "planes")
-		return (
-			<PlanYearInput
-				{...common}
-				value={text}
-				onChange={onChange}
-				carreraIds={context.carreras
-					.filter((c) => context.carreraCodigos.includes(c.codigo))
-					.map((c) => c.id)}
-			/>
-		);
-
-	if (param.type === "enum") {
-		const data = param.options.map((o) => ({
-			value: o,
-			label: OPTION_LABELS[o] ?? o,
-		}));
-		return param.multiple ? (
-			<MultiSelect
-				{...common}
-				data={data}
-				value={Array.isArray(value) ? value : []}
-				onChange={(v) =>
-					onChange(v, v.map((o) => OPTION_LABELS[o] ?? o).join(", "))
-				}
-				clearable
 			/>
 		) : (
-			<Select
-				{...common}
-				data={data}
-				value={text || null}
-				onChange={(v, option) => onChange(v ?? "", option?.label ?? "")}
-				clearable
+			<AlumnoInput
+				{...commonProps(param)}
+				value={asText(value)}
+				onChange={onChange}
+				context={context}
 			/>
-		);
-	}
+		),
+	carreras: ({ param, value, onChange, context }) => (
+		<CarreraInput
+			{...commonProps(param)}
+			value={value}
+			multiple={param.multiple}
+			maxValues={param.max_values ?? undefined}
+			onChange={onChange}
+			carreras={context.carreras}
+			alumnoIds={context.alumnos.map((a) => a.id)}
+		/>
+	),
+	estado_academico: ({ param, value, onChange }) => (
+		<EstadoInput
+			{...commonProps(param)}
+			value={asText(value)}
+			onChange={onChange}
+		/>
+	),
+	planes: ({ param, value, onChange, context }) => (
+		<PlanYearInput
+			{...commonProps(param)}
+			value={asText(value)}
+			onChange={onChange}
+			carreraIds={context.carreras
+				.filter((c) => context.carreraCodigos.includes(c.codigo))
+				.map((c) => c.id)}
+		/>
+	),
+};
+
+/** The input for one metric param, chosen from its metadata: source first, then type. */
+export function ParamInput(props: ParamInputProps) {
+	const { param, value, onChange } = props;
+	if (param.source) return SOURCE_INPUTS[param.source](props);
+	if (param.type === "enum") return <EnumInput {...props} />;
 	// Nothing past the current year: no cohorte has entered yet.
 	if (param.type === "year")
 		return (
 			<YearInput
-				{...common}
-				value={text}
+				{...commonProps(param)}
+				value={asText(value)}
 				onChange={onChange}
 				max={new Date().getFullYear()}
 			/>
 		);
 	return (
 		<TextInput
-			{...common}
-			value={text}
+			{...commonProps(param)}
+			value={asText(value)}
 			onChange={(e) => onChange(e.currentTarget.value, e.currentTarget.value)}
+		/>
+	);
+}
+
+function EnumInput({ param, value, onChange }: ParamInputProps) {
+	const data = param.options.map((o) => ({
+		value: o,
+		label: OPTION_LABELS[o] ?? o,
+	}));
+	return param.multiple ? (
+		<MultiSelect
+			{...commonProps(param)}
+			data={data}
+			value={asList(value)}
+			onChange={(v) =>
+				onChange(v, v.map((o) => OPTION_LABELS[o] ?? o).join(", "))
+			}
+			clearable
+		/>
+	) : (
+		<Select
+			{...commonProps(param)}
+			data={data}
+			value={asText(value) || null}
+			onChange={(v, option) => onChange(v ?? "", option?.label ?? "")}
+			clearable
 		/>
 	);
 }

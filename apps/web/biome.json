@@ -17,7 +17,10 @@
 		"enabled": true,
 		"rules": {
 			"preset": "recommended",
-			"complexity": { "noUselessTypeConstraint": "error" },
+			"complexity": {
+				"noExcessiveCognitiveComplexity": "error",
+				"noUselessTypeConstraint": "error"
+			},
 			"correctness": {
 				"noNextAsyncClientComponent": "warn",
 				"noUnusedVariables": "error"

@@ -4,6 +4,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from analytika.base import MAX_COMPARADOS, MetricaBase, MetricaResult, Param
+from analytika.reglas import NOTA_MIN_APROBADO
 from analytika.services import AlumnoService, CursadaService
 from analytika.utils.fechas import indice_periodo, periodo
 from analytika.utils.numeros import nota_numerica, promedio
@@ -51,7 +52,7 @@ class PromediosMetrica(MetricaBase):
 
         return {
             "general": promedio(todas),
-            "general_sin_aplazos": promedio([nota for nota in todas if nota >= 4]),
+            "general_sin_aplazos": promedio([nota for nota in todas if nota >= NOTA_MIN_APROBADO]),
             "reciente": promedio(recientes),
-            "reciente_sin_aplazos": promedio([nota for nota in recientes if nota >= 4]),
+            "reciente_sin_aplazos": promedio([nota for nota in recientes if nota >= NOTA_MIN_APROBADO]),
         }
