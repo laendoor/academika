@@ -1,10 +1,11 @@
-from dataclasses import dataclass
-from typing import Any, Self
+from typing import Self
+from uuid import UUID
 
+from db.models.log_event import LogEvent
 from sqlalchemy import func, select, table, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.observability.log_event import log_event
+from app.observability.log_event import broadcast_log_event
 from app.session import SessionDep
 
 # Every table the Guaraní import writes, children first. users, settings, lkp_* and log_events stay.
@@ -18,16 +19,6 @@ IMPORTED_TABLES = (
     "materias",
     "carreras",
 )
-
-
-@dataclass
-class ResetOutcome:
-    deleted: dict[str, int]
-    uploader_email: str | None
-
-
-def _details(outcome: ResetOutcome) -> dict[str, Any]:
-    return {"deleted": outcome.deleted, "uploader_email": outcome.uploader_email}
 
 
 class ImportedDataService:
@@ -46,10 +37,20 @@ class ImportedDataService:
             for name in IMPORTED_TABLES
         }
 
-    @log_event(action="reset_imported_data", details_extractor=_details)
-    async def reset(self, uploader_email: str | None) -> ResetOutcome:
+    async def reset(self, user_id: UUID, uploader_email: str | None) -> dict[str, int]:
+        # Exception to §Services: one TRUNCATE over every imported table is what makes the wipe atomic.
         deleted = await self.counts()
+        # Same transaction as the TRUNCATE: if the log row cannot be written, nothing is deleted.
+        event = LogEvent(
+            user_id=user_id,
+            action="reset_imported_data",
+            status="ok",
+            details={"deleted": deleted, "uploader_email": uploader_email},
+        )
+        self.session.add(event)
         # No CASCADE: if a table we keep ever references these, Postgres refuses instead of emptying it too.
         await self.session.execute(text(f"TRUNCATE {', '.join(IMPORTED_TABLES)}"))
         await self.session.commit()
-        return ResetOutcome(deleted=deleted, uploader_email=uploader_email)
+        await self.session.refresh(event)
+        await broadcast_log_event(event)
+        return deleted

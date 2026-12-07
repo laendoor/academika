@@ -7,7 +7,10 @@ from db.models.materia import Materia
 from db.models.user import User
 from httpx import AsyncClient
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.services.imported_data import ImportedDataService
 
 URL = "/api/v1/admin/import-guarani/data"
 
@@ -60,3 +63,15 @@ async def test_delete_empties_imported_tables_keeps_users_and_logs_it(
     assert (event.action, event.status, event.user_id) == ("reset_imported_data", "ok", test_admin.id)
     assert event.details["deleted"]["alumnos"] == 1
     assert event.details["uploader_email"] == test_admin.email
+
+
+@pytest.mark.asyncio
+async def test_reset_deletes_nothing_when_the_log_row_cannot_be_written(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+
+    # A user_id with no users row makes the log insert fail, like a missing lkp_log_action key would.
+    with pytest.raises(IntegrityError):
+        await ImportedDataService(db_session).reset(generate_uuid(), "arya@braavos.test")
+    await db_session.rollback()
+
+    assert (await ImportedDataService(db_session).counts())["carreras"] == 1

@@ -3,7 +3,6 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, File, UploadFile
 
 from app.auth.dependencies import AdminRole, CurrentUser
-from app.observability.log_event import LogEventContext, set_log_event_context
 from app.schemas.imports import ImportAcceptedResponse, ImportedDataResponse
 from app.services.guarani_upload_service import GuaraniUploadService
 from app.services.imported_data import ImportedDataService
@@ -48,8 +47,5 @@ async def imported_data(service: ImportedDataDep) -> ImportedDataResponse:
 
 
 @router.delete("/data", response_model=ImportedDataResponse, dependencies=[AdminRole])
-async def reset_imported_data(
-    user: CurrentUser, service: ImportedDataDep, session_factory: SessionFactoryDep
-) -> ImportedDataResponse:
-    set_log_event_context(LogEventContext(user_id=user.id, log_session_factory=session_factory))
-    return ImportedDataResponse(counts=(await service.reset(user.email)).deleted)
+async def reset_imported_data(user: CurrentUser, service: ImportedDataDep) -> ImportedDataResponse:
+    return ImportedDataResponse(counts=await service.reset(user.id, user.email))
