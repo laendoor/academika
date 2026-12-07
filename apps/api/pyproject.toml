@@ -22,7 +22,7 @@ academika-db = { workspace = true }
 analytika = { workspace = true }
 
 [tool.setuptools.packages.find]
-include = ["app*", "seeds*"]
+where = ["src"]
 
 [dependency-groups]
 dev = [
