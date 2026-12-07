@@ -11,4 +11,4 @@ dependencies = [
 academika-db = { workspace = true }
 
 [tool.setuptools.packages.find]
-include = ["analytika*"]
+where = ["src"]
