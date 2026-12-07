@@ -2,6 +2,7 @@
 
 [![backend](https://codecov.io/gh/laendoor/academika/branch/main/graph/badge.svg?flag=backend)](https://codecov.io/gh/laendoor/academika)
 [![frontend](https://codecov.io/gh/laendoor/academika/branch/main/graph/badge.svg?flag=frontend)](https://codecov.io/gh/laendoor/academika)
+[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=laendoor_academika&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=laendoor_academika)
 
 Plataforma AI-first para seguimiento académico en la UNQ. Stack: FastAPI + Next.js + PostgreSQL.
 

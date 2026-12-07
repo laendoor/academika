@@ -26,6 +26,9 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Sonar needs the full history to attribute new code to the PR.
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.15"
@@ -46,8 +49,8 @@ jobs:
             # coverage.xml exista siempre y Codecov notifique (after_n_builds).
             run: |
               STATUS=0
-              uv run pytest apps/api/tests/unit/ apps/cli/tests/unit/ packages/analytika --cov=app --cov=clika --cov-report=term || STATUS=1
-              uv run pytest apps/api/tests/integration/ apps/cli/tests/integration/ -v --cov=app --cov=clika --cov-append --cov-report=xml --cov-report=term || STATUS=1
+              uv run pytest apps/api/tests/unit/ apps/cli/tests/unit/ packages/analytika --cov=app --cov=clika --cov=analytika --cov=db --cov-report=term || STATUS=1
+              uv run pytest apps/api/tests/integration/ apps/cli/tests/integration/ -v --cov=app --cov=clika --cov=analytika --cov=db --cov-append --cov-report=xml --cov-report=term || STATUS=1
               exit $STATUS
           - name: Check migrations (alembic)
             run: |
@@ -58,6 +61,8 @@ jobs:
               uv run alembic upgrade head
             env:
               DATABASE_URL: postgresql+asyncpg://academika:academika@localhost:5432/academika
+          - name: Check package layers (import-linter)
+            run: uv run lint-imports
           - name: Lint frontend (biome)
             run: cd apps/web && npm run lint
           - name: Test frontend (vitest)
@@ -82,3 +87,11 @@ jobs:
           flags: frontend
           fail_ci_if_error: true
           token: ${{ secrets.CODECOV_TOKEN }}
+      # Informative, like Codecov: the quality gate is not awaited, so it never blocks the merge.
+      - name: SonarQube Cloud analysis
+        if: always()
+        uses: SonarSource/sonarqube-scan-action@v6
+        # A failed scan (no token, Sonar down, fork PR without secrets) must not turn gates red.
+        continue-on-error: true
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

@@ -8,6 +8,7 @@ dependencies = ["academika-api", "clika"]
 dev = [
     "clika",
     "faker>=40.69.0",
+    "import-linter>=2.17",
     "pgcli>=4.7.1",
     "psycopg[binary]>=3.3.9",
     "pytest>=9.2.0",
@@ -44,3 +45,11 @@ extend-immutable-calls = ["Depends", "Security", "Query", "Header", "Cookie", "B
 asyncio_mode = "auto"
 pythonpath = ["tools"]
 testpaths = ["packages", "apps/api/tests", "apps/cli/tests"]
+
+[tool.importlinter]
+root_packages = ["db", "analytika", "app", "clika"]
+
+[[tool.importlinter.contracts]]
+name = "Package layers: db <- analytika <- app | clika"
+type = "layers"
+layers = ["app | clika", "analytika", "db"]
