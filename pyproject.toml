@@ -28,16 +28,17 @@ line-length = 120
 exclude = ["tools"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "N", "B", "S"]
+select = ["E", "F", "I", "UP", "N", "B", "S", "C90", "PLR"]
 ignore = ["S105", "S106"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["Depends", "Security", "Query", "Header", "Cookie", "Body", "Form", "File"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
-"apps/*/tests/**" = ["S101"]
-"packages/*/tests/**" = ["S101"]
+# Tests assert against literal expected values; naming each one would add noise, not meaning.
+"tests/**" = ["S101", "PLR2004"]
+"apps/*/tests/**" = ["S101", "PLR2004"]
+"packages/*/tests/**" = ["S101", "PLR2004"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

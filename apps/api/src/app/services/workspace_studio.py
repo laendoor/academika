@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.errors import NotFoundError
+from app.schemas.workspace import CursadaRowFilters
 from app.session import SessionDep
 
 
@@ -66,40 +67,26 @@ class WorkspaceStudioService:
         result = await self.session.execute(stmt)
         return total, list(result.scalars().all())
 
-    async def list_cursadas(
-        self,
-        skip: int = 0,
-        limit: int = 20,
-        carrera_id: uuid.UUID | None = None,
-        alumno_id: uuid.UUID | None = None,
-        alumno: str | None = None,
-        materia: str | None = None,
-        anio: int | None = None,
-        cuatrimestre: str | None = None,
-        estado_cursada: list[str] | None = None,
-        tipo_cursada: str | None = None,
-    ) -> tuple[int, list[Cursada]]:
+    async def list_cursadas(self, filters: CursadaRowFilters) -> tuple[int, list[Cursada]]:
         criteria = []
-        if carrera_id is not None:
-            criteria.append(Cursada.carrera_id == carrera_id)
-        if alumno_id is not None:
-            criteria.append(Cursada.alumno_id == alumno_id)
-        if alumno:
-            criteria.extend(search_criteria(Alumno.search_term, alumno))
-        if materia:
-            criteria.extend(search_criteria(Materia.search_term, materia))
-        if anio is not None:
-            criteria.append(Cursada.anio == anio)
-        if cuatrimestre is not None:
-            criteria.append(Cursada.cuatrimestre == cuatrimestre)
-        if estado_cursada:
-            criteria.append(Cursada.estado_cursada.in_(estado_cursada))
-        if tipo_cursada is not None:
-            criteria.append(Cursada.tipo_cursada == tipo_cursada)
+        if filters.carrera_id is not None:
+            criteria.append(Cursada.carrera_id == filters.carrera_id)
+        if filters.alumno:
+            criteria.extend(search_criteria(Alumno.search_term, filters.alumno))
+        if filters.materia:
+            criteria.extend(search_criteria(Materia.search_term, filters.materia))
+        if filters.anio is not None:
+            criteria.append(Cursada.anio == filters.anio)
+        if filters.cuatrimestre is not None:
+            criteria.append(Cursada.cuatrimestre == filters.cuatrimestre)
+        if filters.estado_cursada:
+            criteria.append(Cursada.estado_cursada.in_(filters.estado_cursada))
+        if filters.tipo_cursada is not None:
+            criteria.append(Cursada.tipo_cursada == filters.tipo_cursada)
 
         id_stmt = select(Cursada.id).join(Cursada.alumno).join(Cursada.materia).where(*criteria)
         total = await self.session.scalar(select(func.count()).select_from(id_stmt.subquery())) or 0
-        return total, await self._fetch_cursadas(criteria, skip, limit)
+        return total, await self._fetch_cursadas(criteria, filters.skip, filters.limit)
 
     async def _fetch_cursadas(self, criteria: list[ColumnElement[bool]], skip: int, limit: int) -> list[Cursada]:
         stmt = (

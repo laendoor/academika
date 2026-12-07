@@ -221,3 +221,11 @@ async def test_filter_does_not_treat_wildcards_as_operators(auth_client: AsyncCl
     for term in ("%%", "__", "gar%"):
         total = (await auth_client.get("/api/v1/workspace/cursadas", params={"alumno": term})).json()["total"]
         assert total == 0, term
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("query", ["alumno=a", "materia=a", "limit=101"])
+async def test_filter_constraints_reject_invalid_query(auth_client: AsyncClient, query: str) -> None:
+    response = await auth_client.get(f"/api/v1/workspace/cursadas?{query}")
+
+    assert response.status_code == 422

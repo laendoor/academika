@@ -4,6 +4,15 @@ from datetime import date, datetime
 from pydantic import BaseModel
 
 
+class CursadaFilters(BaseModel):
+    skip: int = 0
+    limit: int = 20
+    alumno_id: uuid.UUID | None = None
+    materia_id: uuid.UUID | None = None
+    anio: int | None = None
+    cuatrimestre: str | None = None
+
+
 class CursadaCreate(BaseModel):
     alumno_id: uuid.UUID
     materia_id: uuid.UUID

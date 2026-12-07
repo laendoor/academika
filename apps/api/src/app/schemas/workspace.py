@@ -1,7 +1,19 @@
 import uuid
 from datetime import date
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+
+class CursadaRowFilters(BaseModel):
+    skip: int = 0
+    limit: int = Field(default=20, le=100)
+    carrera_id: uuid.UUID | None = None
+    alumno: str | None = Field(default=None, min_length=2)
+    materia: str | None = Field(default=None, min_length=2)
+    anio: int | None = None
+    cuatrimestre: str | None = None
+    estado_cursada: list[str] | None = None
+    tipo_cursada: str | None = None
 
 
 class CarreraInfo(BaseModel):
