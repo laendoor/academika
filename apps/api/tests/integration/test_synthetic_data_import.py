@@ -1,19 +1,14 @@
 """A generated synthetic set (#186) imports without skips and reads right in the avance metric."""
 
-import importlib.util
 from pathlib import Path
 
+import gen_synthetic_data as gen
 from analytika import find_metric
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.importers.guarani.detector import detect_type
 from app.services.guarani_importer import GuaraniImporterService
 from app.services.guarani_upload_service import GuaraniUploadService
-
-REPO = Path(__file__).parents[4]
-_spec = importlib.util.spec_from_file_location("gen_synthetic_data", REPO / "tools" / "gen_synthetic_data.py")
-gen = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(gen)
 
 
 async def test_imports_without_skips_and_a_tpi_graduate_is_at_100(db_session: AsyncSession, tmp_path: Path) -> None:

@@ -1,12 +1,8 @@
 """The synthetic set generator (#186): meets the ticket's criteria and is deterministic per seed."""
 
-import importlib.util
 from pathlib import Path
 
-REPO = Path(__file__).parents[4]
-_spec = importlib.util.spec_from_file_location("gen_synthetic_data", REPO / "tools" / "gen_synthetic_data.py")
-gen = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(gen)
+import gen_synthetic_data as gen
 
 
 def test_canonical_seed_meets_the_acceptance_criteria() -> None:
