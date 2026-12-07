@@ -24,9 +24,8 @@ interface SourceBase {
 	status: "ok" | "processing" | "error";
 }
 
-// `action` is optional on imports: rows and fixtures from before the reset carry none.
 export interface ImportSourceItem extends SourceBase {
-	action?: "import_guarani";
+	action: "import_guarani";
 	details: ImportGuaraniDetails;
 }
 

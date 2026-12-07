@@ -37,10 +37,7 @@ export function useSources({ skip = 0, limit = 20 }: UseSourcesOptions = {}) {
 	useWebSocket<WsMessage>({
 		url: wsToken ? `${WS_URL}?token=${wsToken}` : "",
 		onMessage: (data) => {
-			if (
-				data.type !== "log_event" ||
-				!SOURCE_ACTIONS.has(data.payload.action ?? "")
-			)
+			if (data.type !== "log_event" || !SOURCE_ACTIONS.has(data.payload.action))
 				return;
 			setItems((prev) => [data.payload, ...prev]);
 			setTotal((prev) => prev + 1);

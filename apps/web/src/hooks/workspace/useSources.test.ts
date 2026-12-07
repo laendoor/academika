@@ -14,6 +14,7 @@ const getSources = vi.mocked(sources.getSources);
 function makeSource(id: string): sources.ImportSourceItem {
 	return {
 		id,
+		action: "import_guarani",
 		created_at: "2026-01-01T00:00:00Z",
 		status: "ok",
 		details: {

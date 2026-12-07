@@ -7,6 +7,7 @@ import { render } from "@/test-utils";
 function makeItem(overrides: Partial<ImportSourceItem> = {}): ImportSourceItem {
 	return {
 		id: "s1",
+		action: "import_guarani",
 		created_at: "2026-10-12T14:32:08",
 		status: "ok",
 		details: {
