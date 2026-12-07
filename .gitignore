@@ -43,3 +43,7 @@ coverage/
 
 # Schema dumps
 schema.sql
+
+# setuptools output of `uv build`
+build/
+dist/

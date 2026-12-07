@@ -1,0 +1,7 @@
+# Build context of apps/web/Dockerfile (context: apps/web).
+# npm ci installs Linux deps in the image; host node_modules and .next would overwrite them on COPY . .
+node_modules
+.next
+# Standalone output copies .env and .env.production into the runner image; only the committed one may pass.
+.env*
+!.env.development
