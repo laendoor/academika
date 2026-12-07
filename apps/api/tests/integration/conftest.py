@@ -75,14 +75,18 @@ def _seed_lkp(engine) -> None:
         )
         session.add_all(
             [
+                LkpNucleoCarrera(key="introductorio", label="Núcleo Introductorio"),
                 LkpNucleoCarrera(key="basico", label="Núcleo Básico"),
                 LkpNucleoCarrera(key="avanzado", label="Núcleo Avanzado"),
+                LkpNucleoCarrera(key="complementario", label="Núcleo Complementario"),
                 LkpNucleoCarrera(key="orientacion", label="Núcleo de Orientación"),
+                LkpNucleoCarrera(key="taller", label="Taller"),
             ]
         )
         session.add_all(
             [
                 LkpLogAction(key="import_guarani", label="Importación Guaraní"),
+                LkpLogAction(key="reset_imported_data", label="Borrado de datos importados"),
             ]
         )
         session.add_all(

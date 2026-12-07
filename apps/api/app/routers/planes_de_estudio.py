@@ -29,7 +29,7 @@ async def list_planes(service: ServiceDep, skip: int = 0, limit: int = 20, carre
 
 @router.get("/{plan_id}", response_model=PlanDeEstudioDetail)
 async def get_plan(plan_id: uuid.UUID, service: ServiceDep):
-    return _to_detail(await service.get_detail(plan_id))
+    return _to_detail(await service.get_detail(plan_id), await service.nucleos(plan_id))
 
 
 def _to_row(plan: PlanDeEstudio) -> PlanDeEstudioRow:
@@ -46,7 +46,7 @@ def _to_row(plan: PlanDeEstudio) -> PlanDeEstudioRow:
     )
 
 
-def _to_detail(plan: PlanDeEstudio) -> PlanDeEstudioDetail:
+def _to_detail(plan: PlanDeEstudio, nucleos: dict[uuid.UUID, str | None]) -> PlanDeEstudioDetail:
     return PlanDeEstudioDetail(
         id=plan.id,
         carrera_id=plan.carrera_id,
@@ -55,7 +55,10 @@ def _to_detail(plan: PlanDeEstudio) -> PlanDeEstudioDetail:
         nivel=plan.nivel,
         anio=plan.anio,
         vigente=plan.vigente,
-        materias=[MateriaEnPlan.model_validate(m) for m in sorted(plan.materias, key=lambda m: m.nombre)],
+        materias=[
+            MateriaEnPlan.model_validate(m).model_copy(update={"nucleo": nucleos.get(m.id)})
+            for m in sorted(plan.materias, key=lambda m: m.nombre)
+        ],
         created_at=plan.created_at,
         updated_at=plan.updated_at,
     )

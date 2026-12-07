@@ -3,8 +3,9 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, File, UploadFile
 
 from app.auth.dependencies import AdminRole, CurrentUser
-from app.schemas.imports import ImportAcceptedResponse
+from app.schemas.imports import ImportAcceptedResponse, ImportedDataResponse
 from app.services.guarani_upload_service import GuaraniUploadService
+from app.services.imported_data import ImportedDataService
 from app.session import SessionFactoryDep
 
 router = APIRouter()
@@ -35,3 +36,16 @@ async def accept_upload(
         payloads.append((f.filename or "", await f.read()))
     background_tasks.add_task(service.process_upload, user.id, payloads)
     return ImportAcceptedResponse(status="processing", count=len(payloads))
+
+
+ImportedDataDep = Annotated[ImportedDataService, Depends(ImportedDataService.dep)]
+
+
+@router.get("/data", response_model=ImportedDataResponse, dependencies=[AdminRole])
+async def imported_data(service: ImportedDataDep) -> ImportedDataResponse:
+    return ImportedDataResponse(counts=await service.counts())
+
+
+@router.delete("/data", response_model=ImportedDataResponse, dependencies=[AdminRole])
+async def reset_imported_data(user: CurrentUser, service: ImportedDataDep) -> ImportedDataResponse:
+    return ImportedDataResponse(counts=await service.reset(user.id, user.email))

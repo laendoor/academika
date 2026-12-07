@@ -7,6 +7,9 @@ dependencies = ["academika-api", "clika"]
 [dependency-groups]
 dev = [
     "clika",
+    "faker>=40.69.0",
+    "pgcli>=4.7.1",
+    "psycopg[binary]>=3.3.9",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.6",
@@ -38,4 +41,5 @@ extend-immutable-calls = ["Depends", "Security", "Query", "Header", "Cookie", "B
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+pythonpath = ["tools"]
 testpaths = ["packages", "apps/api/tests", "apps/cli/tests"]

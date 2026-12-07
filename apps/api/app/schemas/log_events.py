@@ -23,12 +23,20 @@ class ImportGuaraniDetails(BaseModel):
     skipped_sample: list[str] | None = None
 
 
+class ResetImportedDataDetails(BaseModel):
+    """Details de un `log_events` con `action=reset_imported_data`: filas borradas por tabla."""
+
+    deleted: dict[str, int]
+    uploader_email: str | None = None
+
+
 class SourceResponse(BaseModel):
-    """Una importación listada en el workspace sources."""
+    """Una importación, o un borrado de lo importado, listado en el historial de sources."""
 
     id: uuid.UUID
     created_at: datetime
+    action: str
     status: str
-    details: ImportGuaraniDetails
+    details: ImportGuaraniDetails | ResetImportedDataDetails
 
     model_config = {"from_attributes": True}

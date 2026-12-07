@@ -3,7 +3,8 @@ import uuid
 from db.base import generate_uuid
 from db.models.plan_de_estudio import PlanDeEstudio
 from db.models.planes_materias import planes_materias
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -67,9 +68,22 @@ class PlanDeEstudioService(BaseService[PlanDeEstudio, PlanDeEstudioCreate, PlanD
         await self.session.refresh(instance)
         return instance
 
+    async def nucleos(self, plan_id: uuid.UUID) -> dict[uuid.UUID, str | None]:
+        result = await self.session.execute(
+            select(planes_materias.c.materia_id, planes_materias.c.nucleo).where(planes_materias.c.plan_id == plan_id)
+        )
+        return dict(result.all())
+
     async def _set_materias(self, plan_id: uuid.UUID, materia_ids: list[uuid.UUID]) -> None:
-        await self.session.execute(delete(planes_materias).where(planes_materias.c.plan_id == plan_id))
+        # Kept links stay untouched so they keep the núcleo the import gave them.
+        await self.session.execute(
+            delete(planes_materias).where(
+                planes_materias.c.plan_id == plan_id, planes_materias.c.materia_id.not_in(materia_ids)
+            )
+        )
         if materia_ids:
             await self.session.execute(
-                insert(planes_materias).values([{"plan_id": plan_id, "materia_id": mid} for mid in materia_ids])
+                pg_insert(planes_materias)
+                .values([{"plan_id": plan_id, "materia_id": mid} for mid in materia_ids])
+                .on_conflict_do_nothing()
             )

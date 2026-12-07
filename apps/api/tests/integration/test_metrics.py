@@ -106,8 +106,9 @@ async def test_avance(db_session: AsyncSession) -> None:
         "carrera": "P",
         "corte": "total",
         "aprobadas": 20,
-        "total": 52,
-        "porcentaje": 38.5,
+        # TPI 2015: 22 obligatorias + 3 optativas + 1 taller (D11 de #186), no las 52 materias del plan.
+        "total": 26,
+        "porcentaje": 76.9,
     }
 
     dos = await _run(db_session, "avance", alu="35120001,37450023")
@@ -117,15 +118,15 @@ async def test_avance(db_session: AsyncSession) -> None:
 
     filas = await _run(db_session, "avance", alu="35120001", group_by="area")
     cortes = [fila for fila in filas if fila["corte"] != "total"]
-    assert sum(fila["total"] for fila in cortes) == 52
+    assert sum(fila["total"] for fila in cortes) == 26
     assert sum(fila["aprobadas"] for fila in cortes) == 20
-    assert any(fila["corte"] == "area: sin area" for fila in filas)
+    assert {"area: optativas", "area: talleres"} <= {fila["corte"] for fila in filas}
     assert await _run(db_session, "avance", alu="35120001", group_by="area,area") == filas
 
     dos_carreras = await _run(db_session, "avance", alu="37450023")
     assert [(fila["carrera"], fila["aprobadas"], fila["total"]) for fila in dos_carreras] == [
-        ("P", 17, 52),
-        ("W", 21, 57),
+        ("P", 17, 26),
+        ("W", 21, 44),
     ]
 
     [sin_datos] = await _run(db_session, "avance", alu="45999011")
@@ -154,4 +155,4 @@ async def test_avance_usa_plan_vigente(db_session: AsyncSession) -> None:
     await db_session.commit()
 
     filas = await _run(db_session, "avance", alu="35120001")
-    assert [(fila["carrera"], fila["total"]) for fila in filas] == [("P", 52)]
+    assert [(fila["carrera"], fila["total"]) for fila in filas] == [("P", 26)]

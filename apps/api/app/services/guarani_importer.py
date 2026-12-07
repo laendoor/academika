@@ -401,8 +401,12 @@ class GuaraniImporterService:
                 )
                 skipped += 1
                 continue
-            link_stmt = insert(planes_materias).values(plan_id=plan.id, materia_id=materia.id).on_conflict_do_nothing()
-            await self.session.execute(link_stmt)
+            link = insert(planes_materias).values(plan_id=plan.id, materia_id=materia.id, nucleo=row.nucleo)
+            # The plan's row is the only source of its núcleo, so a re-import overwrites it.
+            link = link.on_conflict_do_update(
+                index_elements=["plan_id", "materia_id"], set_={"nucleo": link.excluded.nucleo}
+            )
+            await self.session.execute(link)
             await self._update_materia_from_plan(materia.id, row)
             upserted += 1
 
@@ -411,8 +415,6 @@ class GuaraniImporterService:
 
     async def _update_materia_from_plan(self, materia_id: uuid.UUID, row: StudyPlanCourseRow) -> None:
         fields: dict[str, object] = {}
-        if row.nucleo is not None:
-            fields["nucleo"] = row.nucleo
         if row.area is not None:
             fields["area"] = row.area
         if row.creditos is not None:

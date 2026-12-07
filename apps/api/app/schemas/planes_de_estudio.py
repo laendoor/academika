@@ -38,7 +38,8 @@ class MateriaEnPlan(BaseModel):
     sigla: str | None
     nombre: str
     creditos: int | None
-    nucleo: str | None
+    # Comes from planes_materias, not from the materia: the router fills it in.
+    nucleo: str | None = None
     horas_semanales: int | None
     carga_horaria_total: int | None
 

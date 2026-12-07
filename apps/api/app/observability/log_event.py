@@ -36,6 +36,25 @@ def get_log_event_context() -> LogEventContext:
     return ctx
 
 
+async def broadcast_log_event(event: LogEvent) -> None:
+    """Avisa por WS un log_event ya persistido; un fallo del broadcast no corta la acción."""
+    try:
+        await manager.broadcast(
+            {
+                "type": "log_event",
+                "payload": {
+                    "id": str(event.id),
+                    "created_at": event.created_at.isoformat(),
+                    "action": event.action,
+                    "status": event.status,
+                    "details": event.details,
+                },
+            }
+        )
+    except Exception:
+        logger.exception("ws broadcast falló para action=%s", event.action)
+
+
 DetailsExtractor = Callable[[Any], dict[str, Any]]
 
 
@@ -64,21 +83,7 @@ def log_event(
                 logger.exception("no se pudo persistir log event action=%s status=%s", action, status)
                 return result
 
-            try:
-                await manager.broadcast(
-                    {
-                        "type": "log_event",
-                        "payload": {
-                            "id": str(event.id),
-                            "created_at": event.created_at.isoformat(),
-                            "action": action,
-                            "status": status,
-                            "details": details,
-                        },
-                    }
-                )
-            except Exception:
-                logger.exception("ws broadcast falló para action=%s", action)
+            await broadcast_log_event(event)
             return result
 
         return wrapper

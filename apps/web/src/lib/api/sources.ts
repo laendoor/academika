@@ -13,12 +13,28 @@ export interface ImportGuaraniDetails {
 	skipped_sample?: string[] | null;
 }
 
-export interface SourceItem {
+export interface ResetImportedDataDetails {
+	deleted: Record<string, number>;
+	uploader_email?: string | null;
+}
+
+interface SourceBase {
 	id: string;
 	created_at: string;
 	status: "ok" | "processing" | "error";
+}
+
+export interface ImportSourceItem extends SourceBase {
+	action: "import_guarani";
 	details: ImportGuaraniDetails;
 }
+
+export interface ResetSourceItem extends SourceBase {
+	action: "reset_imported_data";
+	details: ResetImportedDataDetails;
+}
+
+export type SourceItem = ImportSourceItem | ResetSourceItem;
 
 export interface SourcesResponse {
 	total: number;

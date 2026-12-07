@@ -7,6 +7,7 @@ from db.models.carrera import Carrera
 from db.models.cursada import Cursada
 from db.models.materia import Materia
 from db.models.plan_de_estudio import PlanDeEstudio
+from db.models.planes_materias import PlanMateria
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -101,14 +102,31 @@ async def test_importar_planes_actualiza_materia(db_session: AsyncSession) -> No
     assert skipped == 0
     assert upserted == 2
     materia = (await db_session.execute(select(Materia).where(Materia.codigo == "80005"))).scalars().one()
-    assert materia.nucleo == "basico"
     assert materia.area == "Programación"
     assert materia.creditos == 8
-    # código de núcleo desconocido ("A" en exports reales) → warn + null, pero área y créditos se guardan
     materia_a = (await db_session.execute(select(Materia).where(Materia.codigo == "80010"))).scalars().one()
-    assert materia_a.nucleo is None
     assert materia_a.area == "Matemática"
     assert materia_a.creditos == 6
+    nucleos = dict((await db_session.execute(select(PlanMateria.materia_id, PlanMateria.nucleo))).all())
+    assert nucleos == {materia.id: "basico", materia_a.id: "avanzado"}
+
+
+@pytest.mark.asyncio
+async def test_importar_planes_guarda_nucleo_por_plan(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+    service = GuaraniImporterService(db_session)
+    await service.importar_planes([PLANES_CSV])
+
+    reimport = PLANES_CSV.replace("TPI;2015;1;A;", "TPI;2015;1;C;") + "TPI;2019;1;B;Matemática;80010;6;Algoritmos\n"
+    await service.importar_planes([reimport])
+
+    rows = await db_session.execute(
+        select(PlanDeEstudio.anio, PlanMateria.nucleo)
+        .join(PlanMateria, PlanMateria.plan_id == PlanDeEstudio.id)
+        .join(Materia, Materia.id == PlanMateria.materia_id)
+        .where(Materia.codigo == "80010")
+    )
+    assert sorted(rows.all()) == [(2015, "complementario"), (2019, "basico")]
 
 
 HISTORIAL_SIN_CREDITOS = (

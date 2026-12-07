@@ -14,5 +14,5 @@ ServiceDep = Annotated[LogEventService, Depends(LogEventService.dep)]
 
 @router.get("", response_model=PaginatedResponse[SourceResponse], dependencies=[DirectorOrAdminRole])
 async def list_sources(service: ServiceDep, skip: int = 0, limit: int = Query(default=20, le=100)):
-    total, items = await service.list_import_guarani(skip=skip, limit=limit)
+    total, items = await service.list_sources(skip=skip, limit=limit)
     return PaginatedResponse(total=total, items=items)

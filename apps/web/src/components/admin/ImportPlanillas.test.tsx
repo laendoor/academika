@@ -6,6 +6,7 @@ import { render } from "@/test-utils";
 
 vi.mock("@/hooks/admin", () => ({
 	useAdminImport: vi.fn(),
+	useImportedDataReset: () => ({ counts: null }),
 	IMPORT_PAGE_SIZE: 20,
 }));
 

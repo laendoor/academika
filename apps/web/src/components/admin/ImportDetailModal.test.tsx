@@ -1,12 +1,13 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ImportDetailModal } from "@/components/admin/ImportDetailModal";
-import type { SourceItem } from "@/lib/api/sources";
+import type { ImportSourceItem } from "@/lib/api/sources";
 import { render } from "@/test-utils";
 
-function makeItem(overrides: Partial<SourceItem> = {}): SourceItem {
+function makeItem(overrides: Partial<ImportSourceItem> = {}): ImportSourceItem {
 	return {
 		id: "s1",
+		action: "import_guarani",
 		created_at: "2026-10-12T14:32:08",
 		status: "ok",
 		details: {
@@ -23,7 +24,7 @@ function makeItem(overrides: Partial<SourceItem> = {}): SourceItem {
 	};
 }
 
-function renderModal(item: SourceItem = makeItem()) {
+function renderModal(item: ImportSourceItem = makeItem()) {
 	const onClose = vi.fn();
 	render(
 		<ImportDetailModal

@@ -69,6 +69,19 @@ export function uploadGuaraniSheets(
 	);
 }
 
+/** Rows per imported table; admin-only. */
+export interface ImportedData {
+	counts: Record<string, number>;
+}
+
+export function getImportedData(): Promise<ApiResult<ImportedData>> {
+	return get<ImportedData>("/api/admin/import-guarani/data");
+}
+
+export function resetImportedData(): Promise<ApiResult<ImportedData>> {
+	return del<ImportedData>("/api/admin/import-guarani/data");
+}
+
 export interface SettingItem {
 	key: string;
 	value: unknown;

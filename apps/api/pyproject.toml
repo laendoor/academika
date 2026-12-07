@@ -51,4 +51,5 @@ extend-immutable-calls = ["Depends", "Security", "Query", "Header", "Cookie", "B
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+pythonpath = ["../../tools"]
 testpaths = ["tests"]
