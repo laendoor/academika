@@ -199,7 +199,17 @@ cliente no lo ve ni lo maneja.
 
 - Los handlers se envuelven con `apiHandler` (`apps/web/src/lib/api/route.ts`): traduce `RouteError` a
   `{ error, status }` y cualquier otra excepción a un 500 genérico.
-- Para endpoints autenticados se usa `fetchWithToken(req, url, init)`: lee la cookie `access_token`,
+- Una ruta que solo reenvía al backend es una línea con `proxy(req, path, init?)`: llama con
+  `fetchWithToken`, convierte un error en `apiError` y un 204 en `ok()`. Para un body JSON,
+  `jsonBody(req, "PUT")` arma el `init`:
+
+  ```typescript
+  export const GET = apiHandler((req) => proxy(req, "/api/v1/lookups/estado-academico"));
+  ```
+
+  Las rutas con lógica propia (login, register, reset-password) llaman a `fetch` directo; una ruta
+  nueva que necesite el token y algo más que reenviar usa `fetchWithToken`.
+- `fetchWithToken(req, url, init)`: lee la cookie `access_token`,
   agrega `Authorization: Bearer` y, ante 401/403, lanza `RouteError` con el `detail` que devolvió la API
   (así el usuario ve "El email debe pertenecer al dominio @unq.edu.ar" y no un "No autorizado" genérico).
 - La sesión se renueva en `apps/web/src/proxy.ts`; ante un 401 del BFF, `lib/api/client.ts` manda al login y
@@ -210,18 +220,19 @@ cliente no lo ve ni lo maneja.
 ### Endpoints con 204 → el proxy responde `ok()`
 
 `parseResult` de `lib/api/client.ts` siempre hace `res.json()` en respuestas 2xx. Si el API devuelve 204
-sin body (invite, forgot-password, ...), el route handler responde `ok()` (`{ ok: true }`) para que el
-cliente no falle parseando un body vacío.
+sin body (invite, borrar un usuario, ...), el route handler responde `ok()` (`{ ok: true }`) para que el
+cliente no falle parseando un body vacío. `proxy` lo hace solo.
 
 ### Mapear el error del API, no tragárselo
 
-Los handlers propagan el `detail` del API en los códigos que el usuario puede corregir (409, y 422 con
-el primer `msg` de la lista de Pydantic); el resto cae al genérico:
+Un solo criterio, en `apiError`, para que el usuario vea lo mismo desde cualquier ruta:
+
+- Un **4xx** llega con su status y el `detail` del API (un 422 de Pydantic, con el primer `msg` de la
+  lista). El BFF no reescribe el mensaje: si el texto del backend no sirve, se corrige en el backend.
+- Un **5xx** llega como 500 con el mensaje genérico, porque su `detail` puede traer internals.
 
 ```typescript
-if (res.ok) return ok();
-const { detail } = (await res.json().catch(() => ({}))) as { detail?: string };
-if (res.status === 409 && typeof detail === "string") throw new RouteError(detail, 409);
+if (!res.ok) throw await apiError(res);
 ```
 
 ---
