@@ -1,26 +1,6 @@
-import type { NextRequest } from "next/server";
-import { NextResponse } from "next/server";
+import { apiHandler, proxy } from "@/lib/api/route";
 
-import * as route from "@/lib/api/route";
-import { API_URL } from "@/lib/constants";
-
-export const GET = route.apiHandler(async (req: NextRequest, ctx) => {
-	if (!ctx) throw new route.RouteError("Falta contexto", 400);
+export const GET = apiHandler(async (req, ctx) => {
 	const { id } = await ctx.params;
-
-	const res = await route.fetchWithToken(
-		req,
-		`${API_URL}/api/v1/planes/${encodeURIComponent(id)}`,
-	);
-
-	if (!res.ok) {
-		if (res.status === 404)
-			throw new route.RouteError("Plan no encontrado", 404);
-		const json = (await res.json().catch(() => ({}))) as { detail?: string };
-		const message =
-			typeof json.detail === "string" ? json.detail : route.UNEXPECTED_ERROR;
-		throw new route.RouteError(message, Math.min(res.status, 500));
-	}
-
-	return NextResponse.json(await res.json());
+	return proxy(req, `/api/v1/planes/${encodeURIComponent(id)}`);
 });

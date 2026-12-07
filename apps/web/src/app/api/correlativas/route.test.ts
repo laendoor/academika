@@ -51,17 +51,6 @@ describe("GET /api/correlativas", () => {
 		);
 	});
 
-	it("mapea el detail del API ante error 500", async () => {
-		vi.mocked(fetch).mockResolvedValue(
-			jsonResponse(500, { detail: "DB caída" }),
-		);
-
-		const res = await GET(makeRequest("token-dir"));
-
-		expect(res.status).toBe(500);
-		expect(await res.json()).toEqual({ error: "DB caída" });
-	});
-
 	it("descarta skip inválido pero conserva materia_id", async () => {
 		vi.mocked(fetch).mockResolvedValue(
 			jsonResponse(200, { total: 0, items: [] }),

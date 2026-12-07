@@ -1,19 +1,9 @@
-import type { NextRequest } from "next/server";
-import { NextResponse } from "next/server";
+import { apiHandler, proxy } from "@/lib/api/route";
 
-import { apiError, apiHandler, fetchWithToken } from "@/lib/api/route";
-import { API_URL } from "@/lib/constants";
+const PATH = "/api/v1/admin/import-guarani/data";
 
-const URL = `${API_URL}/api/v1/admin/import-guarani/data`;
+export const GET = apiHandler((req) => proxy(req, PATH));
 
-export const GET = apiHandler(async (req: NextRequest) => {
-	const res = await fetchWithToken(req, URL);
-	if (!res.ok) throw await apiError(res);
-	return NextResponse.json(await res.json());
-});
-
-export const DELETE = apiHandler(async (req: NextRequest) => {
-	const res = await fetchWithToken(req, URL, { method: "DELETE" });
-	if (!res.ok) throw await apiError(res);
-	return NextResponse.json(await res.json());
-});
+export const DELETE = apiHandler((req) =>
+	proxy(req, PATH, { method: "DELETE" }),
+);
