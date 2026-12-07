@@ -25,6 +25,9 @@ Boundary dura, en este orden de dependencia (nada importa hacia arriba):
 - El engine de DB se crea lazy (`get_session_factory()`), nunca a import-time:
   importar un módulo no debe requerir driver ni env.
 
+CI verifica las capas entre packages con import-linter (`uv run lint-imports`, contrato en
+`pyproject.toml`): `db` ← `analytika` ← `app` | `clika`. Un import hacia arriba rompe el build.
+
 ### Layout de packages Python: `src/`
 
 Cada proyecto Python del workspace (`apps/api`, `apps/cli`, `packages/*`) usa layout `src/`.
@@ -439,6 +442,11 @@ Cada service es responsable de las queries sobre sus propios modelos.
 Si necesita datos de otro modelo debe invocar al service correspondiente,
 pero no escribir la query directamente.
 
+Esta regla la controla la review, no CI. import-linter ve imports y la regla habla de queries:
+todos los modelos viven en `db.models` y un service importa modelos ajenos por motivos legítimos
+(type hints, joins, columnas de un `select`). Un contrato por par service→modelo daría falsos
+positivos en casi todos los services, o una lista de excepciones tan larga que no verificaría nada.
+
 ### Naming de métodos de búsqueda
 
 | Prefijo  | Retorno                     | Cuándo usarlo                                                 |
@@ -503,6 +511,16 @@ Para uso fuera de FastAPI (seeds, scripts): instanciar manualmente:
 ---
 
 ## Estilo de código
+
+### Complejidad
+
+CI gatea la complejidad con los umbrales default de cada tool: ruff `C90` (McCabe 10) y `PLR`
+(argumentos, returns, branches, magic values) en backend, y biome `noExcessiveCognitiveComplexity`
+(15) en frontend. Ante una violación, primero se refactoriza: un endpoint con muchos filtros recibe
+un modelo de query params (`Annotated[Filters, Query()]`), un despacho largo pasa a una tabla. Una
+excepción lleva su motivo en la misma línea. `PLR2004` está apagada en tests: ahí el literal es el
+valor esperado. SonarQube Cloud informa en cada PR maintainability, complejidad y duplicación sin
+bloquear el merge.
 
 ### Ramas positivas
 
