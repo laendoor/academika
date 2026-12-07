@@ -46,7 +46,7 @@ def avance_por_corte(
         buckets[key][0] += materia.id in aprobadas
     for grupo, requeridas in requisitos.items():
         # A group the plan has no materias of (núcleos not imported yet) cannot be required.
-        if grupo not in {materia.nucleo for materia in materias}:
+        if grupo not in electivas:
             continue
         # Under another field (area) a capped group spans several values: label it by what it is, not by núcleo key.
         key = "total" if field is None else grupo if field == "nucleo" else _ELECTIVE_LABELS.get(grupo, grupo)
