@@ -25,6 +25,46 @@ Boundary dura, en este orden de dependencia (nada importa hacia arriba):
 - El engine de DB se crea lazy (`get_session_factory()`), nunca a import-time:
   importar un módulo no debe requerir driver ni env.
 
+### Layout de packages Python: `src/`
+
+Cada proyecto Python del workspace (`apps/api`, `apps/cli`, `packages/*`) usa layout `src/`.
+Distinguimos dos cosas que en flat layout se confunden:
+
+- **Proyecto:** la carpeta con `pyproject.toml` (`packages/analytika/`). Es lo que lista el
+  workspace en `members` y lo que nombran CI, Makefile y Dockerfile.
+- **Package:** lo importable (`analytika`). Vive en `src/<package>/`.
+
+```txt
+packages/analytika/
+├── pyproject.toml          ← [tool.setuptools.packages.find] where = ["src"]
+├── src/analytika/          ← from analytika import …
+└── tests/                  ← afuera de src/: no se instala
+```
+
+**Por qué `src/` y no flat.** Flat mezcla en la misma carpeta lo importable con lo que no lo
+es (`tests/`, `alembic/`, config) y repite el nombre (`packages/analytika/analytika/`). Con
+`src/` lo único importable es lo que está adentro: un `alembic/` o un script en la raíz del
+proyecto no se puede importar por accidente, y local, CI y Docker resuelven los imports por el
+mismo editable install de `uv sync`. Es además el layout que generan `uv init`, Poetry y Hatch.
+Referencias:
+[PyPA — src layout vs flat layout](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/),
+[uv — workspaces](https://docs.astral.sh/uv/concepts/projects/workspaces/).
+
+Lo que `src/` **no** hace acá: detectar un package que el wheel no incluiría. `uv sync` instala
+editable y el `.pth` pone `src/` entero en `sys.path`, así que todo lo que esté en `src/` es
+importable en local, CI y la imagen. Por eso los `pyproject.toml` no llevan `include`.
+
+Reglas:
+
+- Todo lo importable va en `src/`, también lo de una app deployable (`apps/api/src/app/`,
+  `apps/api/src/seeds/`). Sin excepciones por "no repite nombre".
+- Lo que no se importa queda en la raíz del proyecto: `tests/`, `alembic/`, config, datos
+  de ejemplo.
+- Un path relativo a `__file__` dentro de `src/` cuenta un nivel más hasta la raíz del
+  proyecto (`parents[2]` desde `src/app/config.py`).
+- Mover un proyecto o cambiar su `pyproject.toml` pide `uv sync`: el `.pth` editable apunta a
+  su `src/`. Un package nuevo dentro de un `src/` existente es importable sin re-sync.
+
 ---
 
 ## Métricas (analytika)
@@ -188,7 +228,7 @@ if (res.status === 409 && typeof detail === "string") throw new RouteError(detai
 Nunca acceder a `process.env.*` (frontend) ni a `os.environ` (backend) directamente en código de negocio. Toda lectura de env vars va en un módulo central:
 
 - **Frontend:** `apps/web/src/lib/constants.ts`
-- **Backend:** cada app lee las suyas (`apps/api/app/config.py` con pydantic-settings). Los packages **nunca leen env**: reciben lo que necesitan por parámetros (ej. `session_factory_for(url)`).
+- **Backend:** cada app lee las suyas (`apps/api/src/app/config.py` con pydantic-settings). Los packages **nunca leen env**: reciben lo que necesitan por parámetros (ej. `session_factory_for(url)`).
 
 El `.env` de la raíz es para compose (entra como env del container). Python no lo lee directo: `env_file` está anclado al dir de la app, así los tests nunca leakean el `.env` local. `DATABASE_URL` con scheme bare (`postgresql://`) se normaliza a `postgresql+asyncpg://` en el validator de config.
 
@@ -297,7 +337,7 @@ Velocidad sobre fidelidad de migración en el loop local. Las migraciones se val
 (job `alembic-check`: upgrade → check → downgrade → upgrade).
 
 Si el schema tiene columnas `search_term`, antes de `create_all()` hay que crear la función que las genera:
-`CREATE EXTENSION IF NOT EXISTS unaccent` + `F_UNACCENT_SQL` (`packages/db/db/search.py`), o el `CREATE TABLE`
+`CREATE EXTENSION IF NOT EXISTS unaccent` + `F_UNACCENT_SQL` (`packages/db/src/db/search.py`), o el `CREATE TABLE`
 falla con `function f_unaccent(text) does not exist`. Ver `_create_search_helpers` en los conftest de integración.
 
 ### Async SQLAlchemy — lazy loading
@@ -408,7 +448,7 @@ user = await self.users.find_active_by_email(email)
 ### Búsqueda de texto
 
 Toda búsqueda de texto libre va contra la columna generada `search_term` de la entidad, con
-`search_criteria` de `packages/db/db/search.py`. Nunca `ILIKE` suelto sobre columnas individuales:
+`search_criteria` de `packages/db/src/db/search.py`. Nunca `ILIKE` suelto sobre columnas individuales:
 la normalización vive en la columna, así la query no la repite y un índice futuro la encuentra sin tocar
 el service.
 

@@ -215,7 +215,7 @@ Materias de un plan de estudios. Una fila por materia-plan. Archivos separados p
 
 El upsert crea/actualiza el `PlanDeEstudio` con `name = "Plan {year}"`, vincula las materias en `planes_materias` con el núcleo de la fila (un re-import lo pisa) y actualiza `Materia.area`/`Materia.creditos` con los valores de la fila (solo los no-vacíos).
 
-El núcleo se guarda por plan-materia porque depende del plan: `1305` es `C` en TPI 2015 y `B` en LI. La métrica de avance cuenta las obligatorias y, de cada núcleo electivo (`complementario`, `taller`), como máximo lo que pide el plan; esos requisitos no vienen en el export y viven en `ELECTIVE_REQUIREMENTS` (`packages/analytika/analytika/reglas.py`) hasta #190. Una base migrada desde antes de #186 tiene el núcleo en null (el parser viejo no mapeaba `I/B/A/C`): hasta re-importar los planes, el avance cuenta todas las materias como obligatorias, como antes.
+El núcleo se guarda por plan-materia porque depende del plan: `1305` es `C` en TPI 2015 y `B` en LI. La métrica de avance cuenta las obligatorias y, de cada núcleo electivo (`complementario`, `taller`), como máximo lo que pide el plan; esos requisitos no vienen en el export y viven en `ELECTIVE_REQUIREMENTS` (`packages/analytika/src/analytika/reglas.py`) hasta #190. Una base migrada desde antes de #186 tiene el núcleo en null (el parser viejo no mapeaba `I/B/A/C`): hasta re-importar los planes, el avance cuenta todas las materias como obligatorias, como antes.
 
 > **Orden de importación:** importar `materias` antes que `planes` — los créditos, el área y el núcleo viven en planes.csv. Si se invierte el orden, las filas de planes se skipean (warn) y hay que re-importar planes (el upsert es idempotente).
 >

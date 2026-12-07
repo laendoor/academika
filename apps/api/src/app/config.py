@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     Ver .env.example en la raíz del repo para las vars requeridas en producción.
     """
 
-    model_config = SettingsConfigDict(env_file=Path(__file__).resolve().parent.parent / ".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=Path(__file__).resolve().parents[2] / ".env", extra="ignore")
 
     database_url: str = "postgresql+asyncpg://academika:academika@localhost:5432/academika"
 

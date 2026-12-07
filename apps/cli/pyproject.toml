@@ -24,4 +24,4 @@ academika-db = { workspace = true }
 analytika = { workspace = true }
 
 [tool.setuptools.packages.find]
-include = ["clika*"]
+where = ["src"]
