@@ -7,7 +7,7 @@ dependencies = [
     "alembic>=1.14",
     "analytika",
     "asyncpg>=0.30",
-    "bcrypt>=4.2",
+    "bcrypt>=5.1.0",
     "fastapi[standard]>=0.165.0",
     "pydantic-settings>=2.7",
     "pyjwt>=2.10",
