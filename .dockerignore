@@ -1,9 +1,7 @@
 # Build context of apps/api/Dockerfile (context: repo root).
-# Local secrets must never reach an image; only the committed examples may.
+# Local secrets must never reach an image.
 **/.env
 **/.env.*
-!**/.env.example
-!**/.env.prod.example
 
 # Local state the image rebuilds or never needs.
 .git
@@ -15,3 +13,8 @@
 **/node_modules
 .tmp
 .claude
+
+# Dev and test only; `make dev` bind-mounts apps/api, so the container still sees them there.
+apps/api/tests
+apps/api/sample-data
+apps/api/postman
