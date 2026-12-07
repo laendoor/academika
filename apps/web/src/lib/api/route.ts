@@ -31,12 +31,12 @@ export async function apiError(res: Response): Promise<RouteError> {
 	);
 }
 
-type RouteContext = { params: Promise<Record<string, string>> };
+type RouteContext<P> = { params: Promise<P> };
 
-export function apiHandler(
-	fn: (req: NextRequest, ctx?: RouteContext) => Promise<NextResponse>,
+export function apiHandler<P = Record<string, string>>(
+	fn: (req: NextRequest, ctx?: RouteContext<P>) => Promise<NextResponse>,
 ) {
-	return async (req: NextRequest, ctx?: RouteContext) => {
+	return async (req: NextRequest, ctx?: RouteContext<P>) => {
 		try {
 			return await fn(req, ctx);
 		} catch (err) {

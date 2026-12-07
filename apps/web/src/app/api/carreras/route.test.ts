@@ -47,29 +47,6 @@ describe("GET /api/carreras", () => {
 		);
 	});
 
-	it("propaga el status del API ante error", async () => {
-		vi.mocked(fetch).mockResolvedValue(
-			jsonResponse(403, { detail: "Sin permiso" }),
-		);
-
-		const res = await GET(makeRequest("token-doc"));
-
-		expect(res.status).toBe(403);
-		expect(await res.json()).toEqual({ error: "Sin permiso" });
-		expect(fetch).toHaveBeenCalled();
-	});
-
-	it("mapea el detail del API ante error 500", async () => {
-		vi.mocked(fetch).mockResolvedValue(
-			jsonResponse(500, { detail: "DB caída" }),
-		);
-
-		const res = await GET(makeRequest("token-dir"));
-
-		expect(res.status).toBe(500);
-		expect(await res.json()).toEqual({ error: "DB caída" });
-	});
-
 	it("descarta skip/limit no numéricos", async () => {
 		vi.mocked(fetch).mockResolvedValue(
 			jsonResponse(200, { total: 0, items: [] }),

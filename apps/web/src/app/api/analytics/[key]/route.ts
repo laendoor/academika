@@ -1,16 +1,10 @@
-import type { NextRequest } from "next/server";
-import { NextResponse } from "next/server";
+import { apiHandler, proxy, RouteError } from "@/lib/api/route";
 
-import * as route from "@/lib/api/route";
-import { API_URL } from "@/lib/constants";
-
-export const GET = route.apiHandler(async (req: NextRequest, ctx) => {
-	if (!ctx) throw new route.RouteError("Falta contexto", 400);
+export const GET = apiHandler(async (req, ctx) => {
+	if (!ctx) throw new RouteError("Falta contexto", 400);
 	const { key } = await ctx.params;
-	const res = await route.fetchWithToken(
+	return proxy(
 		req,
-		`${API_URL}/api/v1/analytics/${encodeURIComponent(key)}${req.nextUrl.search}`,
+		`/api/v1/analytics/${encodeURIComponent(key)}${req.nextUrl.search}`,
 	);
-	if (!res.ok) throw await route.apiError(res);
-	return NextResponse.json(await res.json());
 });

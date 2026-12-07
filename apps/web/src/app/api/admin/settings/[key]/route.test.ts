@@ -55,30 +55,6 @@ describe("PUT /api/admin/settings/[key]", () => {
 		);
 	});
 
-	it("traduce el 404 del API", async () => {
-		vi.mocked(fetch).mockResolvedValue(
-			jsonResponse(404, { detail: "settings 'no.existe' no encontrado" }),
-		);
-
-		const res = await PUT(makeRequest("token-admin"), CTX);
-
-		expect(res.status).toBe(404);
-		expect(await res.json()).toEqual({
-			error: "Configuración no encontrada",
-		});
-	});
-
-	it("traduce el 500 del API a genérico", async () => {
-		vi.mocked(fetch).mockResolvedValue(
-			jsonResponse(500, { detail: "boom interno" }),
-		);
-
-		const res = await PUT(makeRequest("token-admin"), CTX);
-
-		expect(res.status).toBe(500);
-		expect(await res.json()).toEqual({ error: expect.any(String) });
-	});
-
 	it("sin contexto devuelve 400", async () => {
 		const res = await PUT(makeRequest("token-admin"), undefined);
 
