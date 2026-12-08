@@ -144,6 +144,9 @@ async def test_avance(db_session: AsyncSession) -> None:
         await _run(db_session, "avance", carrera="P", group_by="plan")
     with pytest.raises(MetricaParamError, match="subrange"):
         await _run(db_session, "avance", carrera="P", range="0-30", subrange="50-60")
+    # Grouped, the leaf needs to know whose segment it is: the range alone matches every group.
+    with pytest.raises(MetricaParamError, match="group"):
+        await _run(db_session, "avance", carrera="P", group_by="nucleo", range="0-30", subrange="0-10")
     with pytest.raises(MetricaNotFoundError):
         await _run(db_session, "avance", carrera="ZZ")
 
