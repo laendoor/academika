@@ -3,26 +3,16 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from analytika.base import MAX_COMPARADOS, MetricaBase, MetricaResult, Param
+from analytika.base import MetricaBase, MetricaResult, Param
 from analytika.errors import MetricaNotFoundError, MetricaParamError
 from analytika.reglas import APROBADAS, ELECTIVE_REQUIREMENTS, clasificar_nota
 from analytika.services import AlumnoService, CursadaService, PlanDeEstudioService
 from analytika.utils.numeros import porcentaje
-from analytika.utils.params import param, param_list
+from analytika.utils.params import param, require_param
+from analytika.utils.ranges import RANGES, Range, count_tree, label, parse_segment, within
 
-_GROUP_BY = {"area", "nucleo"}
+_GROUP_BY = ("area", "nucleo")
 _ELECTIVE_LABELS = {"complementario": "optativas", "taller": "talleres"}
-
-
-def _group_by(params: dict[str, Any]) -> list[str]:
-    value = param(params, "group_by")
-    if value is None:
-        return []
-    fields = [field.strip().lower() for field in value.split(",") if field.strip()]
-    unknown = set(fields) - _GROUP_BY
-    if unknown:
-        raise MetricaParamError(f"group_by desconocido: {', '.join(sorted(unknown))} (usá area o nucleo)")
-    return list(dict.fromkeys(fields))
 
 
 def avance_por_corte(
@@ -56,70 +46,92 @@ def avance_por_corte(
 
 
 class AvanceMetrica(MetricaBase):
-    """Porcentaje de avance por par (alumno, carrera), con cortes a pedido; hasta cinco alumnos."""
+    """Distribución del avance de toda una carrera por rango, con drill-down hasta la lista de alumnos."""
 
     key = "avance"
     name = "Avance de carrera"
     description = (
-        "Cuántas materias del plan aprobó cada alumno, en total y por área o núcleo;"
-        " las optativas y talleres cuentan hasta lo que pide el plan."
+        "Cuántos alumnos de una carrera hay en cada rango de avance (materias aprobadas del plan),"
+        " en total o por núcleo o área; las optativas y talleres cuentan hasta lo que pide el plan."
     )
     params = (
-        Param("alu", required=True, source="alumnos", multiple=True, max_values=MAX_COMPARADOS),
-        Param("carrera", source="carreras"),
-        Param("group_by", "enum", options=tuple(sorted(_GROUP_BY)), multiple=True),
+        Param("carrera", required=True, source="carreras"),
+        Param("group_by", "enum", options=_GROUP_BY),
+        Param("group"),
+        Param("range", "enum", options=tuple(label(r) for r in RANGES)),
+        Param("subrange"),
     )
 
     async def run(self, session: AsyncSession, params: dict[str, Any]) -> MetricaResult:
-        # Checked on the parsed list: "alu=," is a value, but names no alumno.
-        dnis = param_list(params, "alu", MAX_COMPARADOS)
-        if not dnis:
-            raise MetricaParamError("falta el parámetro 'alu'")
-        alumno_service = AlumnoService(session)
-        alumnos = []
-        for dni in dnis:
-            alumno = await alumno_service.find_by_dni(dni)
-            if alumno is None:
-                raise MetricaNotFoundError(f"alumno no encontrado: {dni}")
-            alumnos.append(alumno)
-        group_by = _group_by(params)
-        carrera = param(params, "carrera")
-        # Each row names its alumno, so several can be compared side by side.
-        return [
-            {"alu": alumno.dni, **fila}
-            for alumno in alumnos
-            for fila in await self._avance(session, alumno, carrera, group_by)
-        ]
+        codigo = require_param(params, "carrera")
+        group_by = param(params, "group_by")
+        if group_by is not None and group_by not in _GROUP_BY:
+            raise MetricaParamError(f"group_by desconocido: {group_by} (usá area o nucleo)")
+        _, subrange = parse_segment(params)
 
-    async def _avance(
-        self, session: AsyncSession, alumno: Any, carrera: str | None, group_by: list[str]
-    ) -> list[dict[str, Any]]:
-        alumno_service = AlumnoService(session)
-        cursada_service = CursadaService(session)
         plan_service = PlanDeEstudioService(session)
+        carrera = await plan_service.carrera(codigo)
+        if carrera is None:
+            raise MetricaNotFoundError(f"carrera no encontrada: {codigo}")
+        # Three queries for the whole carrera, whatever its size (D4 of #188): the rest is in memory.
+        poblacion = await AlumnoService(session).poblacion(carrera.id)
+        materias = await plan_service.materias(list({a.plan_id for a in poblacion}))
+        aprobadas: dict[Any, set[Any]] = defaultdict(set)
+        for alumno_id, materia_id, nota in await CursadaService(session).notas_de_poblacion(carrera.id):
+            if clasificar_nota(nota) in APROBADAS:
+                aprobadas[alumno_id].add(materia_id)
 
-        result: list[dict[str, Any]] = []
-        for plan, plan_carrera in await alumno_service.pares(alumno.id, carrera):
-            materias = await plan_service.materias(plan.id)
-            plan_ids = {materia.id for materia in materias}
-            cursadas = await cursada_service.notas_de_carrera(alumno.id, plan.carrera_id)
-            aprobadas = {
-                materia_id
-                for materia_id, nota in cursadas
-                if materia_id in plan_ids and clasificar_nota(nota) in APROBADAS
+        by_group: dict[str, list[float]] = defaultdict(list)
+        cortes_por_alumno = []
+        for alumno in poblacion:
+            plan_materias = materias[alumno.plan_id]
+            plan_ids = {m.id for m in plan_materias}
+            requisitos = ELECTIVE_REQUIREMENTS.get((codigo, alumno.plan_anio), {})
+            cortes = {
+                field: avance_por_corte(plan_materias, aprobadas[alumno.id] & plan_ids, requisitos, field)
+                for field in dict.fromkeys([None, group_by])
             }
+            for group, (hechas, total) in cortes[group_by].items():
+                # A group with no materias in this alumno's plan says nothing about them.
+                if total:
+                    by_group[group].append(hechas / total * 100)
+            cortes_por_alumno.append((alumno, cortes))
 
-            requisitos = ELECTIVE_REQUIREMENTS.get((plan_carrera.codigo, plan.anio), {})
-            for field in [None, *group_by]:
-                cortes = avance_por_corte(materias, aprobadas, requisitos, field)
-                result += [
-                    {
-                        "carrera": plan_carrera.codigo,
-                        "corte": key if field is None else f"{field}: {key}",
-                        "aprobadas": aprobadas_del_corte,
-                        "total": total,
-                        "porcentaje": porcentaje(aprobadas_del_corte, total),
-                    }
-                    for key, (aprobadas_del_corte, total) in sorted(cortes.items())
-                ]
+        result: dict[str, Any] = {
+            "carrera": codigo,
+            "group_by": group_by,
+            "count": len(poblacion),
+            "tree": count_tree(by_group),
+        }
+        if subrange is not None:
+            group = "total" if group_by is None else param(params, "group")
+            if group is None:
+                raise MetricaParamError(f"falta el parámetro 'group' (el valor de {group_by} del segmento)")
+            result["alumnos"] = _alumnos(cortes_por_alumno, codigo, group_by, group, subrange)
         return result
+
+
+def _alumnos(
+    cortes_por_alumno: list[Any], carrera: str, group_by: str | None, group: str, subrange: Range
+) -> list[dict[str, Any]]:
+    """The leaf: the alumnos of one segment, one row per corte, the shape the per-alumno chart reads."""
+    elegidos = []
+    for alumno, cortes in cortes_por_alumno:
+        hechas, total = cortes[group_by].get(group, (0, 0))
+        if total and within(hechas / total * 100, subrange):
+            elegidos.append((hechas / total, alumno, cortes))
+    elegidos.sort(key=lambda e: (-e[0], e[1].apellido, e[1].nombre))
+    return [
+        {
+            "alu": alumno.dni,
+            "nombre": f"{alumno.apellido}, {alumno.nombre}",
+            "carrera": carrera,
+            "corte": key if field is None else f"{field}: {key}",
+            "aprobadas": hechas,
+            "total": total,
+            "porcentaje": porcentaje(hechas, total),
+        }
+        for _, alumno, cortes in elegidos
+        for field, por_corte in cortes.items()
+        for key, (hechas, total) in sorted(por_corte.items())
+    ]

@@ -29,5 +29,6 @@ async def test_imports_without_skips_and_a_tpi_graduate_is_at_100(db_session: As
         if p.carrera == "P" and gen._avance(p) == 100 and len(gen._aprobadas(p) & gen._complementarias(p.plan)) == 3
     )
     metrica = find_metric("avance")
-    [total] = await metrica.run(db_session, {"alu": egresado.dni, "carrera": "P"})
+    hoja = await metrica.run(db_session, {"carrera": "P", "range": "70-100", "subrange": "90-100"})
+    [total] = [f for f in hoja["alumnos"] if f["alu"] == egresado.dni]
     assert (total["aprobadas"], total["total"], total["porcentaje"]) == (26, 26, 100.0)

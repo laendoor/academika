@@ -47,6 +47,6 @@ async def test_list_expone_metadata_de_params() -> None:
     avance = next(m for m in await list_metrics() if m.key == "avance")
     assert avance.description
     group_by = next(p for p in avance.params if p.name == "group_by")
-    assert (group_by.type, group_by.multiple, group_by.options) == ("enum", True, ("area", "nucleo"))
-    alu = next(p for p in avance.params if p.name == "alu")
-    assert (alu.required, alu.source) == (True, "alumnos")
+    assert (group_by.type, group_by.multiple, group_by.options) == ("enum", False, ("area", "nucleo"))
+    carrera = next(p for p in avance.params if p.name == "carrera")
+    assert (carrera.required, carrera.source) == (True, "carreras")
