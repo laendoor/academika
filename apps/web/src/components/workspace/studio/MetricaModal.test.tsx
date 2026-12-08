@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MetricaModal } from "@/components/workspace/studio/MetricaModal";
 import * as analytics from "@/lib/api/analytics";
 import * as workspace from "@/lib/api/workspace";
+import { saveSessionState } from "@/lib/sessionState";
 import { render } from "@/test-utils";
 
 vi.mock("@/lib/api/analytics", () => ({
@@ -179,6 +180,37 @@ describe("MetricaModal", () => {
 		expect(screen.queryByText(/alumno/i)).not.toBeInTheDocument();
 		expect(runMetrica).not.toHaveBeenCalled();
 		expect(runAvance).not.toHaveBeenCalled();
+	});
+
+	it("avance reabierto dentro del plazo vuelve a lo último que se miró; otra métrica no guarda nada", async () => {
+		sessionStorage.clear();
+		runAvance.mockResolvedValue({
+			ok: true,
+			data: { carrera: "P", group_by: null, count: 0, tree: [] },
+		});
+		saveSessionState("academika.studio.avance", {
+			carrera: "P",
+			compare: [],
+			group_by: "",
+			group: "",
+			range: "",
+			subrange: "",
+		});
+		render(<MetricaModal metrica={AVANCE} onClose={() => {}} />);
+		expect(
+			await screen.findByText("Carrera: Licenciatura (P)"),
+		).toBeInTheDocument();
+
+		sessionStorage.clear();
+		const onClose = vi.fn();
+		render(<MetricaModal metrica={HISTORIA} onClose={onClose} />);
+		fireEvent.click(
+			screen
+				.getAllByRole("button", { name: "Cerrar métrica" })
+				.at(-1) as Element,
+		);
+		expect(onClose).toHaveBeenCalled();
+		expect(sessionStorage.getItem("academika.studio.avance")).toBeNull();
 	});
 
 	it("pantalla completa: un clic afuera no cierra, Esc y la X sí; avance guarda su estado al cerrar", async () => {

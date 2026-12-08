@@ -73,18 +73,20 @@ async function clickTopCell(n: number) {
 	fireEvent.click(cell);
 }
 
-function Harness({ initial = AVANCE_INITIAL }: { initial?: AvanceState }) {
+const CARRERAS = [
+	{ codigo: "W", label: "TPI (W)", sigla: "TPI" },
+	{ codigo: "P", label: "LI (P)", sigla: "LI" },
+];
+
+function Harness({
+	initial = AVANCE_INITIAL,
+	carreras = CARRERAS,
+}: {
+	initial?: AvanceState;
+	carreras?: typeof CARRERAS;
+}) {
 	const [state, setState] = useState(initial);
-	return (
-		<AvanceView
-			state={state}
-			onChange={setState}
-			carreras={[
-				{ codigo: "W", label: "TPI (W)", sigla: "TPI" },
-				{ codigo: "P", label: "LI (P)", sigla: "LI" },
-			]}
-		/>
-	);
+	return <AvanceView state={state} onChange={setState} carreras={carreras} />;
 }
 
 describe("AvanceView", () => {
@@ -237,5 +239,106 @@ describe("AvanceView", () => {
 			),
 		);
 		expect(await screen.findByText("Básico: 10")).toBeInTheDocument();
+	});
+
+	it("un error de la API se muestra en lugar del gráfico", async () => {
+		runAvance.mockResolvedValue({
+			ok: false,
+			error: "carrera no encontrada: W",
+		});
+		render(<Harness initial={{ ...AVANCE_INITIAL, carrera: "W" }} />);
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"carrera no encontrada: W",
+		);
+	});
+
+	it("un segmento sin alumnos lo dice en vez de dejar el gráfico vacío", async () => {
+		runAvance.mockResolvedValue({ ok: true, data: { ...ARBOL, alumnos: [] } });
+		render(
+			<Harness
+				initial={{
+					...AVANCE_INITIAL,
+					carrera: "W",
+					range: "0-30",
+					subrange: "0-10",
+				}}
+			/>,
+		);
+		expect(
+			await screen.findByText("No hay alumnos en este segmento."),
+		).toBeInTheDocument();
+	});
+
+	it("por área, los grupos van por nombre y el control de grupo filtra a uno", async () => {
+		runAvance.mockImplementation(async (values) => ({
+			ok: true,
+			data: {
+				...ARBOL,
+				group_by: "area",
+				tree: ["Programación", "optativas", "Matemática"].map((group) => ({
+					...ARBOL.tree[0],
+					group,
+				})),
+			},
+		}));
+		render(
+			<Harness
+				initial={{ ...AVANCE_INITIAL, carrera: "W", group_by: "area" }}
+			/>,
+		);
+		expect(await screen.findByText("Agrupado por: área")).toBeInTheDocument();
+		// The radio is also labelled "Área": the group control is the text input.
+		fireEvent.click(
+			screen
+				.getAllByLabelText("Área", { selector: "input" })
+				.find((el) => el.getAttribute("type") !== "radio") as Element,
+		);
+		const options = await screen.findAllByRole("option");
+		expect(options.map((o) => o.textContent)).toEqual([
+			"Matemática (10)",
+			"optativas (10)",
+			"Programación (10)",
+		]);
+		fireEvent.click(screen.getByRole("option", { name: "optativas (10)" }));
+		await waitFor(() =>
+			expect(runAvance).toHaveBeenLastCalledWith(
+				expect.objectContaining({ group_by: "area", group: "optativas" }),
+			),
+		);
+	});
+
+	it("sumar una segunda carrera pasa a comparar y quita el agrupamiento", async () => {
+		render(
+			<Harness
+				initial={{ ...AVANCE_INITIAL, carrera: "W", group_by: "nucleo" }}
+			/>,
+		);
+		fireEvent.click(
+			await screen.findByLabelText("Carreras", { selector: "input" }),
+		);
+		fireEvent.click(await screen.findByRole("option", { name: "LI (P)" }));
+		await waitFor(() =>
+			expect(runAvance).toHaveBeenCalledWith(
+				expect.objectContaining({ carrera: "P", group_by: "" }),
+			),
+		);
+		expect(screen.getByRole("radio", { name: "Sin agrupar" })).toBeChecked();
+	});
+
+	it("un estado recuperado no tiene historial: la flecha sube una miga", async () => {
+		// The carreras have not loaded yet: the view names the carrera by its codigo meanwhile.
+		render(
+			<Harness
+				initial={{ ...AVANCE_INITIAL, carrera: "W", range: "70-100" }}
+				carreras={[]}
+			/>,
+		);
+		expect(await screen.findByText("Carrera: W")).toBeInTheDocument();
+		fireEvent.click(await screen.findByRole("button", { name: "Volver" }));
+		await waitFor(() =>
+			expect(runAvance).toHaveBeenLastCalledWith(
+				expect.objectContaining({ carrera: "W", range: "" }),
+			),
+		);
 	});
 });
