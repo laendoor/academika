@@ -281,7 +281,8 @@ function useAvanceResults(state: AvanceState) {
 		}
 		setLoading(true);
 		// One request per carrera on screen: the metric answers one carrera, and three run side by side.
-		Promise.all(
+		// void: the api client turns every failure into an ApiResult, so this chain never rejects.
+		void Promise.all(
 			shownCodes(state).map((carrera) =>
 				runAvance({ ...state, compare: [], carrera }).then(
 					(r) => [carrera, r] as const,
