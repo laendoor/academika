@@ -200,8 +200,7 @@ Agosto     [Fase 5 ████] [Cierre ████████████]
 **~5 meses.** Viable si:
 
 1. Los datos de Guaraní llegan antes de fin de abril
-2. El scope del Studio (Fase 2) no se expande con pedidos de nuevos análisis
-3. Al menos uno de los dos approaches de Hari (Text-to-SQL o RAG) da resultados aceptables en Fase 5
+2. Al menos uno de los dos approaches de Hari (Text-to-SQL o RAG) da resultados aceptables en Fase 5
 
 ---
 
