@@ -86,7 +86,7 @@ por `register_metricas()` al importar `analytika`. `clika` las lista y ejecuta s
   viven en el front (`ParamInput`, `StudioPanel`, `MetricaResult`). `source` nombra el origen de los valores (`alumnos`,
   `carreras`, `estado_academico`, `planes`) y cada cliente lo mapea a su búsqueda; un test falla si una métrica
   registrada no declara su metadata o usa un `source` desconocido.
-- Un param `multiple` llega unido por comas (`group_by=area,nucleo`); `max_values` lo topea, y la
+- Un param `multiple` llega unido por comas (`carrera=P,W`); `max_values` lo topea, y la
   métrica lo valida con `param_list`. Las que comparan alumnos o carreras usan `MAX_COMPARADOS` (5).
 
 - Las queries que tocan la DB viven en `analytika/services/` (una clase con la sesión en el
