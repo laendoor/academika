@@ -23,8 +23,6 @@ interface MetricaResultProps {
 	inHeader: string[];
 	/** Carrera codigo → "Nombre (codigo)", for the views that title by carrera. */
 	carreraLabels: Record<string, string>;
-	/** Alumno DNI → its full label, for avance's per-alumno views. */
-	alumnoLabels: Record<string, string>;
 }
 
 export function MetricaResult({
@@ -32,7 +30,6 @@ export function MetricaResult({
 	rows,
 	inHeader,
 	carreraLabels,
-	alumnoLabels,
 }: MetricaResultProps) {
 	const views: [string, ReactNode][] =
 		metricaKey === "historia"
@@ -62,14 +59,12 @@ export function MetricaResult({
 							/>,
 						],
 					]
-				: (() => {
-						const series = avanceSeries(rows, alumnoLabels, carreraLabels);
-						return [
-							["Por alumno", <AvanceFichas key="f" series={series} />],
-							["Comparación", <AvanceTabla key="t" series={series} />],
-							["Gráfico", <AvanceChart key="g" series={series} />],
-						] as [string, ReactNode][];
-					})();
+				: [
+						[
+							"Tabla",
+							<DataTable key="t" rows={rows} head={columns(rows, inHeader)} />,
+						],
+					];
 	// A single view needs no tab bar.
 	if (views.length === 1) return views[0][1];
 	return (
@@ -365,7 +360,7 @@ function corteLabel(corte: string): string {
 	return `${field === "area" ? "Área" : field === "nucleo" ? "Núcleo" : field}: ${value}`;
 }
 
-function avanceSeries(
+export function avanceSeries(
 	rows: MetricaRow[],
 	alumnoLabels: Record<string, string>,
 	carreraLabels: Record<string, string>,
@@ -386,61 +381,6 @@ function avanceSeries(
 		});
 	}
 	return [...series.values()];
-}
-
-// Same shape as promedios' cards: one label: value table per alumno and carrera.
-function AvanceFichas({ series }: { series: AvanceSerie[] }) {
-	return (
-		<ScrollArea.Autosize mah="55vh">
-			<Stack gap="lg">
-				{series.map((s) => (
-					<Stack key={s.key} gap="xs">
-						<Title order={3} size="h5">
-							{s.title}
-						</Title>
-						<Table variant="vertical" layout="fixed" withTableBorder>
-							<Table.Tbody>
-								{s.cortes.map((c) => (
-									<Table.Tr key={c.corte}>
-										<Table.Th w="35%">{c.label}</Table.Th>
-										<Table.Td>
-											<Text size="sm" fw={c.corte === "total" ? 700 : 400}>
-												{c.text}
-											</Text>
-										</Table.Td>
-									</Table.Tr>
-								))}
-							</Table.Tbody>
-						</Table>
-					</Stack>
-				))}
-			</Stack>
-		</ScrollArea.Autosize>
-	);
-}
-
-// Alumnos as columns, cortes as rows: each corte reads across the alumnos.
-function AvanceTabla({ series }: { series: AvanceSerie[] }) {
-	const cortes = [
-		...new Set(series.flatMap((s) => s.cortes.map((c) => c.corte))),
-	];
-	return (
-		<Table.ScrollContainer minWidth={480} maxHeight="55vh" type="native">
-			<Table
-				highlightOnHover
-				stickyHeader
-				data={{
-					head: ["", ...series.map((s) => s.title)],
-					body: cortes.map((corte) => [
-						corteLabel(corte),
-						...series.map(
-							(s) => s.cortes.find((c) => c.corte === corte)?.text ?? "-",
-						),
-					]),
-				}}
-			/>
-		</Table.ScrollContainer>
-	);
 }
 
 // A bar per item on a fixed 0–100% scale, so its length is the avance itself: @mantine/charts
@@ -466,7 +406,7 @@ function PercentBars({ items }: { items: { name: string; value: number }[] }) {
 }
 
 // One alumno: its cortes as bars. Several: one group per corte, an alumno per bar, to compare.
-function AvanceChart({ series }: { series: AvanceSerie[] }) {
+export function AvanceChart({ series }: { series: AvanceSerie[] }) {
 	if (series.length === 1)
 		return (
 			<ScrollArea.Autosize mah="55vh">

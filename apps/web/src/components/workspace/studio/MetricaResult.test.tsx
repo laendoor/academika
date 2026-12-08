@@ -2,6 +2,8 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import {
+	AvanceChart,
+	avanceSeries,
 	formatFecha,
 	MetricaResult,
 } from "@/components/workspace/studio/MetricaResult";
@@ -36,7 +38,6 @@ describe("MetricaResult · historia", () => {
 				rows={HISTORIA}
 				inHeader={[]}
 				carreraLabels={{}}
-				alumnoLabels={{}}
 			/>,
 		);
 		expect(screen.getByRole("tab", { name: "Cronología" })).toBeInTheDocument();
@@ -61,7 +62,6 @@ describe("MetricaResult · historia", () => {
 				rows={HISTORIA}
 				inHeader={["carrera"]}
 				carreraLabels={{}}
-				alumnoLabels={{}}
 			/>,
 		);
 		fireEvent.click(screen.getByRole("tab", { name: "Tabla" }));
@@ -90,7 +90,6 @@ describe("MetricaResult · historia en dos carreras", () => {
 				rows={rows}
 				inHeader={[]}
 				carreraLabels={{ W: "Licenciatura en Informática (W)", P: "TPI (P)" }}
-				alumnoLabels={{}}
 			/>,
 		);
 		expect(
@@ -118,7 +117,6 @@ describe("MetricaResult · promedios", () => {
 				rows={[row("W", 6.97), row("P", 7.2)]}
 				inHeader={["carrera"]}
 				carreraLabels={{ W: "Licenciatura en Informática (W)", P: "TPI (P)" }}
-				alumnoLabels={{}}
 			/>,
 		);
 		expect(
@@ -141,7 +139,6 @@ describe("MetricaResult · promedios", () => {
 				rows={[row(undefined, 6.97)]}
 				inHeader={[]}
 				carreraLabels={{}}
-				alumnoLabels={{}}
 			/>,
 		);
 		fireEvent.click(screen.getByRole("tab", { name: "Comparación" }));
@@ -155,7 +152,7 @@ describe("MetricaResult · promedios", () => {
 	});
 });
 
-describe("MetricaResult · avance", () => {
+describe("AvanceChart", () => {
 	const rows = [
 		{
 			alu: "12001",
@@ -182,78 +179,24 @@ describe("MetricaResult · avance", () => {
 			porcentaje: 50,
 		},
 	];
-	const labels = {
-		carreraLabels: { W: "TPI (W)" },
-		alumnoLabels: {
-			"12001": "Snow, Jon · DNI 12001",
-			"12002": "Stark, Arya · DNI 12002",
-		},
-	};
+	const series = avanceSeries(
+		rows,
+		{ "12001": "Snow, Jon · DNI 12001", "12002": "Stark, Arya · DNI 12002" },
+		{ W: "TPI (W)" },
+	);
 
-	it("una ficha por alumno con sus cortes como clave: valor", () => {
-		render(
-			<MetricaResult
-				metricaKey="avance"
-				rows={rows}
-				inHeader={[]}
-				{...labels}
-			/>,
-		);
-		expect(
-			screen.getByRole("heading", { name: "Snow, Jon · DNI 12001 — TPI (W)" }),
-		).toBeInTheDocument();
-		expect(
-			screen.getAllByRole("row", { name: /Total del plan/ })[0],
-		).toHaveTextContent("10/40 · 25%");
-		expect(
-			screen.getByRole("row", { name: /Área: Programación/ }),
-		).toHaveTextContent("4/8 · 50%");
-	});
-
-	it("la comparación pone los alumnos en columnas y marca el corte que falta", () => {
-		render(
-			<MetricaResult
-				metricaKey="avance"
-				rows={rows}
-				inHeader={[]}
-				{...labels}
-			/>,
-		);
-		fireEvent.click(screen.getByRole("tab", { name: "Comparación" }));
-		const head = screen
-			.getAllByRole("columnheader")
-			.map((th) => th.textContent);
-		expect(head).toEqual([
-			"",
-			"Snow, Jon · DNI 12001 — TPI (W)",
-			"Stark, Arya · DNI 12002 — TPI (W)",
-		]);
-		expect(
-			screen.getByRole("row", { name: /Área: Programación/ }),
-		).toHaveTextContent("4/8 · 50%-");
-	});
-
-	it("el gráfico agrupa por corte con una barra por alumno", () => {
-		render(
-			<MetricaResult
-				metricaKey="avance"
-				rows={rows}
-				inHeader={[]}
-				{...labels}
-			/>,
-		);
-		fireEvent.click(screen.getByRole("tab", { name: "Gráfico" }));
+	it("agrupa por corte con una barra por alumno, en escala fija 0–100", () => {
+		render(<AvanceChart series={series} />);
 		expect(
 			screen.getByRole("heading", { name: "Total del plan" }),
 		).toBeInTheDocument();
 		expect(
-			screen.getAllByText("Stark, Arya · DNI 12002 — TPI (W)").length,
-		).toBeGreaterThan(0);
-		expect(screen.getAllByText("50%").length).toBeGreaterThan(0);
-		// Fixed 0–100 scale: 25% fills a quarter, not the whole bar.
+			screen.getByRole("heading", { name: "Área: Programación" }),
+		).toBeInTheDocument();
 		const [jon] = screen.getAllByRole("progressbar", {
 			name: "Snow, Jon · DNI 12001 — TPI (W)",
 		});
+		// Fixed 0–100 scale: 25% fills a quarter, not the whole bar.
 		expect(jon).toHaveAttribute("aria-valuenow", "25");
 	});
 });

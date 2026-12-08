@@ -13,6 +13,11 @@ import {
 import { useDebouncedValue } from "@mantine/hooks";
 import { useEffect, useRef, useState } from "react";
 
+import {
+	AVANCE_INICIAL,
+	type AvanceState,
+	AvanceView,
+} from "@/components/workspace/studio/AvanceView";
 import { MetricaResult } from "@/components/workspace/studio/MetricaResult";
 import {
 	type Alumno,
@@ -68,6 +73,7 @@ export function MetricaModal({
 	const [outcome, setOutcome] = useState<Outcome>({ state: "idle" });
 	const [loading, setLoading] = useState(false);
 	const request = useRef(0);
+	const [avance, setAvance] = useState<AvanceState>(AVANCE_INICIAL);
 	const { items: carreras } = useCarreras({ limit: 100 });
 	const carreraParam = metrica.params.find(
 		(p) => p.source === "carreras",
@@ -94,6 +100,7 @@ export function MetricaModal({
 	// are filled; until then it goes back to the empty state.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: settled is the trigger; run reads the rest
 	useEffect(() => {
+		if (metrica.key === "avance") return;
 		const missing = metrica.params.some(
 			(p) => p.required && !filled(settled[p.name]),
 		);
@@ -147,84 +154,92 @@ export function MetricaModal({
 			<Text size="sm" c="dimmed" mb="md">
 				{metrica.description}
 			</Text>
-			<Grid columns={10} gap="lg">
-				<Grid.Col span={{ base: 10, md: 7 }}>
-					{outcome.state === "idle" && !loading && (
-						<Center h={200}>
-							<Text size="sm" c="dimmed">
-								{emptyHint(metrica.params)}
-							</Text>
-						</Center>
-					)}
-					{loading && outcome.state !== "done" && (
-						<Group gap="xs">
-							<Loader size="xs" />
-							<Text size="sm" c="dimmed">
-								Calculando…
-							</Text>
-						</Group>
-					)}
-					{outcome.state === "error" && !loading && (
-						<Alert color="red">{outcome.message}</Alert>
-					)}
-					{outcome.state === "done" && (
-						<Stack gap="xs">
-							{/* The applied filters as a card, like a quoted block: what these figures are about. */}
-							<Group justify="space-between" align="flex-start" wrap="nowrap">
-								<Blockquote color="gray" p="xs" pl="md" flex={1}>
-									{outcome.summary.length ? (
-										outcome.summary.map((line) => (
-											<Text key={line} size="sm">
-												{line}
-											</Text>
-										))
-									) : (
-										<Text size="sm">Sin filtros: todas las carreras</Text>
-									)}
-								</Blockquote>
-								{loading && <Loader size="xs" mt="xs" />}
-							</Group>
-							{outcome.rows.length ? (
-								<MetricaResult
-									metricaKey={metrica.key}
-									rows={outcome.rows}
-									inHeader={outcome.inHeader}
-									carreraLabels={Object.fromEntries(
-										carreras.map((c) => [c.codigo, carreraLabel(c)]),
-									)}
-									alumnoLabels={Object.fromEntries(
-										alumnos.map((a) => [a.code, a.label]),
-									)}
-								/>
-							) : (
+			{metrica.key === "avance" ? (
+				<AvanceView
+					state={avance}
+					onChange={setAvance}
+					carreras={carreras.map((c) => ({
+						codigo: c.codigo,
+						label: carreraLabel(c),
+					}))}
+				/>
+			) : (
+				<Grid columns={10} gap="lg">
+					<Grid.Col span={{ base: 10, md: 7 }}>
+						{outcome.state === "idle" && !loading && (
+							<Center h={200}>
 								<Text size="sm" c="dimmed">
-									La métrica no devolvió resultados para estos parámetros.
+									{emptyHint(metrica.params)}
 								</Text>
-							)}
+							</Center>
+						)}
+						{loading && outcome.state !== "done" && (
+							<Group gap="xs">
+								<Loader size="xs" />
+								<Text size="sm" c="dimmed">
+									Calculando…
+								</Text>
+							</Group>
+						)}
+						{outcome.state === "error" && !loading && (
+							<Alert color="red">{outcome.message}</Alert>
+						)}
+						{outcome.state === "done" && (
+							<Stack gap="xs">
+								{/* The applied filters as a card, like a quoted block: what these figures are about. */}
+								<Group justify="space-between" align="flex-start" wrap="nowrap">
+									<Blockquote color="gray" p="xs" pl="md" flex={1}>
+										{outcome.summary.length ? (
+											outcome.summary.map((line) => (
+												<Text key={line} size="sm">
+													{line}
+												</Text>
+											))
+										) : (
+											<Text size="sm">Sin filtros: todas las carreras</Text>
+										)}
+									</Blockquote>
+									{loading && <Loader size="xs" mt="xs" />}
+								</Group>
+								{outcome.rows.length ? (
+									<MetricaResult
+										metricaKey={metrica.key}
+										rows={outcome.rows}
+										inHeader={outcome.inHeader}
+										carreraLabels={Object.fromEntries(
+											carreras.map((c) => [c.codigo, carreraLabel(c)]),
+										)}
+									/>
+								) : (
+									<Text size="sm" c="dimmed">
+										La métrica no devolvió resultados para estos parámetros.
+									</Text>
+								)}
+							</Stack>
+						)}
+					</Grid.Col>
+					<Grid.Col span={{ base: 10, md: 3 }}>
+						<Stack gap="sm">
+							{metrica.params.map((p) => (
+								<ParamInput
+									key={p.name}
+									param={p}
+									value={values[p.name] ?? (p.multiple ? [] : "")}
+									onChange={(v, display) => change(p.name, v, display)}
+									context={{
+										alumnos,
+										onAlumnos: pickAlumnos,
+										carreras,
+										carreraCodigos: [values[carreraParam ?? ""] ?? []]
+											.flat()
+											.filter(Boolean),
+									}}
+								/>
+							))}
 						</Stack>
-					)}
-				</Grid.Col>
-				<Grid.Col span={{ base: 10, md: 3 }}>
-					<Stack gap="sm">
-						{metrica.params.map((p) => (
-							<ParamInput
-								key={p.name}
-								param={p}
-								value={values[p.name] ?? (p.multiple ? [] : "")}
-								onChange={(v, display) => change(p.name, v, display)}
-								context={{
-									alumnos,
-									onAlumnos: pickAlumnos,
-									carreras,
-									carreraCodigos: [values[carreraParam ?? ""] ?? []]
-										.flat()
-										.filter(Boolean),
-								}}
-							/>
-						))}
-					</Stack>
-				</Grid.Col>
-			</Grid>
+					</Grid.Col>
+				</Grid>
+			)}
 		</Modal>
 	);
 }

@@ -6,7 +6,10 @@ import * as analytics from "@/lib/api/analytics";
 import * as workspace from "@/lib/api/workspace";
 import { render } from "@/test-utils";
 
-vi.mock("@/lib/api/analytics", () => ({ runMetrica: vi.fn() }));
+vi.mock("@/lib/api/analytics", () => ({
+	runMetrica: vi.fn(),
+	runAvance: vi.fn(),
+}));
 vi.mock("@/lib/api/workspace", () => ({ getEstudianteDetalle: vi.fn() }));
 vi.mock("@/hooks/workspace", () => ({
 	useCarreras: () => ({
@@ -48,6 +51,7 @@ vi.mock("@/hooks/lookups", () => ({
 }));
 
 const runMetrica = vi.mocked(analytics.runMetrica);
+const runAvance = vi.mocked(analytics.runAvance);
 const getEstudianteDetalle = vi.mocked(workspace.getEstudianteDetalle);
 
 const param = (
@@ -81,16 +85,8 @@ const AVANCE: analytics.MetricaInfo = {
 	name: "Avance de carrera",
 	description: "Materias aprobadas",
 	params: [
-		param("alu", "text", "alumnos", {
-			required: true,
-			multiple: true,
-			max_values: 5,
-		}),
-		param("carrera", "text", "carreras"),
-		param("group_by", "enum", null, {
-			options: ["area", "nucleo"],
-			multiple: true,
-		}),
+		param("carrera", "text", "carreras", { required: true }),
+		param("agrupar", "enum", null, { options: ["area", "nucleo"] }),
 	],
 };
 
@@ -173,63 +169,16 @@ describe("MetricaModal", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("avance compara varios alumnos: elegidos de la lista, viajan juntos y titulan sus fichas", async () => {
-		getEstudianteDetalle.mockResolvedValue({
-			ok: true,
-			data: { carreras: [{ carrera_id: "c1" }] } as workspace.EstudianteDetalle,
-		});
-		runMetrica.mockResolvedValue({
-			ok: true,
-			data: [
-				{
-					alu: "12001",
-					carrera: "W",
-					corte: "total",
-					aprobadas: 10,
-					total: 40,
-					porcentaje: 25,
-				},
-				{
-					alu: "12002",
-					carrera: "W",
-					corte: "total",
-					aprobadas: 20,
-					total: 40,
-					porcentaje: 50,
-				},
-			],
-		});
+	it("avance abre la vista agregada pidiendo una carrera, no alumnos", () => {
 		render(<MetricaModal metrica={AVANCE} onClose={() => {}} />);
-		expect(screen.getByText("Hasta 5 para comparar")).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				"Seleccioná al menos un alumno para ver los resultados.",
+				"Elegí una carrera para ver la distribución del avance.",
 			),
 		).toBeInTheDocument();
-
-		fireEvent.click(input(/Alumno/));
-		fireEvent.click(
-			await screen.findByRole("option", { name: "Snow, Jon · DNI 12001" }),
-		);
-		fireEvent.click(input(/Alumno/));
-		fireEvent.click(
-			await screen.findByRole("option", { name: "Stark, Arya · DNI 12002" }),
-		);
-
-		await waitFor(() =>
-			expect(runMetrica).toHaveBeenCalledWith("avance", {
-				alu: ["12001", "12002"],
-			}),
-		);
-		expect(
-			await screen.findByRole("heading", {
-				name: "Snow, Jon · DNI 12001 — TPI (W)",
-			}),
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("tab", { name: "Comparación" }),
-		).toBeInTheDocument();
-		expect(screen.getByRole("tab", { name: "Gráfico" })).toBeInTheDocument();
+		expect(screen.queryByText(/alumno/i)).not.toBeInTheDocument();
+		expect(runMetrica).not.toHaveBeenCalled();
+		expect(runAvance).not.toHaveBeenCalled();
 	});
 
 	it("sin obligatorios consulta al abrir y en cada cambio, sin botón Aplicar", async () => {
