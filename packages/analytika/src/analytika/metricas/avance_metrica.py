@@ -9,7 +9,7 @@ from analytika.reglas import APROBADAS, ELECTIVE_REQUIREMENTS, clasificar_nota
 from analytika.services import AlumnoService, CarreraService, CursadaService, PlanDeEstudioService
 from analytika.utils.numeros import porcentaje
 from analytika.utils.params import param, require_param
-from analytika.utils.ranges import RANGES, Range, count_tree, label, parse_segment, within
+from analytika.utils.ranges import Count, Matcher, count_tree, parse_segment
 
 _GROUP_BY = ("area", "nucleo")
 _ELECTIVE_LABELS = {"complementario": "optativas", "taller": "talleres"}
@@ -58,7 +58,8 @@ class AvanceMetrica(MetricaBase):
         Param("carrera", required=True, source="carreras"),
         Param("group_by", "enum", options=_GROUP_BY),
         Param("group"),
-        Param("range", "enum", options=tuple(label(r) for r in RANGES)),
+        # A percent range ("30-50"), or a count of materias ("1/2") in groups of few materias.
+        Param("range"),
         Param("subrange"),
     )
 
@@ -81,7 +82,7 @@ class AvanceMetrica(MetricaBase):
             if clasificar_nota(nota) in APROBADAS:
                 aprobadas[alumno_id].add(materia_id)
 
-        by_group: dict[str, list[float]] = defaultdict(list)
+        by_group: dict[str, list[Count]] = defaultdict(list)
         cortes_por_alumno = []
         for alumno in poblacion:
             plan_materias = materias[alumno.plan_id]
@@ -89,12 +90,13 @@ class AvanceMetrica(MetricaBase):
             requisitos = ELECTIVE_REQUIREMENTS.get((codigo, alumno.plan_anio), {})
             cortes = {
                 field: avance_por_corte(plan_materias, aprobadas[alumno.id] & plan_ids, requisitos, field)
-                for field in dict.fromkeys([None, group_by])
+                # The leaf splits each alumno's bar by the branch it came from; ungrouped, by núcleo.
+                for field in dict.fromkeys([None, group_by, group_by or "nucleo"])
             }
             for group, (hechas, total) in cortes[group_by].items():
                 # A group with no materias in this alumno's plan says nothing about them.
                 if total:
-                    by_group[group].append(hechas / total * 100)
+                    by_group[group].append((hechas, total))
             cortes_por_alumno.append((alumno, cortes))
 
         result: dict[str, Any] = {
@@ -112,13 +114,16 @@ class AvanceMetrica(MetricaBase):
 
 
 def _alumnos(
-    cortes_por_alumno: list[Any], carrera: str, group_by: str | None, group: str, subrange: Range
+    cortes_por_alumno: list[Any], carrera: str, group_by: str | None, group: str, subrange: Matcher
 ) -> list[dict[str, Any]]:
-    """The leaf: the alumnos of one segment, one row per corte, the shape the per-alumno chart reads."""
+    """The leaf: the alumnos of one segment, one row per corte, the shape the per-alumno chart reads.
+
+    Several rows per alumno: "total", plus one per branch of `group_by` ("nucleo: …" when ungrouped), so a
+    consumer that wants one row per alumno filters on `corte == "total"`."""
     elegidos = []
     for alumno, cortes in cortes_por_alumno:
         hechas, total = cortes[group_by].get(group, (0, 0))
-        if total and within(hechas / total * 100, subrange):
+        if total and subrange(hechas, total):
             elegidos.append((hechas / total, alumno, cortes))
     elegidos.sort(key=lambda e: (-e[0], e[1].apellido, e[1].nombre))
     return [

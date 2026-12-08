@@ -31,8 +31,8 @@ async def test_imports_without_skips_and_a_tpi_graduate_is_at_100(db_session: As
         if p.carrera == "P" and gen._avance(p) == 100 and len(gen._aprobadas(p) & gen._complementarias(p.plan)) == 3
     )
     metrica = find_metric("avance")
-    hoja = await metrica.run(db_session, {"carrera": "P", "range": "70-100", "subrange": "90-100"})
-    [total] = [f for f in hoja["alumnos"] if f["alu"] == egresado.dni]
+    hoja = await metrica.run(db_session, {"carrera": "P", "range": "90-100", "subrange": "90-100"})
+    [total] = [f for f in hoja["alumnos"] if f["alu"] == egresado.dni and f["corte"] == "total"]
     assert (total["aprobadas"], total["total"], total["porcentaje"]) == (26, 26, 100.0)
 
 
@@ -55,7 +55,7 @@ async def test_avance_de_la_carrera_mas_grande_no_hace_una_query_por_alumno(
     try:
         result = await find_metric("avance").run(
             db_session,
-            {"carrera": carrera, "group_by": "nucleo", "group": "basico", "range": "0-30", "subrange": "0-10"},
+            {"carrera": carrera, "group_by": "nucleo", "group": "basico", "range": "0-15", "subrange": "0-10"},
         )
     finally:
         event.remove(engine, "before_cursor_execute", listener)

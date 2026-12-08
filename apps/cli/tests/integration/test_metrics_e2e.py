@@ -90,7 +90,7 @@ async def test_metricas_por_clika(session_factory) -> None:
     assert promedios.count("8.0") == 4
 
     avance = await execute(
-        parse("metrica avance carrera=E2E group_by=area group=Programación range=70-100 subrange=90-100"),
+        parse("metrica avance carrera=E2E group_by=area group=Programación range=90-100 subrange=90-100"),
         session_factory,
     )
     assert "Test, Ana" in avance
