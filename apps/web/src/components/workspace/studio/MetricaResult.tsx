@@ -354,7 +354,6 @@ interface AvanceSerie {
 	cortes: {
 		corte: string;
 		label: string;
-		text: string;
 		porcentaje: number;
 		/** "2/26": materias aprobadas over the corte's total. */
 		fraction: string;
@@ -383,7 +382,6 @@ export function avanceSeries(
 		series.get(key)?.cortes.push({
 			corte: String(r.corte),
 			label: corteLabel(String(r.corte)),
-			text: `${r.aprobadas}/${r.total} · ${r.porcentaje ?? "-"}%`,
 			fraction: `${r.aprobadas}/${r.total}`,
 			porcentaje: Number(r.porcentaje ?? 0),
 		});

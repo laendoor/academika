@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from analytika.base import MetricaBase, MetricaResult, Param
 from analytika.errors import MetricaNotFoundError, MetricaParamError
 from analytika.reglas import APROBADAS, ELECTIVE_REQUIREMENTS, clasificar_nota
-from analytika.services import AlumnoService, CursadaService, PlanDeEstudioService
+from analytika.services import AlumnoService, CarreraService, CursadaService, PlanDeEstudioService
 from analytika.utils.numeros import porcentaje
 from analytika.utils.params import param, require_param
 from analytika.utils.ranges import RANGES, Range, count_tree, label, parse_segment, within
@@ -70,7 +70,7 @@ class AvanceMetrica(MetricaBase):
         _, subrange = parse_segment(params)
 
         plan_service = PlanDeEstudioService(session)
-        carrera = await plan_service.carrera(codigo)
+        carrera = await CarreraService(session).find_by_codigo(codigo)
         if carrera is None:
             raise MetricaNotFoundError(f"carrera no encontrada: {codigo}")
         # Three queries for the whole carrera, whatever its size (D4 of #188): the rest is in memory.

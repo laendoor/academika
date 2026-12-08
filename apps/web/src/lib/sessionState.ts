@@ -1,5 +1,6 @@
 // sessionStorage survives a reload but this module does not: state saved by another page load is stale.
-const LOAD_ID = crypto.randomUUID();
+// Not crypto.randomUUID: it only exists in a secure context, and this id needs no strength.
+const LOAD_ID = Math.random().toString(36).slice(2);
 
 /** Keeps `value` for this tab and page load; `loadSessionState` decides how long it stays valid. */
 export function saveSessionState(

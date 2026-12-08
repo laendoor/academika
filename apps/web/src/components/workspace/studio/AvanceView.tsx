@@ -13,14 +13,10 @@ import {
 	Loader,
 	LoadingOverlay,
 	MultiSelect,
-	Pill,
 	Radio,
 	Select,
 	Stack,
-	Table,
 	Text,
-	Title,
-	Tooltip,
 } from "@mantine/core";
 import { ArrowLeft, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -241,7 +237,7 @@ function comparisonGroups(
 // The carreras the level on screen shows: all picked at level 0 without groups, only the drilled one below.
 function shownCodes(state: AvanceState): string[] {
 	if (state.group_by || state.range) return [state.carrera];
-	return [state.carrera, ...(state.compare ?? [])].filter(Boolean);
+	return [state.carrera, ...state.compare].filter(Boolean);
 }
 
 type Level = "group" | "range" | "subrange";
@@ -356,7 +352,7 @@ function Controls({
 							fullName(o.value).toLowerCase().includes(search.toLowerCase()),
 					)
 				}
-				value={[state.carrera, ...(state.compare ?? [])].filter(Boolean)}
+				value={shownCodes(state)}
 				onChange={(codes) =>
 					onChange({
 						...AVANCE_INITIAL,
@@ -472,18 +468,21 @@ export function AvanceView({
 	};
 
 	const result = results?.[state.carrera] ?? null;
-	const comparing = shownCodes(state).length > 1;
+	const codes = shownCodes(state);
+	const comparing = codes.length > 1;
 	const find = (codigo: string) => carreras.find((c) => c.codigo === codigo);
 	const nameOf = (codigo: string) => find(codigo)?.label ?? codigo;
-	const siglaOf = (codigo: string) =>
-		find(codigo) ? `${find(codigo)?.sigla} (${codigo})` : codigo;
+	const siglaOf = (codigo: string) => {
+		const c = find(codigo);
+		return c ? `${c.sigla} (${codigo})` : codigo;
+	};
 
 	const group = state.group_by ? state.group : "total";
 	// The tree may belong to the previous request while a new one runs: read it by name, never by position.
 	const tree = sortGroups(result?.tree ?? [], state.group_by);
 	const ofGroup = tree.find((g) => g.group === group);
 	const ofRange = ofGroup?.ranges.find((r) => r.range === state.range);
-	const carreraNombre = shownCodes(state).map(siglaOf).join(" · ");
+	const carreraNombre = codes.map(siglaOf).join(" · ");
 
 	const chosen = chosenLevels(state);
 	const crumbs = [
@@ -498,7 +497,7 @@ export function AvanceView({
 	];
 
 	const groups = comparing
-		? comparisonGroups(shownCodes(state), results ?? {}, siglaOf, go)
+		? comparisonGroups(codes, results ?? {}, siglaOf, go)
 		: chartGroups(state, tree, go);
 
 	// Inside the view, not above the tabs: the way back belongs to the level it leaves.
@@ -597,8 +596,8 @@ export function AvanceView({
 						// What the figures are about, as in the other metrics: full names, never cut.
 						<Blockquote color="gray" p="xs" pl="md">
 							<Text size="sm">
-								{shownCodes(state).length > 1 ? "Carreras" : "Carrera"}:{" "}
-								{shownCodes(state).map(nameOf).join("; ")}
+								{codes.length > 1 ? "Carreras" : "Carrera"}:{" "}
+								{codes.map(nameOf).join("; ")}
 							</Text>
 							{state.group_by && (
 								<Text size="sm">

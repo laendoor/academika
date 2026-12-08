@@ -79,9 +79,10 @@ export function MetricaModal({
 	const [outcome, setOutcome] = useState<Outcome>({ state: "idle" });
 	const [loading, setLoading] = useState(false);
 	const request = useRef(0);
-	const [avance, setAvance] = useState<AvanceState>(
-		() => loadSessionState(AVANCE_KEY, AVANCE_TTL_MS) ?? AVANCE_INITIAL,
-	);
+	const [avance, setAvance] = useState<AvanceState>(() => ({
+		...AVANCE_INITIAL,
+		...loadSessionState(AVANCE_KEY, AVANCE_TTL_MS),
+	}));
 	const { items: carreras } = useCarreras({ limit: 100 });
 	const carreraParam = metrica.params.find(
 		(p) => p.source === "carreras",

@@ -1,7 +1,6 @@
 "use client";
 import { BarChart, FunnelChart, WaffleChart } from "@mantine/charts";
 import {
-	Button,
 	Center,
 	ColorSwatch,
 	Group,
@@ -261,9 +260,8 @@ function Pyramids({ groups }: { groups: ChartGroup[] }) {
 	);
 }
 
-// Mantine's waffle cells take no click: its legend is ours, as buttons, so each segment still opens the next level.
-// Mantine's waffle takes no click: the hovered cell only reaches us through getTooltipLabel, so we keep it and
-// let a click on the chart open that segment.
+// Mantine's waffle takes no click: the legend is ours, as buttons, and the hovered cell only reaches us through
+// getTooltipLabel, so we keep it and let a click on the chart open that segment.
 // ponytail: leans on getTooltipLabel running on hover; if Mantine adds onCellClick, use that.
 function ClickableWaffle({ group }: { group: ChartGroup }) {
 	const hovered = useRef<string | null>(null);
