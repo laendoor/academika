@@ -181,6 +181,23 @@ describe("MetricaModal", () => {
 		expect(runAvance).not.toHaveBeenCalled();
 	});
 
+	it("pantalla completa: un clic afuera no cierra, Esc y la X sí; avance guarda su estado al cerrar", async () => {
+		sessionStorage.clear();
+		const onClose = vi.fn();
+		render(<MetricaModal metrica={AVANCE} onClose={onClose} />);
+		const overlay = document.querySelector(".mantine-Modal-overlay");
+		if (overlay) fireEvent.mouseDown(overlay);
+		if (overlay) fireEvent.click(overlay);
+		expect(onClose).not.toHaveBeenCalled();
+		fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+		expect(onClose).toHaveBeenCalledTimes(1);
+		fireEvent.click(screen.getByRole("button", { name: "Cerrar métrica" }));
+		expect(onClose).toHaveBeenCalledTimes(2);
+		expect(sessionStorage.getItem("academika.studio.avance")).toContain(
+			'"carrera":""',
+		);
+	});
+
 	it("sin obligatorios consulta al abrir y en cada cambio, sin botón Aplicar", async () => {
 		runMetrica.mockResolvedValue({ ok: true, data: [{ general: 7 }] });
 		render(<MetricaModal metrica={PROMEDIOS} onClose={() => {}} />);

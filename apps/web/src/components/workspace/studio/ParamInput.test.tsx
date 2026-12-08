@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+	carreraSigla,
 	type FormContext,
 	ParamInput,
 } from "@/components/workspace/studio/ParamInput";
@@ -260,5 +261,14 @@ describe("ParamInput", () => {
 		fireEvent.change(input(/Alumno/), { target: { value: "1200" } });
 		expect(onChange).toHaveBeenCalledWith("1200", "1200");
 		expect(onAlumnos).toHaveBeenCalledWith([]);
+	});
+});
+
+describe("carreraSigla", () => {
+	it("toma las iniciales sin conectores ni 'Universitaria'", () => {
+		expect(
+			carreraSigla("Tecnicatura Universitaria en Programación Informática"),
+		).toBe("TPI");
+		expect(carreraSigla("Licenciatura en Informática")).toBe("LI");
 	});
 });

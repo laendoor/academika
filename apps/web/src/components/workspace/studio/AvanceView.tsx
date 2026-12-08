@@ -1,16 +1,20 @@
 "use client";
 import {
+	ActionIcon,
 	Alert,
 	Anchor,
+	Blockquote,
+	Box,
 	Breadcrumbs,
 	Button,
 	Center,
 	Grid,
 	Group,
 	Loader,
+	LoadingOverlay,
+	MultiSelect,
 	Pill,
 	Radio,
-	ScrollArea,
 	Select,
 	Stack,
 	Table,
@@ -18,15 +22,20 @@ import {
 	Title,
 	Tooltip,
 } from "@mantine/core";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import {
+	AvanceCharts,
+	type ChartGroup,
+	type ChartView,
+} from "@/components/workspace/studio/AvanceCharts";
 import {
 	AvanceChart,
 	avanceSeries,
 } from "@/components/workspace/studio/MetricaResult";
 import {
-	type AvanceGrupo,
+	type AvanceGroup,
 	type AvanceResult,
 	type MetricaRow,
 	runAvance,
@@ -34,36 +43,40 @@ import {
 
 /** What the view is looking at: the controls and the drill-down level are the same state (D5). */
 export interface AvanceState {
+	/** The carrera the drill-down runs on; the first one picked. */
 	carrera: string;
-	agrupar: "" | "nucleo" | "area";
-	grupo: string;
-	rango: string;
-	subrango: string;
+	/** Up to two more carreras, side by side with the first at level 0 and without group_by. */
+	compare: string[];
+	group_by: "" | "nucleo" | "area";
+	group: string;
+	range: string;
+	subrange: string;
 }
 
-export const AVANCE_INICIAL: AvanceState = {
+export const AVANCE_INITIAL: AvanceState = {
 	carrera: "",
-	agrupar: "",
-	grupo: "",
-	rango: "",
-	subrango: "",
+	compare: [],
+	group_by: "",
+	group: "",
+	range: "",
+	subrange: "",
 };
 
-// Each level resets the ones below it (D6): a subrango means nothing under another rango.
-const NIVELES = ["carrera", "agrupar", "grupo", "rango", "subrango"] as const;
+// Each level resets the ones below it (D6): a subrange means nothing under another range.
+const LEVELS = ["carrera", "group_by", "group", "range", "subrange"] as const;
 
-function cambiar(
+function withLevel(
 	state: AvanceState,
-	nivel: (typeof NIVELES)[number],
+	level: (typeof LEVELS)[number],
 	value: string,
 ): AvanceState {
-	const next = { ...state, [nivel]: value };
-	for (const below of NIVELES.slice(NIVELES.indexOf(nivel) + 1))
-		next[below] = below === "agrupar" ? state.agrupar : "";
+	const next = { ...state, [level]: value };
+	for (const below of LEVELS.slice(LEVELS.indexOf(level) + 1))
+		next[below] = below === "group_by" ? state.group_by : "";
 	return next;
 }
 
-const GRUPOS: Record<string, string> = {
+const GROUP_LABELS: Record<string, string> = {
 	total: "Toda la carrera",
 	introductorio: "Introductorio",
 	basico: "Básico",
@@ -75,72 +88,40 @@ const GRUPOS: Record<string, string> = {
 	"sin area": "Sin área",
 };
 
-const grupoLabel = (grupo: string) => GRUPOS[grupo] ?? grupo;
-const rangoLabel = (rango: string) => `${rango.replace("-", "–")} %`;
+// Núcleos in the order the plan runs them; áreas alphabetically, by what the user reads.
+const NUCLEO_ORDER = Object.keys(GROUP_LABELS);
+
+function sortGroups(tree: AvanceGroup[], groupBy: string): AvanceGroup[] {
+	const rank = (g: AvanceGroup) => {
+		const i = NUCLEO_ORDER.indexOf(g.group);
+		return i < 0 ? NUCLEO_ORDER.length : i;
+	};
+	return [...tree].sort((a, b) =>
+		groupBy === "nucleo"
+			? rank(a) - rank(b)
+			: groupLabel(a.group).localeCompare(groupLabel(b.group), "es"),
+	);
+}
+
+const groupLabel = (group: string) => GROUP_LABELS[group] ?? group;
+const rangeLabel = (range: string) => `${range.replace("-", "–")}%`;
 
 // Light to strong as the avance grows; the label always says the range, color never carries it alone.
-const COLORES = ["gray", "yellow", "primary", "green"];
+const COLORS = ["gray", "yellow", "primary", "green"];
 
-interface Segmento {
-	key: string;
-	alumnos: number;
-	onClick: () => void;
+// Subranges get hues of their own, so level 1 never reads as the ranges of level 0; at most three per range.
+const SUB_COLORS = ["teal", "indigo", "grape"];
+
+const MAX_CARRERAS = 3;
+
+export interface Carrera {
+	codigo: string;
+	label: string;
+	/** Short name for tight spots: a pyramid's title, a picked pill. */
+	sigla: string;
 }
 
-// A bar split by count: each segment's width is its share of the alumnos, and it opens the next level.
-function BarraSegmentada({
-	titulo,
-	segmentos,
-}: {
-	titulo: string;
-	segmentos: Segmento[];
-}) {
-	const total = segmentos.reduce((n, s) => n + s.alumnos, 0);
-	return (
-		<Stack gap={4}>
-			<Text size="sm" fw={600}>
-				{titulo} ({total})
-			</Text>
-			<Group gap={2} wrap="nowrap">
-				{segmentos.map((s, i) =>
-					s.alumnos ? (
-						<Tooltip
-							key={s.key}
-							label={`${rangoLabel(s.key)}: ${s.alumnos} alumnos`}
-						>
-							<Button
-								flex={s.alumnos}
-								miw={0}
-								px={4}
-								radius={0}
-								color={COLORES[i]}
-								variant="light"
-								onClick={s.onClick}
-								aria-label={`${titulo}, ${rangoLabel(s.key)}: ${s.alumnos} alumnos`}
-							>
-								{s.alumnos}
-							</Button>
-						</Tooltip>
-					) : null,
-				)}
-			</Group>
-		</Stack>
-	);
-}
-
-function Leyenda({ keys }: { keys: string[] }) {
-	return (
-		<Group gap="xs">
-			{keys.map((k, i) => (
-				<Pill key={k} bg={`${COLORES[i]}.1`}>
-					{rangoLabel(k)}
-				</Pill>
-			))}
-		</Group>
-	);
-}
-
-function Hoja({
+function Leaf({
 	rows,
 	carreraLabel,
 }: {
@@ -149,82 +130,322 @@ function Hoja({
 }) {
 	// Until the leaf arrives the result on screen is the previous level's, with no alumnos yet.
 	if (!rows) return <Loader size="xs" />;
-	const totales = rows.filter((r) => r.corte === "total");
-	if (!totales.length)
+	const totals = rows.filter((r) => r.corte === "total");
+	if (!totals.length)
 		return (
 			<Text size="sm" c="dimmed">
 				No hay alumnos en este segmento.
 			</Text>
 		);
 	const labels = Object.fromEntries(
-		totales.map((r) => [String(r.alu), `${r.nombre} · DNI ${r.alu}`]),
+		totals.map((r) => [String(r.alu), `${r.nombre} · DNI ${r.alu}`]),
 	);
+	// Only the chart: each bar already names its alumno, so a table beside it said everything twice.
 	return (
-		<Stack gap="md">
-			<Table.ScrollContainer minWidth={420} maxHeight="35vh" type="native">
-				<Table
-					highlightOnHover
-					stickyHeader
-					data={{
-						head: ["Alumno", "DNI", "Avance"],
-						body: totales.map((r) => [
-							String(r.nombre),
-							String(r.alu),
-							`${r.aprobadas}/${r.total} · ${r.porcentaje ?? "-"}%`,
-						]),
-					}}
-				/>
-			</Table.ScrollContainer>
-			<Title order={4} size="h6">
-				Gráfico
-			</Title>
-			<AvanceChart
-				series={avanceSeries(rows, labels, {
-					[String(rows[0].carrera)]: carreraLabel,
-				})}
-			/>
-		</Stack>
+		<AvanceChart
+			series={avanceSeries(rows, labels, {
+				[String(rows[0].carrera)]: carreraLabel,
+			})}
+		/>
 	);
 }
 
-// Level 0: one bar per grupo (a single one without agrupar), split by rango.
-function Distribucion({
-	grupos,
-	onSegmento,
-}: {
-	grupos: AvanceGrupo[];
-	onSegmento: (grupo: string, rango: string) => void;
-}) {
-	return (
-		<Stack gap="md">
-			{grupos.map((g) => (
-				<BarraSegmentada
-					key={g.grupo}
-					titulo={grupoLabel(g.grupo)}
-					segmentos={g.rangos.map((r) => ({
-						key: r.rango,
-						alumnos: r.alumnos,
-						onClick: () => onSegmento(g.grupo, r.rango),
-					}))}
-				/>
-			))}
-			<Leyenda keys={grupos[0]?.rangos.map((r) => r.rango) ?? []} />
-		</Stack>
-	);
+// The charts' input for the level on screen. Level 0: a group per bar (one without group_by), its ranges as
+// slices; level 1: the chosen range's subranges.
+function chartGroups(
+	state: AvanceState,
+	tree: AvanceGroup[],
+	onChange: (state: AvanceState) => void,
+): ChartGroup[] {
+	const group = state.group_by ? state.group : "total";
+	const ofRange = tree
+		.find((g) => g.group === group)
+		?.ranges.find((r) => r.range === state.range);
+	if (state.range && ofRange)
+		return [
+			{
+				key: group,
+				// The bar names the level it shows: the range, and the group only when there is one.
+				label: state.group_by
+					? `${groupLabel(group)} · ${rangeLabel(state.range)}`
+					: rangeLabel(state.range),
+				slices: ofRange.subranges.map((s, i) => ({
+					key: s.range,
+					label: rangeLabel(s.range),
+					count: s.count,
+					color: SUB_COLORS[i],
+					onSelect: () => onChange({ ...state, subrange: s.range }),
+				})),
+			},
+		];
+	const shown =
+		state.group_by && state.group
+			? tree.filter((g) => g.group === state.group)
+			: tree;
+	return shown.map((g) => {
+		const at =
+			(range: string, subrange = "") =>
+			() =>
+				onChange({
+					...state,
+					group: state.group_by ? g.group : "",
+					range,
+					subrange,
+				});
+		return {
+			key: g.group,
+			label: groupLabel(g.group),
+			slices: g.ranges.map((r, i) => ({
+				key: r.range,
+				label: rangeLabel(r.range),
+				count: r.count,
+				color: COLORS[i],
+				onSelect: at(r.range),
+			})),
+		};
+	});
 }
 
-type Nivel = "grupo" | "rango" | "subrango";
+// Level 0 comparing carreras: a pyramid per carrera; a click drills into that one, the rest wait in the crumbs.
+function comparisonGroups(
+	codes: string[],
+	results: Record<string, AvanceResult>,
+	nameOf: (codigo: string) => string,
+	onChange: (state: AvanceState) => void,
+): ChartGroup[] {
+	return codes.flatMap((codigo) => {
+		const total = results[codigo]?.tree.find((g) => g.group === "total");
+		if (!total) return [];
+		return [
+			{
+				key: codigo,
+				label: nameOf(codigo),
+				slices: total.ranges.map((r, i) => ({
+					key: r.range,
+					label: rangeLabel(r.range),
+					count: r.count,
+					color: COLORS[i],
+					onSelect: () =>
+						onChange({
+							...AVANCE_INITIAL,
+							carrera: codigo,
+							compare: codes.filter((c) => c !== codigo),
+							range: r.range,
+						}),
+				})),
+			},
+		];
+	});
+}
 
-// The drill-down levels chosen so far, in order: the migas and the chips are this same list (D5).
-function niveles(state: AvanceState): { nivel: Nivel; label: string }[] {
-	const todos: [Nivel, string, (v: string) => string][] = [
-		["grupo", state.agrupar ? state.grupo : "", grupoLabel],
-		["rango", state.rango, rangoLabel],
-		["subrango", state.subrango, rangoLabel],
+// The carreras the level on screen shows: all picked at level 0 without groups, only the drilled one below.
+function shownCodes(state: AvanceState): string[] {
+	if (state.group_by || state.range) return [state.carrera];
+	return [state.carrera, ...(state.compare ?? [])].filter(Boolean);
+}
+
+type Level = "group" | "range" | "subrange";
+
+// The drill-down levels chosen so far, in order: the breadcrumbs and the chips are this same list (D5).
+function chosenLevels(state: AvanceState): { level: Level; label: string }[] {
+	const all: [Level, string, (v: string) => string][] = [
+		["group", state.group_by ? state.group : "", groupLabel],
+		["range", state.range, rangeLabel],
+		["subrange", state.subrange, rangeLabel],
 	];
-	return todos
+	return all
 		.filter(([, value]) => value)
-		.map(([nivel, value, label]) => ({ nivel, label: label(value) }));
+		.map(([level, value, label]) => ({ level, label: label(value) }));
+}
+
+function KeyValue({ label, value }: { label: string; value?: number }) {
+	return (
+		<Text size="lg">
+			<Text span inherit fw={700}>
+				{label}:
+			</Text>{" "}
+			{value ?? 0}
+		</Text>
+	);
+}
+
+// No Aplicar (D6): every change refetches; only the latest request may paint.
+function useAvanceResults(state: AvanceState) {
+	const [results, setResults] = useState<Record<string, AvanceResult> | null>(
+		null,
+	);
+	const [error, setError] = useState<string>();
+	const [loading, setLoading] = useState(false);
+	const request = useRef(0);
+	useEffect(() => {
+		const id = ++request.current;
+		if (!state.carrera) {
+			setResults(null);
+			return;
+		}
+		setLoading(true);
+		// One request per carrera on screen: the metric answers one carrera, and three run side by side.
+		Promise.all(
+			shownCodes(state).map((carrera) =>
+				runAvance({ ...state, compare: [], carrera }).then(
+					(r) => [carrera, r] as const,
+				),
+			),
+		).then((answers) => {
+			if (id !== request.current) return;
+			setLoading(false);
+			const failed = answers.find(([, r]) => !r.ok)?.[1];
+			if (failed && !failed.ok) {
+				setError(failed.error);
+				return;
+			}
+			setError(undefined);
+			setResults(
+				Object.fromEntries(
+					answers.flatMap(([c, r]) => (r.ok ? [[c, r.data]] : [])),
+				),
+			);
+		});
+	}, [state]);
+
+	return { results, error, loading };
+}
+
+const withCount = (label: string, n: number) => `${label} (${n})`;
+
+// The cascade (D6): each control's options come from the tree, with their counts, and reset the ones below.
+function Controls({
+	state,
+	onChange,
+	carreras,
+	tree,
+	comparing,
+}: {
+	state: AvanceState;
+	onChange: (state: AvanceState) => void;
+	carreras: Carrera[];
+	tree: AvanceGroup[];
+	comparing: boolean;
+}) {
+	const set = (level: (typeof LEVELS)[number], value: string) =>
+		onChange(withLevel(state, level, value));
+	const ofGroup = tree.find(
+		(g) => g.group === (state.group_by ? state.group : "total"),
+	);
+	const ofRange = ofGroup?.ranges.find((r) => r.range === state.range);
+	const fullName = (codigo: string) =>
+		carreras.find((c) => c.codigo === codigo)?.label ?? codigo;
+	const chosen = chosenLevels(state);
+	const drilled = Boolean(state.range);
+	return (
+		<Stack gap="sm">
+			<MultiSelect
+				label="Carreras"
+				description={`Hasta ${MAX_CARRERAS} para comparar`}
+				placeholder={state.carrera ? undefined : "Elegí una carrera"}
+				// The pill shows the sigla; the dropdown lists and searches the full name.
+				data={carreras.map((c) => ({
+					value: c.codigo,
+					label: `${c.sigla} (${c.codigo})`,
+				}))}
+				renderOption={({ option }) => fullName(option.value)}
+				filter={({ options, search }) =>
+					options.filter(
+						(o) =>
+							"value" in o &&
+							fullName(o.value).toLowerCase().includes(search.toLowerCase()),
+					)
+				}
+				value={[state.carrera, ...(state.compare ?? [])].filter(Boolean)}
+				onChange={(codes) =>
+					onChange({
+						...AVANCE_INITIAL,
+						carrera: codes[0] ?? "",
+						compare: codes.slice(1),
+						// Comparing is level 0 without groups: three carreras by seven núcleos do not read.
+						group_by: codes.length > 1 ? "" : state.group_by,
+					})
+				}
+				maxValues={MAX_CARRERAS}
+				// Above the level on screen: the way back is Volver, not a control that would reset it.
+				disabled={drilled}
+				searchable
+			/>
+			<Radio.Group
+				label="Agrupar por"
+				value={state.group_by}
+				onChange={(v) => set("group_by", v)}
+			>
+				<Group gap="md" mt={4}>
+					<Radio value="" label="Sin agrupar" disabled={drilled} />
+					<Radio
+						value="nucleo"
+						label="Núcleo"
+						disabled={comparing || drilled}
+					/>
+					<Radio value="area" label="Área" disabled={comparing || drilled} />
+				</Group>
+			</Radio.Group>
+			{state.group_by && (
+				<Select
+					label={state.group_by === "nucleo" ? "Núcleo" : "Área"}
+					placeholder="Todos"
+					data={tree.map((g) => ({
+						value: g.group,
+						label: withCount(groupLabel(g.group), g.count),
+						disabled: !g.count,
+					}))}
+					value={state.group || null}
+					onChange={(v) => set("group", v ?? "")}
+					clearable
+					disabled={drilled}
+				/>
+			)}
+			<Select
+				label="Rango de avance"
+				placeholder="Todos"
+				disabled={comparing || !ofGroup || Boolean(state.subrange)}
+				data={(ofGroup?.ranges ?? []).map((r) => ({
+					value: r.range,
+					label: withCount(rangeLabel(r.range), r.count),
+					disabled: !r.count,
+				}))}
+				value={state.range || null}
+				onChange={(v) => set("range", v ?? "")}
+				clearable
+			/>
+			<Select
+				label="Subrango"
+				placeholder="Todos"
+				disabled={!ofRange || Boolean(state.subrange)}
+				data={(ofRange?.subranges ?? []).map((s) => ({
+					value: s.range,
+					label: withCount(rangeLabel(s.range), s.count),
+					disabled: !s.count,
+				}))}
+				value={state.subrange || null}
+				onChange={(v) => set("subrange", v ?? "")}
+				clearable
+			/>
+			{chosen.length > 0 && (
+				<Group gap="xs">
+					{/* Mantine's Pill hides its remove button from keyboard and screen readers: a Button keeps it reachable. */}
+					{chosen.map((c) => (
+						<Button
+							key={c.level}
+							size="compact-sm"
+							variant="light"
+							rightSection={<X size={14} />}
+							onClick={() => set(c.level, "")}
+							aria-label={`Quitar ${c.label}`}
+						>
+							{c.label}
+						</Button>
+					))}
+				</Group>
+			)}
+		</Stack>
+	);
 }
 
 /**
@@ -238,54 +459,93 @@ export function AvanceView({
 }: {
 	state: AvanceState;
 	onChange: (state: AvanceState) => void;
-	carreras: { codigo: string; label: string }[];
+	carreras: Carrera[];
 }) {
-	const [result, setResult] = useState<AvanceResult | null>(null);
-	const [error, setError] = useState<string>();
-	const [loading, setLoading] = useState(false);
-	const request = useRef(0);
-	const set = (nivel: (typeof NIVELES)[number], value: string) =>
-		onChange(cambiar(state, nivel, value));
+	const { results, error, loading } = useAvanceResults(state);
+	const [view, setView] = useState<ChartView | null>(null);
+	// The states the user came through: a click on a grouped pyramid sets group and range at once, so the
+	// arrow goes back to where the user was, not one crumb up.
+	const [history, setHistory] = useState<AvanceState[]>([]);
+	const go = (next: AvanceState) => {
+		setHistory((h) => [...h, state]);
+		onChange(next);
+	};
 
-	// No Aplicar (D6): every change refetches; only the latest request may paint.
-	useEffect(() => {
-		const id = ++request.current;
-		if (!state.carrera) {
-			setResult(null);
-			return;
-		}
-		setLoading(true);
-		runAvance({ ...state }).then((r) => {
-			if (id !== request.current) return;
-			setLoading(false);
-			if (r.ok) {
-				setResult(r.data);
-				setError(undefined);
-			} else setError(r.error);
-		});
-	}, [state]);
+	const result = results?.[state.carrera] ?? null;
+	const comparing = shownCodes(state).length > 1;
+	const find = (codigo: string) => carreras.find((c) => c.codigo === codigo);
+	const nameOf = (codigo: string) => find(codigo)?.label ?? codigo;
+	const siglaOf = (codigo: string) =>
+		find(codigo) ? `${find(codigo)?.sigla} (${codigo})` : codigo;
 
-	const grupo = state.agrupar ? state.grupo : "total";
+	const group = state.group_by ? state.group : "total";
 	// The tree may belong to the previous request while a new one runs: read it by name, never by position.
-	const arbol: AvanceGrupo[] = result?.arbol ?? [];
-	const delGrupo = arbol.find((g) => g.grupo === grupo);
-	const delRango = delGrupo?.rangos.find((r) => r.rango === state.rango);
-	const carreraNombre =
-		carreras.find((c) => c.codigo === state.carrera)?.label ?? state.carrera;
+	const tree = sortGroups(result?.tree ?? [], state.group_by);
+	const ofGroup = tree.find((g) => g.group === group);
+	const ofRange = ofGroup?.ranges.find((r) => r.range === state.range);
+	const carreraNombre = shownCodes(state).map(siglaOf).join(" · ");
 
-	const elegidos = niveles(state);
-	const migas = [
+	const chosen = chosenLevels(state);
+	const crumbs = [
 		{
 			label: carreraNombre,
-			to: cambiar(state, "agrupar", state.agrupar),
+			to: withLevel(state, "group_by", state.group_by),
 		},
-		...elegidos.map((n) => ({
+		...chosen.map((n) => ({
 			label: n.label,
-			to: cambiar(state, n.nivel, state[n.nivel]),
+			to: withLevel(state, n.level, state[n.level]),
 		})),
 	];
 
-	function resultado() {
+	const groups = comparing
+		? comparisonGroups(shownCodes(state), results ?? {}, siglaOf, go)
+		: chartGroups(state, tree, go);
+
+	// Inside the view, not above the tabs: the way back belongs to the level it leaves.
+	// The crumbs show at every level, so level 0 already reads as their root; the arrow only once there is a way up.
+	const nav = (
+		<Group gap="xs" wrap="nowrap" mih={28}>
+			{/* Always laid out, so the crumbs sit in the same spot at every level; hidden and inert at level 0. */}
+			<ActionIcon
+				variant="light"
+				aria-label="Volver"
+				disabled={crumbs.length < 2}
+				opacity={crumbs.length < 2 ? 0 : 1}
+				aria-hidden={crumbs.length < 2}
+				onClick={() => {
+					// A restored state has no history: then one crumb up.
+					const previous = history.at(-1) ?? crumbs[crumbs.length - 2].to;
+					setHistory((h) => h.slice(0, -1));
+					onChange(previous);
+				}}
+			>
+				<ArrowLeft size={16} />
+			</ActionIcon>
+			{/* Every crumb in one style; the ones above the current level are buttons, underlined on hover. */}
+			<Breadcrumbs separator="›">
+				{crumbs.map((m, i) =>
+					i === crumbs.length - 1 ? (
+						<Text key={m.label} size="lg" fw={600}>
+							{m.label}
+						</Text>
+					) : (
+						<Anchor
+							key={m.label}
+							component="button"
+							size="lg"
+							fw={600}
+							c="inherit"
+							onClick={() => go(m.to)}
+						>
+							{m.label}
+						</Anchor>
+					),
+				)}
+			</Breadcrumbs>
+		</Group>
+	);
+
+	function body() {
 		if (!state.carrera)
 			return (
 				<Center h={200}>
@@ -304,161 +564,70 @@ export function AvanceView({
 					</Text>
 				</Group>
 			);
-		if (state.subrango)
-			return <Hoja rows={result.alumnos} carreraLabel={carreraNombre} />;
-		if (state.rango && delRango)
+		if (state.subrange)
 			return (
-				<Stack gap="sm">
-					<BarraSegmentada
-						titulo={`${grupoLabel(grupo)} · ${rangoLabel(state.rango)}`}
-						segmentos={delRango.subrangos.map((s) => ({
-							key: s.subrango,
-							alumnos: s.alumnos,
-							onClick: () => set("subrango", s.subrango),
-						}))}
-					/>
-					<Leyenda keys={delRango.subrangos.map((s) => s.subrango)} />
+				<Stack gap="md">
+					{nav}
+					<Leaf rows={result.alumnos} carreraLabel={siglaOf(state.carrera)} />
 				</Stack>
 			);
 		return (
-			<Distribucion
-				grupos={
-					state.agrupar && state.grupo
-						? arbol.filter((g) => g.grupo === state.grupo)
-						: arbol
-				}
-				onSegmento={(g, rango) =>
-					onChange({
-						...state,
-						grupo: state.agrupar ? g : "",
-						rango,
-						subrango: "",
-					})
-				}
-			/>
+			<Stack gap="md">
+				{!comparing && (
+					<KeyValue
+						label={state.range ? "Alumnos en este rango" : "Total de alumnos"}
+						value={state.range ? ofRange?.count : result.count}
+					/>
+				)}
+				<AvanceCharts
+					groups={groups}
+					picked={view}
+					onPick={setView}
+					toolbar={nav}
+				/>
+			</Stack>
 		);
 	}
-
-	const conConteo = (label: string, n: number) => `${label} (${n})`;
 
 	return (
 		<Grid columns={10} gap="lg">
 			<Grid.Col span={{ base: 10, md: 7 }}>
 				<Stack gap="sm">
 					{state.carrera && (
-						<Group justify="space-between" wrap="nowrap">
-							<Breadcrumbs separator="›">
-								{migas.map((m, i) =>
-									i === migas.length - 1 ? (
-										<Text key={m.label} size="sm" fw={600}>
-											{m.label}
-										</Text>
-									) : (
-										<Anchor
-											key={m.label}
-											component="button"
-											size="sm"
-											onClick={() => onChange(m.to)}
-										>
-											{m.label}
-										</Anchor>
-									),
-								)}
-							</Breadcrumbs>
-							{loading && <Loader size="xs" />}
-						</Group>
+						// What the figures are about, as in the other metrics: full names, never cut.
+						<Blockquote color="gray" p="xs" pl="md">
+							<Text size="sm">
+								{shownCodes(state).length > 1 ? "Carreras" : "Carrera"}:{" "}
+								{shownCodes(state).map(nameOf).join("; ")}
+							</Text>
+							{state.group_by && (
+								<Text size="sm">
+									Agrupado por:{" "}
+									{state.group_by === "nucleo" ? "núcleo" : "área"}
+								</Text>
+							)}
+						</Blockquote>
 					)}
-					<ScrollArea.Autosize mah="calc(100vh - 220px)">
-						{resultado()}
-					</ScrollArea.Autosize>
+					{/* Floating, so a refetch never shifts the chart under the pointer. */}
+					<Box pos="relative">
+						<LoadingOverlay
+							visible={loading && Boolean(result)}
+							overlayProps={{ backgroundOpacity: 0.4 }}
+							loaderProps={{ size: "sm" }}
+						/>
+						{/* No inner scroll: the full-screen modal scrolls, and a box of its own clipped the grouped charts. */}
+						{body()}
+					</Box>
 				</Stack>
 			</Grid.Col>
 			<Grid.Col span={{ base: 10, md: 3 }}>
-				<Stack gap="sm">
-					<Select
-						label="Carrera"
-						placeholder="Elegí una carrera"
-						data={carreras.map((c) => ({ value: c.codigo, label: c.label }))}
-						value={state.carrera || null}
-						onChange={(v) =>
-							onChange({
-								...AVANCE_INICIAL,
-								carrera: v ?? "",
-								agrupar: state.agrupar,
-							})
-						}
-						searchable
-						allowDeselect={false}
-					/>
-					<Radio.Group
-						label="Agrupar por"
-						value={state.agrupar}
-						onChange={(v) => set("agrupar", v)}
-					>
-						<Group gap="md" mt={4}>
-							<Radio value="" label="Sin agrupar" />
-							<Radio value="nucleo" label="Núcleo" />
-							<Radio value="area" label="Área" />
-						</Group>
-					</Radio.Group>
-					{state.agrupar && (
-						<Select
-							label={state.agrupar === "nucleo" ? "Núcleo" : "Área"}
-							placeholder="Todos"
-							data={arbol.map((g) => ({
-								value: g.grupo,
-								label: conConteo(grupoLabel(g.grupo), g.alumnos),
-								disabled: !g.alumnos,
-							}))}
-							value={state.grupo || null}
-							onChange={(v) => set("grupo", v ?? "")}
-							clearable
-						/>
-					)}
-					<Select
-						label="Rango de avance"
-						placeholder="Todos"
-						disabled={!delGrupo}
-						data={(delGrupo?.rangos ?? []).map((r) => ({
-							value: r.rango,
-							label: conConteo(rangoLabel(r.rango), r.alumnos),
-							disabled: !r.alumnos,
-						}))}
-						value={state.rango || null}
-						onChange={(v) => set("rango", v ?? "")}
-						clearable
-					/>
-					<Select
-						label="Subrango"
-						placeholder="Todos"
-						disabled={!delRango}
-						data={(delRango?.subrangos ?? []).map((s) => ({
-							value: s.subrango,
-							label: conConteo(rangoLabel(s.subrango), s.alumnos),
-							disabled: !s.alumnos,
-						}))}
-						value={state.subrango || null}
-						onChange={(v) => set("subrango", v ?? "")}
-						clearable
-					/>
-					{elegidos.length > 0 && (
-						<Group gap="xs">
-							{/* Mantine's Pill hides its remove button from keyboard and screen readers: a Button keeps it reachable. */}
-							{elegidos.map((c) => (
-								<Button
-									key={c.nivel}
-									size="compact-sm"
-									variant="light"
-									rightSection={<X size={14} />}
-									onClick={() => set(c.nivel, "")}
-									aria-label={`Quitar ${c.label}`}
-								>
-									{c.label}
-								</Button>
-							))}
-						</Group>
-					)}
-				</Stack>
+				<Controls
+					state={state}
+					onChange={go}
+					carreras={carreras}
+					tree={tree}
+					comparing={comparing}
+				/>
 			</Grid.Col>
 		</Grid>
 	);

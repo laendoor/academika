@@ -351,7 +351,14 @@ function CronologiaCarrera({
 interface AvanceSerie {
 	key: string;
 	title: string;
-	cortes: { corte: string; label: string; text: string; porcentaje: number }[];
+	cortes: {
+		corte: string;
+		label: string;
+		text: string;
+		porcentaje: number;
+		/** "2/26": materias aprobadas over the corte's total. */
+		fraction: string;
+	}[];
 }
 
 function corteLabel(corte: string): string {
@@ -377,6 +384,7 @@ export function avanceSeries(
 			corte: String(r.corte),
 			label: corteLabel(String(r.corte)),
 			text: `${r.aprobadas}/${r.total} · ${r.porcentaje ?? "-"}%`,
+			fraction: `${r.aprobadas}/${r.total}`,
 			porcentaje: Number(r.porcentaje ?? 0),
 		});
 	}
@@ -385,7 +393,11 @@ export function avanceSeries(
 
 // A bar per item on a fixed 0–100% scale, so its length is the avance itself: @mantine/charts
 // BarsList scales against the longest bar in the list, which made 50% look complete next to 25%.
-function PercentBars({ items }: { items: { name: string; value: number }[] }) {
+function PercentBars({
+	items,
+}: {
+	items: { name: string; value: number; fraction: string }[];
+}) {
 	return (
 		<Stack gap="sm">
 			{items.map((item) => (
@@ -395,7 +407,7 @@ function PercentBars({ items }: { items: { name: string; value: number }[] }) {
 							{item.name}
 						</Text>
 						<Text size="sm" fw={600}>
-							{item.value}%
+							{item.value}% ({item.fraction})
 						</Text>
 					</Group>
 					<Progress value={item.value} size="lg" aria-label={item.name} />
@@ -414,6 +426,7 @@ export function AvanceChart({ series }: { series: AvanceSerie[] }) {
 					items={series[0].cortes.map((c) => ({
 						name: c.label,
 						value: c.porcentaje,
+						fraction: c.fraction,
 					}))}
 				/>
 			</ScrollArea.Autosize>
@@ -432,7 +445,15 @@ export function AvanceChart({ series }: { series: AvanceSerie[] }) {
 						<PercentBars
 							items={series.flatMap((s) => {
 								const c = s.cortes.find((x) => x.corte === corte);
-								return c ? [{ name: s.title, value: c.porcentaje }] : [];
+								return c
+									? [
+											{
+												name: s.title,
+												value: c.porcentaje,
+												fraction: c.fraction,
+											},
+										]
+									: [];
 							})}
 						/>
 					</Stack>

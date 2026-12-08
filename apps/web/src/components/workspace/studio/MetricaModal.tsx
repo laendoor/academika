@@ -14,7 +14,7 @@ import { useDebouncedValue } from "@mantine/hooks";
 import { useEffect, useRef, useState } from "react";
 
 import {
-	AVANCE_INICIAL,
+	AVANCE_INITIAL,
 	type AvanceState,
 	AvanceView,
 } from "@/components/workspace/studio/AvanceView";
@@ -22,6 +22,7 @@ import { MetricaResult } from "@/components/workspace/studio/MetricaResult";
 import {
 	type Alumno,
 	carreraLabel,
+	carreraSigla,
 	ParamInput,
 	paramLabel,
 } from "@/components/workspace/studio/ParamInput";
@@ -32,6 +33,11 @@ import {
 	type ParamValues,
 	runMetrica,
 } from "@/lib/api/analytics";
+import { loadSessionState, saveSessionState } from "@/lib/sessionState";
+
+const AVANCE_KEY = "academika.studio.avance";
+// D8: long enough for "closed it by mistake"; sessionStorage dies with the tab, so no alumno data outlives it.
+const AVANCE_TTL_MS = 10 * 60 * 1000;
 
 type Outcome =
 	| { state: "idle" }
@@ -73,7 +79,9 @@ export function MetricaModal({
 	const [outcome, setOutcome] = useState<Outcome>({ state: "idle" });
 	const [loading, setLoading] = useState(false);
 	const request = useRef(0);
-	const [avance, setAvance] = useState<AvanceState>(AVANCE_INICIAL);
+	const [avance, setAvance] = useState<AvanceState>(
+		() => loadSessionState(AVANCE_KEY, AVANCE_TTL_MS) ?? AVANCE_INITIAL,
+	);
 	const { items: carreras } = useCarreras({ limit: 100 });
 	const carreraParam = metrica.params.find(
 		(p) => p.source === "carreras",
@@ -139,13 +147,29 @@ export function MetricaModal({
 		);
 	}
 
+	function close() {
+		// The 10 minutes count from the close (D8).
+		if (metrica.key === "avance") saveSessionState(AVANCE_KEY, avance);
+		onClose();
+	}
+
 	return (
 		<Modal
 			opened
-			onClose={onClose}
-			size="90%"
+			onClose={close}
+			fullScreen
+			// A stray click outside must not throw away a drill-down (D7): Esc and the X still close.
+			closeOnClickOutside={false}
 			title={
-				<Text span inherit data-autofocus tabIndex={-1}>
+				<Text
+					component="span"
+					display="block"
+					ta="center"
+					fw={700}
+					fz="xl"
+					data-autofocus
+					tabIndex={-1}
+				>
 					{metrica.name}
 				</Text>
 			}
@@ -161,6 +185,7 @@ export function MetricaModal({
 					carreras={carreras.map((c) => ({
 						codigo: c.codigo,
 						label: carreraLabel(c),
+						sigla: carreraSigla(c.nombre),
 					}))}
 				/>
 			) : (

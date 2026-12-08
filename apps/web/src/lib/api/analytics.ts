@@ -56,22 +56,24 @@ export async function runMetrica(
 	};
 }
 
-/** avance's count tree: grupo → rango → subrango, empty ones included. */
-export interface AvanceGrupo {
-	grupo: string;
-	alumnos: number;
-	rangos: {
-		rango: string;
-		alumnos: number;
-		subrangos: { subrango: string; alumnos: number }[];
+/** avance's count tree: group → range → subrange, empty ones included. */
+export interface AvanceGroup {
+	group: string;
+	count: number;
+	ranges: {
+		range: string;
+		count: number;
+		subranges: { range: string; count: number }[];
 	}[];
 }
 
 export interface AvanceResult {
 	carrera: string;
-	agrupar: string | null;
-	arbol: AvanceGrupo[];
-	/** Only at the leaf (a subrango chosen): one row per alumno and corte. */
+	group_by: string | null;
+	/** Alumnos of the carrera: a group only counts those whose plan has materias in it. */
+	count: number;
+	tree: AvanceGroup[];
+	/** Only at the leaf (a subrange chosen): one row per alumno and corte. */
 	alumnos?: MetricaRow[];
 }
 

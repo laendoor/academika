@@ -101,5 +101,9 @@ export const theme = createTheme({
 		Tabs: { styles: { tab: { cursor: "pointer" } } },
 		// A tooltip arrow, where a screen asks for one, big enough to read as pointing at its anchor.
 		Tooltip: { defaultProps: { arrowSize: 8 } },
+		// The title stretches across the header, so a screen can center it.
+		Modal: { styles: { title: { flex: 1 } } },
+		// Studio's waffle cells open the next drill-down level on click.
+		WaffleChart: { styles: { cell: { cursor: "pointer" } } },
 	},
 });

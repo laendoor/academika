@@ -72,6 +72,30 @@ export function carreraLabel(c: CarreraOption): string {
 	return `${c.nombre} (${c.codigo})`;
 }
 
+// Guaraní exports no sigla for a carrera: the initials of its name, skipping connectors and "Universitaria".
+// ponytail: naive initials ("Tecnicatura Universitaria en Programación Informática" → TPI); a sigla column if one reads wrong.
+const NOT_IN_SIGLA = new Set([
+	"de",
+	"del",
+	"el",
+	"en",
+	"la",
+	"las",
+	"los",
+	"para",
+	"y",
+	"universitaria",
+	"universitario",
+]);
+
+export function carreraSigla(nombre: string): string {
+	return nombre
+		.split(/[\s-]+/)
+		.filter((w) => w && !NOT_IN_SIGLA.has(w.toLowerCase()))
+		.map((w) => w[0].toUpperCase())
+		.join("");
+}
+
 function commonProps(param: MetricaParam) {
 	return { label: paramLabel(param.name), withAsterisk: param.required };
 }
