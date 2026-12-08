@@ -23,6 +23,7 @@ def test_params_coherentes(metrica):
         assert p.max_values is None or p.multiple, p.name
 
 
-def test_alu_obligatorio_en_historia_y_avance():
+def test_historia_pide_alumno_y_avance_carrera():
     required = {m.key: {p.name for p in m.params if p.required} for m in list_metrics()}
-    assert required["historia"] == required["avance"] == {"alu"}
+    assert required["historia"] == {"alu"}
+    assert required["avance"] == {"carrera"}

@@ -4,9 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MetricaModal } from "@/components/workspace/studio/MetricaModal";
 import * as analytics from "@/lib/api/analytics";
 import * as workspace from "@/lib/api/workspace";
+import { saveSessionState } from "@/lib/sessionState";
 import { render } from "@/test-utils";
 
-vi.mock("@/lib/api/analytics", () => ({ runMetrica: vi.fn() }));
+vi.mock("@/lib/api/analytics", () => ({
+	runMetrica: vi.fn(),
+	runAvance: vi.fn(),
+}));
 vi.mock("@/lib/api/workspace", () => ({ getEstudianteDetalle: vi.fn() }));
 vi.mock("@/hooks/workspace", () => ({
 	useCarreras: () => ({
@@ -48,6 +52,7 @@ vi.mock("@/hooks/lookups", () => ({
 }));
 
 const runMetrica = vi.mocked(analytics.runMetrica);
+const runAvance = vi.mocked(analytics.runAvance);
 const getEstudianteDetalle = vi.mocked(workspace.getEstudianteDetalle);
 
 const param = (
@@ -81,16 +86,8 @@ const AVANCE: analytics.MetricaInfo = {
 	name: "Avance de carrera",
 	description: "Materias aprobadas",
 	params: [
-		param("alu", "text", "alumnos", {
-			required: true,
-			multiple: true,
-			max_values: 5,
-		}),
-		param("carrera", "text", "carreras"),
-		param("group_by", "enum", null, {
-			options: ["area", "nucleo"],
-			multiple: true,
-		}),
+		param("carrera", "text", "carreras", { required: true }),
+		param("agrupar", "enum", null, { options: ["area", "nucleo"] }),
 	],
 };
 
@@ -173,63 +170,64 @@ describe("MetricaModal", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("avance compara varios alumnos: elegidos de la lista, viajan juntos y titulan sus fichas", async () => {
-		getEstudianteDetalle.mockResolvedValue({
-			ok: true,
-			data: { carreras: [{ carrera_id: "c1" }] } as workspace.EstudianteDetalle,
-		});
-		runMetrica.mockResolvedValue({
-			ok: true,
-			data: [
-				{
-					alu: "12001",
-					carrera: "W",
-					corte: "total",
-					aprobadas: 10,
-					total: 40,
-					porcentaje: 25,
-				},
-				{
-					alu: "12002",
-					carrera: "W",
-					corte: "total",
-					aprobadas: 20,
-					total: 40,
-					porcentaje: 50,
-				},
-			],
-		});
+	it("avance abre la vista agregada pidiendo una carrera, no alumnos", () => {
 		render(<MetricaModal metrica={AVANCE} onClose={() => {}} />);
-		expect(screen.getByText("Hasta 5 para comparar")).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				"Seleccioná al menos un alumno para ver los resultados.",
+				"Elegí una carrera para ver la distribución del avance.",
 			),
 		).toBeInTheDocument();
+		expect(screen.queryByText(/alumno/i)).not.toBeInTheDocument();
+		expect(runMetrica).not.toHaveBeenCalled();
+		expect(runAvance).not.toHaveBeenCalled();
+	});
 
-		fireEvent.click(input(/Alumno/));
-		fireEvent.click(
-			await screen.findByRole("option", { name: "Snow, Jon · DNI 12001" }),
-		);
-		fireEvent.click(input(/Alumno/));
-		fireEvent.click(
-			await screen.findByRole("option", { name: "Stark, Arya · DNI 12002" }),
-		);
+	it("avance reabierto dentro del plazo vuelve a lo último que se miró; otra métrica no guarda nada", async () => {
+		sessionStorage.clear();
+		runAvance.mockResolvedValue({
+			ok: true,
+			data: { carrera: "P", group_by: null, count: 0, tree: [] },
+		});
+		saveSessionState("academika.studio.avance", {
+			carrera: "P",
+			compare: [],
+			group_by: "",
+			group: "",
+			range: "",
+			subrange: "",
+		});
+		render(<MetricaModal metrica={AVANCE} onClose={() => {}} />);
+		expect(
+			await screen.findByText("Carrera: Licenciatura (P)"),
+		).toBeInTheDocument();
 
-		await waitFor(() =>
-			expect(runMetrica).toHaveBeenCalledWith("avance", {
-				alu: ["12001", "12002"],
-			}),
+		sessionStorage.clear();
+		const onClose = vi.fn();
+		render(<MetricaModal metrica={HISTORIA} onClose={onClose} />);
+		fireEvent.click(
+			screen
+				.getAllByRole("button", { name: "Cerrar métrica" })
+				.at(-1) as Element,
 		);
-		expect(
-			await screen.findByRole("heading", {
-				name: "Snow, Jon · DNI 12001 — TPI (W)",
-			}),
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("tab", { name: "Comparación" }),
-		).toBeInTheDocument();
-		expect(screen.getByRole("tab", { name: "Gráfico" })).toBeInTheDocument();
+		expect(onClose).toHaveBeenCalled();
+		expect(sessionStorage.getItem("academika.studio.avance")).toBeNull();
+	});
+
+	it("pantalla completa: un clic afuera no cierra, Esc y la X sí; avance guarda su estado al cerrar", async () => {
+		sessionStorage.clear();
+		const onClose = vi.fn();
+		render(<MetricaModal metrica={AVANCE} onClose={onClose} />);
+		const overlay = document.querySelector(".mantine-Modal-overlay");
+		if (overlay) fireEvent.mouseDown(overlay);
+		if (overlay) fireEvent.click(overlay);
+		expect(onClose).not.toHaveBeenCalled();
+		fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+		expect(onClose).toHaveBeenCalledTimes(1);
+		fireEvent.click(screen.getByRole("button", { name: "Cerrar métrica" }));
+		expect(onClose).toHaveBeenCalledTimes(2);
+		expect(sessionStorage.getItem("academika.studio.avance")).toContain(
+			'"carrera":""',
+		);
 	});
 
 	it("sin obligatorios consulta al abrir y en cada cambio, sin botón Aplicar", async () => {

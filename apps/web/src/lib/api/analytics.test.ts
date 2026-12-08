@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { runMetrica } from "@/lib/api/analytics";
+import { runAvance, runMetrica } from "@/lib/api/analytics";
 
 function jsonResponse(body: unknown): Response {
 	return new Response(JSON.stringify(body), {
@@ -33,5 +33,25 @@ describe("runMetrica", () => {
 			ok: true,
 			data: [{ general: 7 }],
 		});
+	});
+});
+
+describe("runAvance", () => {
+	beforeEach(() => vi.stubGlobal("fetch", vi.fn()));
+	afterEach(() => vi.unstubAllGlobals());
+
+	it("pide la métrica avance con los niveles elegidos y sin los vacíos", async () => {
+		const tree = { carrera: "P", group_by: null, count: 0, tree: [] };
+		vi.mocked(fetch).mockResolvedValue(jsonResponse(tree));
+
+		expect(
+			await runAvance({ carrera: "P", group_by: "", range: "0-30" }),
+		).toEqual({
+			ok: true,
+			data: tree,
+		});
+		expect(vi.mocked(fetch).mock.calls[0][0]).toBe(
+			"/api/analytics/avance?carrera=P&range=0-30",
+		);
 	});
 });

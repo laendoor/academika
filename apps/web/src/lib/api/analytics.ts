@@ -33,23 +33,52 @@ export function listMetricas(): Promise<ApiResult<MetricaInfo[]>> {
 	return get("/api/analytics");
 }
 
+function metricaPath(key: string, values: ParamValues): string {
+	const qs = new URLSearchParams();
+	for (const [name, value] of Object.entries(values)) {
+		// The engine takes multi-valued params comma-joined (`carrera=P,W`).
+		const joined = Array.isArray(value) ? value.join(",") : value.trim();
+		if (joined) qs.set(name, joined);
+	}
+	return `/api/analytics/${encodeURIComponent(key)}${qs.size ? `?${qs}` : ""}`;
+}
+
 export async function runMetrica(
 	key: string,
 	values: ParamValues,
 ): Promise<ApiResult<MetricaRow[]>> {
-	const qs = new URLSearchParams();
-	for (const [name, value] of Object.entries(values)) {
-		// The engine takes multi-valued params comma-joined (`group_by=area,nucleo`).
-		const joined = Array.isArray(value) ? value.join(",") : value.trim();
-		if (joined) qs.set(name, joined);
-	}
-	const result = await get<MetricaRow | MetricaRow[]>(
-		`/api/analytics/${encodeURIComponent(key)}${qs.size ? `?${qs}` : ""}`,
-	);
+	const result = await get<MetricaRow | MetricaRow[]>(metricaPath(key, values));
 	// A metric may answer a single row; the UI always renders a table.
 	if (!result.ok) return result;
 	return {
 		ok: true,
 		data: Array.isArray(result.data) ? result.data : [result.data],
 	};
+}
+
+/** avance's count tree: group → range → subrange, empty ones included. */
+export interface AvanceGroup {
+	group: string;
+	count: number;
+	ranges: {
+		range: string;
+		count: number;
+		subranges: { range: string; count: number }[];
+	}[];
+}
+
+export interface AvanceResult {
+	carrera: string;
+	group_by: string | null;
+	/** Alumnos of the carrera: a group only counts those whose plan has materias in it. */
+	count: number;
+	tree: AvanceGroup[];
+	/** Only at the leaf (a subrange chosen): one row per alumno and corte. */
+	alumnos?: MetricaRow[];
+}
+
+export function runAvance(
+	values: ParamValues,
+): Promise<ApiResult<AvanceResult>> {
+	return get(metricaPath("avance", values));
 }

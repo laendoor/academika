@@ -25,12 +25,10 @@ class CursadaService:
             stmt = stmt.where(Carrera.codigo == carrera)
         return list((await self.session.execute(stmt)).all())
 
-    async def notas_de_carrera(self, alumno_id: uuid.UUID, carrera_id: uuid.UUID) -> list[tuple[uuid.UUID, str | None]]:
+    async def notas_de_poblacion(self, carrera_id: uuid.UUID) -> list[tuple[uuid.UUID, uuid.UUID, str | None]]:
+        """`(alumno_id, materia_id, nota)` de todas las cursadas de una carrera, en una query."""
         rows = await self.session.execute(
-            select(Cursada.materia_id, Cursada.nota).where(
-                Cursada.alumno_id == alumno_id,
-                Cursada.carrera_id == carrera_id,
-            )
+            select(Cursada.alumno_id, Cursada.materia_id, Cursada.nota).where(Cursada.carrera_id == carrera_id)
         )
         return list(rows.all())
 

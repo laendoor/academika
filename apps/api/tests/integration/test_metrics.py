@@ -97,43 +97,58 @@ async def test_promedios(db_session: AsyncSession) -> None:
         await _run(db_session, "promedios", ingreso="abc")
 
 
+def _segment(result: dict, group: str, rng: str) -> dict:
+    [g] = [g for g in result["tree"] if g["group"] == group]
+    [r] = [r for r in g["ranges"] if r["range"] == rng]
+    return r
+
+
 async def test_avance(db_session: AsyncSession) -> None:
     await _seed(db_session)
 
-    [total] = await _run(db_session, "avance", alu="35120001")
-    assert total == {
-        "alu": "35120001",
-        "carrera": "P",
-        "corte": "total",
-        "aprobadas": 20,
-        # TPI 2015: 22 obligatorias + 3 optativas + 1 taller (D11 de #186), no las 52 materias del plan.
-        "total": 26,
-        "porcentaje": 76.9,
-    }
+    result = await _run(db_session, "avance", carrera="P")
+    assert (result["carrera"], result["group_by"]) == ("P", None)
+    assert "alumnos" not in result
+    [total] = result["tree"]
+    assert total["group"] == "total"
+    assert result["count"] == total["count"]
+    assert sum(r["count"] for r in total["ranges"]) == total["count"]
 
-    dos = await _run(db_session, "avance", alu="35120001,37450023")
-    assert [fila["alu"] for fila in dos if fila["corte"] == "total"][:2] == ["35120001", "37450023"]
-    with pytest.raises(MetricaParamError, match="hasta 5"):
-        await _run(db_session, "avance", alu="1,2,3,4,5,6")
-
-    filas = await _run(db_session, "avance", alu="35120001", group_by="area")
-    cortes = [fila for fila in filas if fila["corte"] != "total"]
-    assert sum(fila["total"] for fila in cortes) == 26
-    assert sum(fila["aprobadas"] for fila in cortes) == 20
-    assert {"area: optativas", "area: talleres"} <= {fila["corte"] for fila in filas}
-    assert await _run(db_session, "avance", alu="35120001", group_by="area,area") == filas
-
-    dos_carreras = await _run(db_session, "avance", alu="37450023")
-    assert [(fila["carrera"], fila["aprobadas"], fila["total"]) for fila in dos_carreras] == [
-        ("P", 17, 26),
-        ("W", 21, 44),
+    # 35120001: TPI 2015 at 20/26 (22 obligatorias + 3 optativas + 1 taller, D11 de #186) = 76.9%.
+    hoja = await _run(db_session, "avance", carrera="P", range="70-100", subrange="70-80")
+    filas = [f for f in hoja["alumnos"] if f["alu"] == "35120001"]
+    assert filas == [
+        {
+            "alu": "35120001",
+            "nombre": filas[0]["nombre"],
+            "carrera": "P",
+            "corte": "total",
+            "aprobadas": 20,
+            "total": 26,
+            "porcentaje": 76.9,
+        }
     ]
+    assert _segment(hoja, "total", "70-100")["subranges"][0]["count"] == len(hoja["alumnos"])
 
-    [sin_datos] = await _run(db_session, "avance", alu="45999011")
-    assert (sin_datos["aprobadas"], sin_datos["porcentaje"]) == (0, 0.0)
+    por_area = await _run(
+        db_session, "avance", carrera="P", group_by="area", group="optativas", range="0-30", subrange="0-10"
+    )
+    assert {g["group"] for g in por_area["tree"]} >= {"optativas", "talleres"}
+    # The leaf carries the total and every área, the shape the per-alumno chart reads.
+    assert all(
+        {"total", "area: optativas"} <= {f["corte"] for f in por_area["alumnos"] if f["alu"] == a}
+        for a in {f["alu"] for f in por_area["alumnos"]}
+    )
 
     with pytest.raises(MetricaParamError, match="group_by"):
-        await _run(db_session, "avance", alu="35120001", group_by="plan")
+        await _run(db_session, "avance", carrera="P", group_by="plan")
+    with pytest.raises(MetricaParamError, match="subrange"):
+        await _run(db_session, "avance", carrera="P", range="0-30", subrange="50-60")
+    # Grouped, the leaf needs to know whose segment it is: the range alone matches every group.
+    with pytest.raises(MetricaParamError, match="group"):
+        await _run(db_session, "avance", carrera="P", group_by="nucleo", range="0-30", subrange="0-10")
+    with pytest.raises(MetricaNotFoundError):
+        await _run(db_session, "avance", carrera="ZZ")
 
 
 async def test_avance_usa_plan_vigente(db_session: AsyncSession) -> None:
@@ -154,5 +169,5 @@ async def test_avance_usa_plan_vigente(db_session: AsyncSession) -> None:
     db_session.add(AlumnoCarrera(alumno_id=alumno.id, plan_id=plan_viejo.id, estado_academico="alumno_regular"))
     await db_session.commit()
 
-    filas = await _run(db_session, "avance", alu="35120001")
-    assert [(fila["carrera"], fila["total"]) for fila in filas] == [("P", 26)]
+    hoja = await _run(db_session, "avance", carrera="P", range="70-100", subrange="70-80")
+    assert [(f["corte"], f["total"]) for f in hoja["alumnos"] if f["alu"] == "35120001"] == [("total", 26)]
