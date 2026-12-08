@@ -3,7 +3,6 @@ import {
 	ActionIcon,
 	Alert,
 	Anchor,
-	Blockquote,
 	Box,
 	Breadcrumbs,
 	Button,
@@ -13,23 +12,23 @@ import {
 	Loader,
 	LoadingOverlay,
 	MultiSelect,
-	Radio,
+	Paper,
+	Progress,
+	ScrollArea,
+	SegmentedControl,
 	Select,
 	Stack,
 	Text,
+	Tooltip,
 } from "@mantine/core";
 import { ArrowLeft, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import {
 	AvanceCharts,
 	type ChartGroup,
 	type ChartView,
 } from "@/components/workspace/studio/AvanceCharts";
-import {
-	AvanceChart,
-	avanceSeries,
-} from "@/components/workspace/studio/MetricaResult";
 import {
 	type AvanceGroup,
 	type AvanceResult,
@@ -80,7 +79,8 @@ const GROUP_LABELS: Record<string, string> = {
 	complementario: "Complementario",
 	orientacion: "Orientación",
 	taller: "Taller",
-	"sin nucleo": "Sin núcleo",
+	// In every plan the materias without núcleo are Inglés I and II.
+	"sin nucleo": "Inglés",
 	"sin area": "Sin área",
 };
 
@@ -100,13 +100,44 @@ function sortGroups(tree: AvanceGroup[], groupBy: string): AvanceGroup[] {
 }
 
 const groupLabel = (group: string) => GROUP_LABELS[group] ?? group;
-const rangeLabel = (range: string) => `${range.replace("-", "–")}%`;
+const span = (lo: number, hi: number) => (lo === hi ? `${lo}` : `${lo}–${hi}`);
+// "70-80" is a range of percent; "8-9/26" (or "12/26") counts of materias, the subrange of a group with a single
+// plan total; "all" the whole range, opened from its link.
+type ParsedRange =
+	| { kind: "pct"; a: number; b: number }
+	| { kind: "count"; lo: number; hi: number; n: number };
+function parseRange(range: string): ParsedRange {
+	const [ks, n] = range.split("/");
+	const [lo, hi = lo] = ks.split("-").map(Number);
+	return n === undefined
+		? { kind: "pct", a: lo, b: hi }
+		: { kind: "count", lo, hi, n: Number(n) };
+}
 
-// Light to strong as the avance grows; the label always says the range, color never carries it alone.
-const COLORS = ["gray", "yellow", "primary", "green"];
+const rangeLabel = (range: string) => {
+	if (range === "all") return "Todo el rango";
+	const r = parseRange(range);
+	if (r.kind === "pct") return `${r.a}–${r.b}%`;
+	const pct = (k: number) => Math.round((k / r.n) * 100);
+	return `${span(r.lo, r.hi)}/${r.n} (${span(pct(r.lo), pct(r.hi))}%)`;
+};
 
-// Subranges get hues of their own, so level 1 never reads as the ranges of level 0; at most three per range.
-const SUB_COLORS = ["teal", "indigo", "grape"];
+// Red to green as the avance grows (gray at .3 vanished on the leaf bars); the label always says the range.
+const COLORS = ["red", "orange", "yellow", "primary", "lime", "green"];
+
+// Subranges get hues of their own, so level 1 never reads as level 0; counts of materias can make a dozen, so they cycle rather than run out (an undefined one paints black).
+const SUB_COLORS = [
+	"teal",
+	"indigo",
+	"grape",
+	"cyan",
+	"violet",
+	"pink",
+	"orange",
+	"lime",
+	"red",
+	"blue",
+];
 
 const MAX_CARRERAS = 3;
 
@@ -117,15 +148,241 @@ export interface Carrera {
 	sigla: string;
 }
 
+// One color per núcleo or área in the leaf's stacked bars; each slice's tooltip carries the name.
+const STACK_COLORS = [
+	"blue",
+	"teal",
+	"grape",
+	"orange",
+	"cyan",
+	"pink",
+	"lime",
+	"indigo",
+	"red",
+];
+
+// The leaf: a bar per alumno on a fixed 0–100 % scale, split by what each núcleo (or área, the branch it came
+// from) adds to their total; the slices are aprobadas over the plan, so they add up to the avance.
+// Where an alumno sits inside the segment they were reached from, in materias of their own plan: the counts the
+// segment can hold run from its floor to its ceiling ("30-50" of 26 is 8..12; "8-9/26" is 8..9; "all" its range).
+function segmentProgress(
+	range: string,
+	subrange: string,
+	hechas: number,
+	total: number,
+): { value: number; k: number; top: number; floor: number } {
+	const segment = parseRange(subrange && subrange !== "all" ? subrange : range);
+	let ks2: number[];
+	if (segment.kind === "count") {
+		ks2 = [segment.lo, segment.hi];
+	} else {
+		const { a, b } = segment;
+		// Half-open like analytika's ranges, except the top one: 100% belongs to 90-100.
+		const inside = (k: number) => {
+			const pct = (k / total) * 100;
+			return (a <= pct && pct < b) || (pct === b && b === 100);
+		};
+		ks2 = Array.from({ length: total + 1 }, (_, k) => k).filter(inside);
+	}
+	const floor = Math.min(...ks2);
+	const top = Math.max(...ks2);
+	const k = Math.min(top, Math.max(0, hechas));
+	// Scaled 0..top, not floor..top: in a pair (4–5) floor..top only knew 0% and 100%, and 4 read as nothing.
+	// A segment that only holds 0 materias has nothing to fill: an empty bar, not a full one.
+	return { value: top ? (k / top) * 100 : 0, k, top, floor };
+}
+
+// A count-of-materias range ("1/2", few-materia groups) takes the color of the percent band it falls in, so 100%
+// is green in Taller as in Básico.
+const BANDS = [15, 30, 50, 70, 90];
+function bandColor(range: string, i: number): string {
+	const r = parseRange(range);
+	if (r.kind === "pct") return COLORS[i];
+	const pct = (r.lo / r.n) * 100;
+	return COLORS[BANDS.filter((b) => pct >= b).length];
+}
+
+// The materias a range spans, read off its subranges when they are counts ("8-9/26" … "12/26" → 8..12 of 26);
+// none when they are percent steps (mixed plan totals).
+function materiasOf(
+	r: AvanceGroup["ranges"][number],
+): { lo: number; hi: number; n: number } | undefined {
+	const counts = r.subranges.flatMap((s) => {
+		const p = parseRange(s.range);
+		return p.kind === "pct"
+			? []
+			: [
+					{ k: p.lo, n: p.n },
+					{ k: p.hi, n: p.n },
+				];
+	});
+	if (!counts.length) return undefined;
+	const ks = counts.map((c) => c.k);
+	return { lo: Math.min(...ks), hi: Math.max(...ks), n: counts[0].n };
+}
+
+// How a range or subrange reads in a tooltip: "2 de 3 materias (67%)", "13–18 de 26 materias (50–70%)".
+function describe(
+	range: string,
+	materias?: { lo: number; hi: number; n: number },
+): string {
+	const r = parseRange(range);
+	if (r.kind === "count") {
+		const pct = (k: number) => Math.round((k / r.n) * 100);
+		return `${span(r.lo, r.hi)} de ${r.n} materias (${span(pct(r.lo), pct(r.hi))}%)`;
+	}
+	if (!materias) return rangeLabel(range);
+	return `${span(materias.lo, materias.hi)} de ${materias.n} materias (${rangeLabel(range)})`;
+}
+
+// A range that can only hold one count of materias (Introductorio's 50–70% is 2/3, nothing else) has nothing to
+// open: it goes straight to its alumnos.
+const onlySub = (r?: AvanceGroup["ranges"][number]) =>
+	r?.subranges.length === 1 ? r.subranges[0].range : "";
+
+// From a range's subranges, its alumnos all at once: no need to pick a subrange to see who is in it.
+function RangeAlumnosLink({
+	count,
+	onOpen,
+}: {
+	count?: number;
+	onOpen: () => void;
+}) {
+	if (!count) return null;
+	return (
+		<Anchor
+			component="button"
+			size="sm"
+			onClick={onOpen}
+			aria-label={`Ver los ${count} alumnos del rango`}
+			style={{ whiteSpace: "nowrap" }}
+		>
+			Ver los {count} →
+		</Anchor>
+	);
+}
+
+// The last crumb, spelled out: "0–30% de materias aprobadas", "0–1 materias aprobadas", "2 materias aprobadas".
+function crumbOf(level: Level, value: string, short: string): string {
+	if (level === "group") return short;
+	if (value === "all") return short;
+	const r = parseRange(value);
+	if (r.kind === "pct") return `${short} de materias aprobadas`;
+	const s = r.lo === 1 ? "" : "s";
+	return r.lo === r.hi
+		? `${r.lo} materia${s} aprobada${s}`
+		: `${r.lo}–${r.hi} materias aprobadas`;
+}
+
+// Waiting for a level: centered in the space the chart will take, so it does not sit on the edge.
+function Loading() {
+	return (
+		<Center h={240}>
+			<Group gap="xs">
+				<Loader size="sm" />
+				<Text size="sm" c="dimmed">
+					Calculando…
+				</Text>
+			</Group>
+		</Center>
+	);
+}
+
+// The shade the charts paint a segment with: a subrange's hue, or the range's when its whole range was opened.
+function segmentColor(
+	group: AvanceGroup | undefined,
+	state: AvanceState,
+): string | undefined {
+	const ranges = group?.ranges ?? [];
+	const r = ranges.findIndex((x) => x.range === state.range);
+	if (r < 0) return undefined;
+	if (
+		!state.subrange ||
+		state.subrange === "all" ||
+		state.subrange === state.range
+	)
+		return `${bandColor(state.range, r)}.3`;
+	const sub = ranges[r].subranges.findIndex((x) => x.range === state.subrange);
+	return sub < 0 ? undefined : `${SUB_COLORS[sub % SUB_COLORS.length]}.3`;
+}
+
+// The segment bar's tooltip: the range and what the alumno has, "Rango 8–12 (30–50%): 10 aprobadas".
+function segmentTip(
+	seg: { k: number; top: number; floor: number },
+	n: number,
+	group?: string,
+): string {
+	const [lo, hi, k] = [seg.floor, seg.top, seg.k];
+	const pct = (x: number) => Math.round((x / n) * 100);
+	const [ks, pcts] =
+		lo === hi
+			? [`${lo}`, `${pct(lo)}%`]
+			: [`${lo}–${hi}`, `${pct(lo)}–${pct(hi)}%`];
+	const aprobadas = `${k} aprobada${k === 1 ? "" : "s"}`;
+	// Grouped, the range is of the group's materias: say whose, and of how many.
+	if (group) return `${group}, rango ${ks} de ${n} (${pcts}): ${aprobadas}`;
+	return `Rango ${ks} (${pcts}): ${aprobadas}`;
+}
+
+// One row per bar, all the same length: the bar, and on the right the numbers that say what it measures.
+function BarRow({
+	label,
+	value,
+	children,
+	size = "lg",
+	color,
+	tooltip,
+}: {
+	label: string;
+	value?: number;
+	children?: ReactNode;
+	size?: "lg" | "md";
+	color?: string;
+	tooltip?: string;
+}) {
+	const bar = (
+		<Progress
+			value={Math.round(value ?? 0)}
+			size={size}
+			color={color}
+			aria-label={label}
+		/>
+	);
+	return (
+		<Group gap="sm" wrap="nowrap">
+			<Box style={{ flex: 1 }}>
+				{children ??
+					(tooltip ? (
+						<Tooltip label={tooltip}>
+							<Box>{bar}</Box>
+						</Tooltip>
+					) : (
+						bar
+					))}
+			</Box>
+			<Text size="xs" fw={600} w={96} ta="right">
+				{label}
+			</Text>
+		</Group>
+	);
+}
+
+// The leaf: per alumno, the total split by núcleo or área; when grouped, their avance in that group; and where
+// they sit inside the segment they were reached from, so alumnos of one segment compare without reading as equal.
 function Leaf({
 	rows,
-	carreraLabel,
+	field,
+	state,
+	segmentColor,
 }: {
 	rows: MetricaRow[] | undefined;
-	carreraLabel: string;
+	field: "nucleo" | "area";
+	state: AvanceState;
+	/** The color the segment had in the chart it was picked from, so the bar that measures it reads as it. */
+	segmentColor?: string;
 }) {
 	// Until the leaf arrives the result on screen is the previous level's, with no alumnos yet.
-	if (!rows) return <Loader size="xs" />;
+	if (!rows) return <Loading />;
 	const totals = rows.filter((r) => r.corte === "total");
 	if (!totals.length)
 		return (
@@ -133,16 +390,109 @@ function Leaf({
 				No hay alumnos en este segmento.
 			</Text>
 		);
-	const labels = Object.fromEntries(
-		totals.map((r) => [String(r.alu), `${r.nombre} · DNI ${r.alu}`]),
-	);
-	// Only the chart: each bar already names its alumno, so a table beside it said everything twice.
+	const prefix = `${field}: `;
+	const ofField = rows.filter((r) => String(r.corte).startsWith(prefix));
+	const groups = sortGroups(
+		[...new Set(ofField.map((r) => String(r.corte).slice(prefix.length)))].map(
+			(group) => ({ group, count: 0, ranges: [] }),
+		),
+		field,
+	).map((g) => g.group);
+	const color = (group: string) =>
+		STACK_COLORS[groups.indexOf(group) % STACK_COLORS.length];
+	// Grouped, the segment was measured on the group, not on the total: the middle bar and the last one read it.
+	const ofGroup = (t: MetricaRow) =>
+		state.group_by
+			? rows.find(
+					(r) => r.alu === t.alu && r.corte === `${field}: ${state.group}`,
+				)
+			: undefined;
 	return (
-		<AvanceChart
-			series={avanceSeries(rows, labels, {
-				[String(rows[0].carrera)]: carreraLabel,
-			})}
-		/>
+		<Stack gap="sm">
+			{/* No legend: each slice of the bars names itself in its tooltip. */}
+			<ScrollArea.Autosize mah="55vh">
+				<Stack gap="sm">
+					{totals.map((t) => {
+						const name = `${t.nombre} · DNI ${t.alu}`;
+						const plan = Number(t.total) || 1;
+						// Grouped, the segment was measured on the group: the middle bar shows it, the last one reads it.
+						const g = ofGroup(t);
+						const base = g ?? t;
+						const seg = segmentProgress(
+							state.range,
+							state.subrange,
+							Number(base.aprobadas),
+							Number(base.total) || 1,
+						);
+						return (
+							<Stack key={String(t.alu)} gap={4}>
+								<Text size="sm" truncate>
+									{name}
+								</Text>
+								<BarRow label={`${t.porcentaje}% (${t.aprobadas}/${t.total})`}>
+									<Progress.Root size="lg" aria-label={name}>
+										{ofField
+											.filter((r) => r.alu === t.alu && Number(r.aprobadas) > 0)
+											// Núcleos as the plan runs them, áreas by name.
+											.sort(
+												(a, b) =>
+													groups.indexOf(String(a.corte).slice(prefix.length)) -
+													groups.indexOf(String(b.corte).slice(prefix.length)),
+											)
+											.map((r) => {
+												const group = String(r.corte).slice(prefix.length);
+												return (
+													<Tooltip
+														key={group}
+														label={`${groupLabel(group)}: ${r.aprobadas} de ${r.total} aprobadas`}
+													>
+														<Progress.Section
+															value={(Number(r.aprobadas) / plan) * 100}
+															color={color(group)}
+															aria-label={`${name} · ${groupLabel(group)}`}
+														/>
+													</Tooltip>
+												);
+											})}
+										{/* The empty end gets a tooltip too: what is still to approve. */}
+										{Number(t.aprobadas) < plan && (
+											<Tooltip
+												label={`Faltan ${plan - Number(t.aprobadas)} de ${plan}`}
+											>
+												<Progress.Section
+													value={((plan - Number(t.aprobadas)) / plan) * 100}
+													color="gray.2"
+													aria-label={`${name} · faltan`}
+												/>
+											</Tooltip>
+										)}
+									</Progress.Root>
+								</BarRow>
+								{g && (
+									<BarRow
+										size="md"
+										label={`${g.porcentaje}% (${g.aprobadas}/${g.total})`}
+										value={Number(g.porcentaje)}
+										tooltip={`${groupLabel(state.group)}: ${g.aprobadas} de ${g.total} aprobadas`}
+									/>
+								)}
+								<BarRow
+									size="md"
+									label={`${Math.round(seg.value)}% (${seg.k}/${seg.top})`}
+									value={seg.value}
+									color={segmentColor}
+									tooltip={segmentTip(
+										seg,
+										Number(base.total) || 1,
+										g ? groupLabel(state.group) : undefined,
+									)}
+								/>
+							</Stack>
+						);
+					})}
+				</Stack>
+			</ScrollArea.Autosize>
+		</Stack>
 	);
 }
 
@@ -169,7 +519,8 @@ function chartGroups(
 					key: s.range,
 					label: rangeLabel(s.range),
 					count: s.count,
-					color: SUB_COLORS[i],
+					color: SUB_COLORS[i % SUB_COLORS.length],
+					detail: describe(s.range),
 					onSelect: () => onChange({ ...state, subrange: s.range }),
 				})),
 			},
@@ -188,15 +539,22 @@ function chartGroups(
 					range,
 					subrange,
 				});
+		const totals = new Set(g.ranges.map((r) => materiasOf(r)?.n));
+		const [n] = totals;
 		return {
 			key: g.group,
 			label: groupLabel(g.group),
+			caption:
+				totals.size === 1 && n
+					? `${n} materia${n === 1 ? "" : "s"}`
+					: undefined,
 			slices: g.ranges.map((r, i) => ({
 				key: r.range,
 				label: rangeLabel(r.range),
 				count: r.count,
-				color: COLORS[i],
-				onSelect: at(r.range),
+				color: bandColor(r.range, i),
+				detail: describe(r.range, materiasOf(r)),
+				onSelect: at(r.range, onlySub(r)),
 			})),
 		};
 	});
@@ -254,17 +612,6 @@ function chosenLevels(state: AvanceState): { level: Level; label: string }[] {
 		.map(([level, value, label]) => ({ level, label: label(value) }));
 }
 
-function KeyValue({ label, value }: { label: string; value?: number }) {
-	return (
-		<Text size="lg">
-			<Text span inherit fw={700}>
-				{label}:
-			</Text>{" "}
-			{value ?? 0}
-		</Text>
-	);
-}
-
 // No Aplicar (D6): every change refetches; only the latest request may paint.
 function useAvanceResults(state: AvanceState) {
 	const [results, setResults] = useState<Record<string, AvanceResult> | null>(
@@ -312,18 +659,21 @@ const withCount = (label: string, n: number) => `${label} (${n})`;
 
 // The cascade (D6): each control's options come from the tree, with their counts, and reset the ones below.
 function Controls({
+	summary,
 	state,
 	onChange,
 	carreras,
 	tree,
 	comparing,
 }: {
+	summary?: ReactNode;
 	state: AvanceState;
 	onChange: (state: AvanceState) => void;
 	carreras: Carrera[];
 	tree: AvanceGroup[];
 	comparing: boolean;
 }) {
+	const [carrerasOpen, setCarrerasOpen] = useState(false);
 	const set = (level: (typeof LEVELS)[number], value: string) =>
 		onChange(withLevel(state, level, value));
 	const ofGroup = tree.find(
@@ -336,7 +686,19 @@ function Controls({
 	const drilled = Boolean(state.range);
 	return (
 		<Stack gap="sm">
+			{summary && (
+				<Paper withBorder p="xs" bg="var(--mantine-color-gray-0)">
+					{summary}
+				</Paper>
+			)}
 			<MultiSelect
+				// Closes on each pick: left open, the list covered the controls below it.
+				dropdownOpened={carrerasOpen}
+				onDropdownOpen={() => setCarrerasOpen(true)}
+				onDropdownClose={() => setCarrerasOpen(false)}
+				onOptionSubmit={() => setCarrerasOpen(false)}
+				// A picked one leaves the list: a second click on it unpicked it and left a stale pill behind.
+				hidePickedOptions
 				label="Carreras"
 				description={`Hasta ${MAX_CARRERAS} para comparar`}
 				placeholder={state.carrera ? undefined : "Elegí una carrera"}
@@ -368,21 +730,27 @@ function Controls({
 				disabled={drilled}
 				searchable
 			/>
-			<Radio.Group
-				label="Agrupar por"
-				value={state.group_by}
-				onChange={(v) => set("group_by", v)}
-			>
-				<Group gap="md" mt={4}>
-					<Radio value="" label="Sin agrupar" disabled={drilled} />
-					<Radio
-						value="nucleo"
-						label="Núcleo"
-						disabled={comparing || drilled}
-					/>
-					<Radio value="area" label="Área" disabled={comparing || drilled} />
-				</Group>
-			</Radio.Group>
+			<Stack gap={4}>
+				<Text size="sm" fw={500}>
+					Agrupar por
+				</Text>
+				<SegmentedControl
+					aria-label="Agrupar por"
+					fullWidth
+					// "" is no option value for SegmentedControl: "none" stands for ungrouped.
+					value={state.group_by || "none"}
+					onChange={(v) => set("group_by", v === "none" ? "" : v)}
+					data={[
+						{ value: "none", label: "Sin agrupar", disabled: drilled },
+						{
+							value: "nucleo",
+							label: "Núcleo",
+							disabled: comparing || drilled,
+						},
+						{ value: "area", label: "Área", disabled: comparing || drilled },
+					]}
+				/>
+			</Stack>
 			{state.group_by && (
 				<Select
 					label={state.group_by === "nucleo" ? "Núcleo" : "Área"}
@@ -408,7 +776,12 @@ function Controls({
 					disabled: !r.count,
 				}))}
 				value={state.range || null}
-				onChange={(v) => set("range", v ?? "")}
+				onChange={(v) =>
+					onChange({
+						...withLevel(state, "range", v ?? ""),
+						subrange: onlySub(ofGroup?.ranges.find((r) => r.range === v)),
+					})
+				}
 				clearable
 			/>
 			<Select
@@ -491,11 +864,21 @@ export function AvanceView({
 			label: carreraNombre,
 			to: withLevel(state, "group_by", state.group_by),
 		},
-		...chosen.map((n) => ({
-			label: n.label,
-			to: withLevel(state, n.level, state[n.level]),
-		})),
 	];
+	chosen.forEach((n, i) => {
+		crumbs.push({
+			// Only the last crumb says what is measured; the ones before it stay short.
+			label:
+				i === chosen.length - 1
+					? crumbOf(n.level, state[n.level], n.label)
+					: n.label,
+			// A single-value range skipped its level (D3): its crumb goes where the one before it does.
+			to:
+				n.level === "range" && onlySub(ofRange)
+					? crumbs[crumbs.length - 1].to
+					: withLevel(state, n.level, state[n.level]),
+		});
+	});
 
 	const groups = comparing
 		? comparisonGroups(codes, results ?? {}, siglaOf, go)
@@ -503,45 +886,55 @@ export function AvanceView({
 
 	// Inside the view, not above the tabs: the way back belongs to the level it leaves.
 	// The crumbs show at every level, so level 0 already reads as their root; the arrow only once there is a way up.
+	const inRange = state.range ? ofRange?.count : 0;
 	const nav = (
-		<Group gap="xs" wrap="nowrap" mih={28}>
-			{/* Always laid out, so the crumbs sit in the same spot at every level; hidden and inert at level 0. */}
-			<ActionIcon
-				variant="light"
-				aria-label="Volver"
-				disabled={crumbs.length < 2}
-				opacity={crumbs.length < 2 ? 0 : 1}
-				aria-hidden={crumbs.length < 2}
-				onClick={() => {
-					// A restored state has no history: then one crumb up.
-					const previous = history.at(-1) ?? crumbs[crumbs.length - 2].to;
-					setHistory((h) => h.slice(0, -1));
-					onChange(previous);
-				}}
-			>
-				<ArrowLeft size={16} />
-			</ActionIcon>
-			{/* Every crumb in one style; the ones above the current level are buttons, underlined on hover. */}
-			<Breadcrumbs separator="›">
-				{crumbs.map((m, i) =>
-					i === crumbs.length - 1 ? (
-						<Text key={m.label} size="lg" fw={600}>
-							{m.label}
-						</Text>
-					) : (
-						<Anchor
-							key={m.label}
-							component="button"
-							size="lg"
-							fw={600}
-							c="inherit"
-							onClick={() => go(m.to)}
-						>
-							{m.label}
-						</Anchor>
-					),
-				)}
-			</Breadcrumbs>
+		<Group justify="space-between" wrap="nowrap" mih={28}>
+			<Group gap="xs" wrap="nowrap">
+				{/* Always laid out, so the crumbs sit in the same spot at every level; hidden and inert at level 0. */}
+				<ActionIcon
+					variant="light"
+					aria-label="Volver"
+					disabled={crumbs.length < 2}
+					opacity={crumbs.length < 2 ? 0 : 1}
+					aria-hidden={crumbs.length < 2}
+					onClick={() => {
+						// A restored state has no history: then one crumb up.
+						const previous = history.at(-1) ?? crumbs[crumbs.length - 2].to;
+						setHistory((h) => h.slice(0, -1));
+						onChange(previous);
+					}}
+				>
+					<ArrowLeft size={16} />
+				</ActionIcon>
+				{/* Every crumb in one style; the ones above the current level are buttons, underlined on hover. */}
+				<Breadcrumbs separator="›">
+					{crumbs.map((m, i) =>
+						i === crumbs.length - 1 ? (
+							<Text key={m.label} size="lg" fw={600}>
+								{m.label}
+							</Text>
+						) : (
+							<Anchor
+								key={m.label}
+								component="button"
+								size="lg"
+								fw={600}
+								c="inherit"
+								onClick={() => go(m.to)}
+							>
+								{m.label}
+							</Anchor>
+						),
+					)}
+				</Breadcrumbs>
+			</Group>
+			{/* The way down to every alumno of the range, opposite the way back. */}
+			{!comparing && !state.subrange && (
+				<RangeAlumnosLink
+					count={inRange}
+					onOpen={() => go({ ...state, subrange: "all" })}
+				/>
+			)}
 		</Group>
 	);
 
@@ -555,30 +948,21 @@ export function AvanceView({
 				</Center>
 			);
 		if (error) return <Alert color="red">{error}</Alert>;
-		if (!result)
-			return (
-				<Group gap="xs">
-					<Loader size="xs" />
-					<Text size="sm" c="dimmed">
-						Calculando…
-					</Text>
-				</Group>
-			);
+		if (!result) return <Loading />;
 		if (state.subrange)
 			return (
 				<Stack gap="md">
 					{nav}
-					<Leaf rows={result.alumnos} carreraLabel={siglaOf(state.carrera)} />
+					<Leaf
+						rows={result.alumnos}
+						field={state.group_by || "nucleo"}
+						state={state}
+						segmentColor={segmentColor(ofGroup, state)}
+					/>
 				</Stack>
 			);
 		return (
 			<Stack gap="md">
-				{!comparing && (
-					<KeyValue
-						label={state.range ? "Alumnos en este rango" : "Total de alumnos"}
-						value={state.range ? ofRange?.count : result.count}
-					/>
-				)}
 				<AvanceCharts
 					groups={groups}
 					picked={view}
@@ -593,21 +977,6 @@ export function AvanceView({
 		<Grid columns={10} gap="lg">
 			<Grid.Col span={{ base: 10, md: 7 }}>
 				<Stack gap="sm">
-					{state.carrera && (
-						// What the figures are about, as in the other metrics: full names, never cut.
-						<Blockquote color="gray" p="xs" pl="md">
-							<Text size="sm">
-								{codes.length > 1 ? "Carreras" : "Carrera"}:{" "}
-								{codes.map(nameOf).join("; ")}
-							</Text>
-							{state.group_by && (
-								<Text size="sm">
-									Agrupado por:{" "}
-									{state.group_by === "nucleo" ? "núcleo" : "área"}
-								</Text>
-							)}
-						</Blockquote>
-					)}
 					{/* Floating, so a refetch never shifts the chart under the pointer. */}
 					<Box pos="relative">
 						<LoadingOverlay
@@ -622,6 +991,25 @@ export function AvanceView({
 			</Grid.Col>
 			<Grid.Col span={{ base: 10, md: 3 }}>
 				<Controls
+					summary={
+						state.carrera && (
+							// What the figures are about, on top of the controls that pick it: full names, never cut.
+							<Stack gap={2}>
+								<Text size="sm">
+									{codes.length > 1 ? "Carreras" : "Carrera"}:{" "}
+									{codes.map(nameOf).join("; ")}
+								</Text>
+								{!comparing && result && (
+									<Text size="sm">
+										<Text span inherit fw={700}>
+											{state.range ? "Alumnos en rango:" : "Total de alumnos:"}
+										</Text>{" "}
+										{state.range ? (ofRange?.count ?? 0) : result.count}
+									</Text>
+								)}
+							</Stack>
+						)
+					}
 					state={state}
 					onChange={go}
 					carreras={carreras}

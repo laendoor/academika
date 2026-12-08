@@ -1,8 +1,6 @@
 "use client";
 import {
-	Group,
 	List,
-	Progress,
 	ScrollArea,
 	Stack,
 	Table,
@@ -344,119 +342,5 @@ function CronologiaCarrera({
 				</Stack>
 			))}
 		</Stack>
-	);
-}
-
-// avance: one series per (alumno, carrera), each a list of cortes, "total" first.
-interface AvanceSerie {
-	key: string;
-	title: string;
-	cortes: {
-		corte: string;
-		label: string;
-		porcentaje: number;
-		/** "2/26": materias aprobadas over the corte's total. */
-		fraction: string;
-	}[];
-}
-
-function corteLabel(corte: string): string {
-	if (corte === "total") return "Total del plan";
-	const [field, value] = corte.split(": ");
-	return `${field === "area" ? "Área" : field === "nucleo" ? "Núcleo" : field}: ${value}`;
-}
-
-export function avanceSeries(
-	rows: MetricaRow[],
-	alumnoLabels: Record<string, string>,
-	carreraLabels: Record<string, string>,
-): AvanceSerie[] {
-	const series = new Map<string, AvanceSerie>();
-	for (const r of rows) {
-		const key = `${r.alu}|${r.carrera}`;
-		if (!series.has(key)) {
-			const alumno = alumnoLabels[String(r.alu)] ?? `DNI ${r.alu}`;
-			const carrera = carreraLabels[String(r.carrera)] ?? String(r.carrera);
-			series.set(key, { key, title: `${alumno} — ${carrera}`, cortes: [] });
-		}
-		series.get(key)?.cortes.push({
-			corte: String(r.corte),
-			label: corteLabel(String(r.corte)),
-			fraction: `${r.aprobadas}/${r.total}`,
-			porcentaje: Number(r.porcentaje ?? 0),
-		});
-	}
-	return [...series.values()];
-}
-
-// A bar per item on a fixed 0–100% scale, so its length is the avance itself: @mantine/charts
-// BarsList scales against the longest bar in the list, which made 50% look complete next to 25%.
-function PercentBars({
-	items,
-}: {
-	items: { name: string; value: number; fraction: string }[];
-}) {
-	return (
-		<Stack gap="sm">
-			{items.map((item) => (
-				<Stack key={item.name} gap={4}>
-					<Group justify="space-between" wrap="nowrap" gap="sm">
-						<Text size="sm" truncate>
-							{item.name}
-						</Text>
-						<Text size="sm" fw={600}>
-							{item.value}% ({item.fraction})
-						</Text>
-					</Group>
-					<Progress value={item.value} size="lg" aria-label={item.name} />
-				</Stack>
-			))}
-		</Stack>
-	);
-}
-
-// One alumno: its cortes as bars. Several: one group per corte, an alumno per bar, to compare.
-export function AvanceChart({ series }: { series: AvanceSerie[] }) {
-	if (series.length === 1)
-		return (
-			<ScrollArea.Autosize mah="55vh">
-				<PercentBars
-					items={series[0].cortes.map((c) => ({
-						name: c.label,
-						value: c.porcentaje,
-						fraction: c.fraction,
-					}))}
-				/>
-			</ScrollArea.Autosize>
-		);
-	const cortes = [
-		...new Set(series.flatMap((s) => s.cortes.map((c) => c.corte))),
-	];
-	return (
-		<ScrollArea.Autosize mah="55vh">
-			<Stack gap="lg">
-				{cortes.map((corte) => (
-					<Stack key={corte} gap="xs">
-						<Title order={4} size="h6">
-							{corteLabel(corte)}
-						</Title>
-						<PercentBars
-							items={series.flatMap((s) => {
-								const c = s.cortes.find((x) => x.corte === corte);
-								return c
-									? [
-											{
-												name: s.title,
-												value: c.porcentaje,
-												fraction: c.fraction,
-											},
-										]
-									: [];
-							})}
-						/>
-					</Stack>
-				))}
-			</Stack>
-		</ScrollArea.Autosize>
 	);
 }
