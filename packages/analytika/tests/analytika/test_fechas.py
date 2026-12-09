@@ -2,17 +2,12 @@ from datetime import date
 
 import pytest
 from analytika.errors import MetricaParamError
-from analytika.utils.fechas import indice_periodo, parse_year, periodo
+from analytika.utils.fechas import indice_periodo, parse_year, periodo_cursada, periodo_lectivo
 
 
-def test_periodo_usa_la_fecha_si_esta():
-    assert periodo(2021, "2C", date(2021, 7, 1)) == "2021-S1"
-
-
-@pytest.mark.parametrize(("anio", "cuatrimestre"), [(2021, "1C"), (2021, "2C")])
-def test_periodo_sin_fecha_usa_el_cuatrimestre_guardado(anio: int, cuatrimestre: str) -> None:
-    esperado = "2021-S1" if cuatrimestre == "1C" else "2021-S2"
-    assert periodo(anio, cuatrimestre, None) == esperado
+@pytest.mark.parametrize(("cuatrimestre", "esperado"), [("1C", "2016-S1"), ("2C", "2016-S2")])
+def test_periodo_cursada_usa_el_cuatrimestre_de_guarani(cuatrimestre: str, esperado: str) -> None:
+    assert periodo_cursada(2016, cuatrimestre) == esperado
 
 
 def test_indice_periodo():
@@ -27,3 +22,17 @@ def test_parse_year():
 def test_parse_year_invalido():
     with pytest.raises(MetricaParamError, match="ingreso"):
         parse_year("abc", "ingreso")
+
+
+@pytest.mark.parametrize(
+    ("fecha", "periodo"),
+    [
+        (date(2016, 1, 1), "2016-S1"),
+        (date(2016, 3, 16), "2016-S1"),
+        (date(2016, 6, 30), "2016-S1"),
+        (date(2016, 7, 1), "2016-S2"),
+        (date(2016, 12, 31), "2016-S2"),
+    ],
+)
+def test_periodo_lectivo(fecha: date, periodo: str) -> None:
+    assert periodo_lectivo(fecha) == periodo

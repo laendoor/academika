@@ -90,7 +90,7 @@ async def test_promedios(db_session: AsyncSession) -> None:
     await _seed(db_session)
 
     [general] = await _run(db_session, "promedios")
-    assert general == {"general": 6.97, "general_sin_aplazos": 7.5, "reciente": 7.05, "reciente_sin_aplazos": 7.34}
+    assert general == {"general": 6.97, "general_sin_aplazos": 7.5, "reciente": 6.7, "reciente_sin_aplazos": 7.14}
 
     [un_alumno] = await _run(db_session, "promedios", ingreso="2018")
     assert un_alumno == {"general": 7.24, "general_sin_aplazos": 7.5, "reciente": 6.86, "reciente_sin_aplazos": 7.67}

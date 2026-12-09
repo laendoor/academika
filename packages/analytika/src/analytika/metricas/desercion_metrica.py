@@ -6,9 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from analytika.base import MetricaBase, MetricaResult, Param
 from analytika.errors import MetricaNotFoundError, MetricaParamError
 from analytika.metricas.avance_metrica import avance_por_corte
-from analytika.reglas import APROBADAS, ELECTIVE_REQUIREMENTS, clasificar_nota, periodo_cuatrimestral
+from analytika.reglas import APROBADAS, ELECTIVE_REQUIREMENTS, clasificar_nota
 from analytika.services import AlumnoService, CarreraService, CursadaService, PlanDeEstudioService
-from analytika.utils.fechas import indice_periodo, periodo
+from analytika.utils.fechas import indice_periodo, periodo_cursada, periodo_lectivo
 from analytika.utils.numeros import porcentaje
 from analytika.utils.params import param, require_param
 
@@ -98,8 +98,8 @@ class DesercionMetrica(MetricaBase):
             if clasificar_nota(nota) in APROBADAS:
                 aprobadas[alumno_id].add(materia_id)
         activos: dict[Any, set[int]] = defaultdict(set)
-        for alumno_id, anio, cuatrimestre, fecha in await cursadas.periodos_de_poblacion(carrera.id):
-            activos[alumno_id].add(indice_periodo(periodo(anio, cuatrimestre, fecha)))
+        for alumno_id, anio, cuatrimestre in await cursadas.periodos_de_poblacion(carrera.id):
+            activos[alumno_id].add(indice_periodo(periodo_cursada(anio, cuatrimestre)))
 
         # Per carrera, not global (D1 of #52): a carrera imported earlier is not judged by another's newer data.
         referencia = max((i for indices in activos.values() for i in indices), default=None)
@@ -111,8 +111,7 @@ class DesercionMetrica(MetricaBase):
             if plan_completo(plan_materias, aprobadas[alumno.id], requisitos):
                 continue
             anio_ingreso = str(alumno.fecha_ingreso.year) if alumno.fecha_ingreso else "sin ingreso"
-            # Cohorte is the calendar year; ingreso the cuatrimestre, like cursadas (March 2024 is 2023-S2).
-            ingreso = indice_periodo(periodo_cuatrimestral(alumno.fecha_ingreso)) if alumno.fecha_ingreso else None
+            ingreso = indice_periodo(periodo_lectivo(alumno.fecha_ingreso)) if alumno.fecha_ingreso else None
             inactivos = None if referencia is None else inactividad(activos[alumno.id], referencia, ingreso)
             suyo = estado_desercion(inactivos, n)
             cuenta = por_cohorte[anio_ingreso]
@@ -146,9 +145,7 @@ class DesercionMetrica(MetricaBase):
                     "cohorte": key,
                     "estado": suyo,
                     "fecha_ingreso": alumno.fecha_ingreso.isoformat() if alumno.fecha_ingreso else None,
-                    "cuatrimestre_ingreso": (
-                        periodo_cuatrimestral(alumno.fecha_ingreso) if alumno.fecha_ingreso else None
-                    ),
+                    "cuatrimestre_ingreso": (periodo_lectivo(alumno.fecha_ingreso) if alumno.fecha_ingreso else None),
                     "cuatrimestres_cursados": len(activos[alumno.id]),
                     "inactivos": inactivos,
                     "ultima_actividad": (periodo_de_indice(max(activos[alumno.id])) if activos[alumno.id] else None),

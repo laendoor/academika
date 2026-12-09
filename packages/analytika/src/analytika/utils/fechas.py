@@ -1,7 +1,6 @@
 from datetime import date
 
 from analytika.errors import MetricaParamError
-from analytika.reglas import periodo_cuatrimestral
 
 
 def parse_year(value: str, key: str) -> int:
@@ -10,14 +9,27 @@ def parse_year(value: str, key: str) -> int:
     return int(value)
 
 
-def periodo(anio: int, cuatrimestre: str, fecha: date | None) -> str:
-    """Período de una cursada: la fecha manda; sin fecha, el cuatrimestre guardado."""
-    if fecha is not None:
-        return periodo_cuatrimestral(fecha)
-    return f"{anio}-S1" if cuatrimestre.startswith("1") else f"{anio}-S2"
+def periodo_cursada(anio: int, cuatrimestre: str) -> str:
+    """Período de una cursada, del año y cuatrimestre de Guaraní ("1C" → S1, "2C" → S2).
+
+    No de `fecha_inscripcion`: uno se inscribe antes de que arranque, y en feb-may caería en el cuatrimestre anterior.
+    """
+    return f"{anio}-S{cuatrimestre[0]}"
 
 
 def indice_periodo(periodo: str) -> int:
     """Índice lineal de un período 'YYYY-Sn' para comparar y restar cuatrimestres."""
     anio, semestre = periodo.split("-S")
     return int(anio) * 2 + int(semestre) - 1
+
+
+# The lectivo S1 runs january to june.
+_MES_FIN_S1_LECTIVO = 6
+
+
+def periodo_lectivo(fecha: date) -> str:
+    """Cuatrimestre del calendario lectivo de una fecha: ene-jun S1, jul-dic S2, del mismo año.
+
+    Para fechas de trámites (el ingreso), no de exámenes: la mesa de febrero rinde el cuatrimestre anterior.
+    """
+    return f"{fecha.year}-S{1 if fecha.month <= _MES_FIN_S1_LECTIVO else 2}"

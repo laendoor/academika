@@ -1,5 +1,4 @@
 import logging
-from datetime import date
 
 import pytest
 from analytika.reglas import (
@@ -9,7 +8,6 @@ from analytika.reglas import (
     PENDIENTE_APROBACION,
     PROMOCIONADO,
     clasificar_nota,
-    periodo_cuatrimestral,
 )
 
 
@@ -40,23 +38,3 @@ def test_nota_desconocida_loguea_y_queda_pendiente(caplog) -> None:
         assert clasificar_nota("X") == PENDIENTE_APROBACION
 
     assert "nota desconocida 'X'" in caplog.text
-
-
-@pytest.mark.parametrize(
-    ("fecha", "periodo"),
-    [
-        (date(2020, 1, 15), "2019-S2"),
-        (date(2020, 3, 31), "2019-S2"),
-        (date(2020, 5, 20), "2019-S2"),
-        (date(2020, 6, 1), "2020-S1"),
-        (date(2020, 7, 15), "2020-S1"),
-        (date(2020, 9, 30), "2020-S1"),
-        (date(2020, 10, 31), "2020-S1"),
-        (date(2020, 11, 1), "2020-S2"),
-        (date(2020, 12, 31), "2020-S2"),
-        (date(2021, 2, 18), "2020-S2"),
-        (date(2021, 5, 21), "2020-S2"),
-    ],
-)
-def test_periodo_cuatrimestral(fecha: date, periodo: str) -> None:
-    assert periodo_cuatrimestral(fecha) == periodo
