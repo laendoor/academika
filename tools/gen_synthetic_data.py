@@ -26,7 +26,8 @@ from types import SimpleNamespace
 from faker import Faker
 
 from analytika.metricas.avance_metrica import avance_por_corte
-from analytika.reglas import APROBADAS, ELECTIVE_REQUIREMENTS, clasificar_nota
+from analytika.notas import APROBADAS, clasificar_nota
+from analytika.planes import ELECTIVE_REQUIREMENTS
 from app.importers.guarani.parsers import parse_courses, parse_prerequisites, parse_study_plan_courses
 
 ROOT = Path(__file__).resolve().parent.parent / "synthetic-data"
@@ -122,7 +123,7 @@ def _read(name: str) -> str:
 # ── Terms ────────────────────────────────────────────────────────────────────
 # Term t of a cohort: t=0 is S1 of the ingreso year. An S1 event is dated jul–oct and an S2 event
 # feb–may of the next year, so no two terms share the (anio, cuatrimestre) key the importer derives
-# from the date, and analytika's periodo_cuatrimestral() lands each one back in its own term.
+# from the date, and analytika's periodo_cursada() reads that key back as the event's own term.
 
 
 def term_year(cohorte: int, t: int) -> tuple[int, int]:
