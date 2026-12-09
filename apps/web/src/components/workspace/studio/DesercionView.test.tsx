@@ -19,6 +19,7 @@ const runDesercion = vi.mocked(analytics.runDesercion);
 
 const CARRERAS = [
 	{ codigo: "P", label: "Tecnicatura en Programación", sigla: "TPI" },
+	{ codigo: "W", label: "Licenciatura en Informática", sigla: "LI" },
 ];
 
 function Harness({ initial }: { initial: DesercionState }) {
@@ -33,7 +34,7 @@ describe("DesercionView", () => {
 		runDesercion.mockImplementation(async (values) => ({
 			ok: true,
 			data: {
-				carrera: "P",
+				carrera: String(values.carrera),
 				n: Number(values.n),
 				referencia: "2026-S2",
 				cohortes: [
@@ -46,7 +47,7 @@ describe("DesercionView", () => {
 						tasa_riesgo: 25,
 					},
 				],
-				alumnos: values.estado
+				alumnos: values.cohorte
 					? [
 							{
 								alu: "1",
@@ -60,15 +61,15 @@ describe("DesercionView", () => {
 		}));
 	});
 
-	it("muestra la cohorte y baja de los desertores a la lista", async () => {
+	it("un clic en la fila de una cohorte abre su lista, desertores y en riesgo juntos", async () => {
 		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"] }} />);
-		const [desertores] = await screen.findAllByRole("button", {
-			name: "1",
+		const fila = await screen.findByRole("row", {
+			name: "Ver la cohorte 2023",
 		});
 		expect(
 			screen.getByText(fullText(/Contado hasta: 2026-S2/)),
 		).toBeInTheDocument();
-		fireEvent.click(desertores);
+		fireEvent.click(fila);
 		expect(
 			await screen.findByRole("button", {
 				name: "Ver la historia de Stark, Arya",
@@ -76,9 +77,24 @@ describe("DesercionView", () => {
 		).toBeInTheDocument();
 		await waitFor(() =>
 			expect(runDesercion).toHaveBeenLastCalledWith(
-				expect.objectContaining({ cohorte: "2023", estado: "desertor" }),
+				expect.objectContaining({ carrera: "P", cohorte: "2023" }),
 			),
 		);
+	});
+
+	it("comparando, la fila baja en la carrera de su tabla", async () => {
+		render(
+			<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P", "W"] }} />,
+		);
+		fireEvent.click(
+			await screen.findByRole("row", { name: "Ver la cohorte 2023 de LI" }),
+		);
+		await waitFor(() =>
+			expect(runDesercion).toHaveBeenLastCalledWith(
+				expect.objectContaining({ carrera: "W", cohorte: "2023" }),
+			),
+		);
+		expect(await screen.findByText("LI · Cohorte 2023")).toBeInTheDocument();
 	});
 
 	it("con N = 2 avisa que no hay franja de riesgo", async () => {

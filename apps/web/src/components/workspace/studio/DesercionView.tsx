@@ -34,14 +34,13 @@ import {
 	runDesercion,
 } from "@/lib/api/analytics";
 
-export type Estado = "desertor" | "riesgo";
-
-/** Controls and drill-down level in one state: cohorte+estado open the list, alumno its historia. */
+/** Controls and drill-down level in one state: a cohorte opens its list, alumno its historia. */
 export interface DesercionState {
 	carreras: string[];
+	/** The carrera the drill-down runs on: comparing, the one whose row or bar was clicked. */
+	carrera: string;
 	n: number;
 	cohorte: string;
-	estado: "" | Estado;
 	alumno: string;
 	alumno_nombre: string;
 	/** Cohortes shown, by year; null follows the default (every complete cohorte). */
@@ -50,9 +49,9 @@ export interface DesercionState {
 
 export const DESERCION_INITIAL: DesercionState = {
 	carreras: [],
+	carrera: "",
 	n: 3,
 	cohorte: "",
-	estado: "",
 	alumno: "",
 	alumno_nombre: "",
 	rango: null,
@@ -69,11 +68,6 @@ export function cohorteCompleta(
 	if (!referencia || !Number.isInteger(anio)) return true;
 	return periodoIndex(referencia) - periodoIndex(`${anio}-S1`) + 1 > n;
 }
-
-const ESTADO_LABEL: Record<Estado, string> = {
-	desertor: "Desertores",
-	riesgo: "En riesgo",
-};
 
 // Same cap as the engine: past five cuatrimestres the risk band swallows almost every slow alumno.
 const N_MAX = 5;
@@ -147,7 +141,7 @@ function Alumnos({
 }) {
 	const [rows, setRows] = useState<MetricaRow[] | null>(null);
 	const [error, setError] = useState<string>();
-	const [carrera] = state.carreras;
+	const carrera = state.carrera || state.carreras[0];
 	useEffect(() => {
 		let current = true;
 		setRows(null);
@@ -155,7 +149,6 @@ function Alumnos({
 			carrera,
 			n: String(state.n),
 			cohorte: state.cohorte,
-			estado: state.estado,
 		}).then((r) => {
 			if (!current) return;
 			if (r.ok) setRows(r.data.alumnos ?? []);
@@ -164,7 +157,7 @@ function Alumnos({
 		return () => {
 			current = false;
 		};
-	}, [carrera, state.n, state.cohorte, state.estado]);
+	}, [carrera, state.n, state.cohorte]);
 	if (error) return <Alert color="red">{error}</Alert>;
 	if (!rows) return <Loading label="Calculando…" />;
 	if (!rows.length)
@@ -173,12 +166,14 @@ function Alumnos({
 				No hay alumnos en este grupo.
 			</Text>
 		);
+	// A cohorte lists desertores and en riesgo together: each row says which.
+	const cols = [...FIXED_COLS, "Estado"];
 	return (
 		<Table striped highlightOnHover layout="fixed">
 			<Table.Thead>
 				<Table.Tr>
 					<Table.Th>Alumno</Table.Th>
-					{FIXED_COLS.map((label) => (
+					{cols.map((label) => (
 						<Table.Th key={label} w={FIXED_W} ta="center">
 							{label}
 						</Table.Th>
@@ -205,8 +200,9 @@ function Alumnos({
 							r.cuatrimestres_cursados,
 							r.ultima_actividad ?? "nunca",
 							r.inactivos,
+							r.estado === "desertor" ? "Desertor" : "En riesgo",
 						].map((v, i) => (
-							<Table.Td key={FIXED_COLS[i]} ta="center">
+							<Table.Td key={cols[i]} ta="center">
 								{v}
 							</Table.Td>
 						))}
@@ -255,25 +251,11 @@ function CountTooltip({
 }
 
 // Count and rate in two cells, both right-aligned with tabular digits, so each lines up down the column.
-function CountCell({
-	count,
-	tasa,
-	onOpen,
-}: {
-	count: number;
-	tasa: number | null;
-	onOpen?: () => void;
-}) {
+function CountCell({ count, tasa }: { count: number; tasa: number | null }) {
 	return (
 		<>
 			<Table.Td ta="right" w={W_COUNT} style={NUMS}>
-				{count && onOpen ? (
-					<Anchor component="button" size="sm" onClick={onOpen}>
-						{count}
-					</Anchor>
-				) : (
-					count
-				)}
+				{count}
 			</Table.Td>
 			<Table.Td ta="right" w={W_PCT} c="dimmed" style={NUMS}>
 				{pct(tasa)}
@@ -306,7 +288,7 @@ function Controls({
 	const level0 = {
 		...state,
 		cohorte: "",
-		estado: "" as const,
+		carrera: "",
 		alumno: "",
 		alumno_nombre: "",
 	};
@@ -346,7 +328,7 @@ function Controls({
 				value={codes}
 				onChange={(carreras) => onChange({ ...level0, carreras, rango: null })}
 				carreras={carreras}
-				disabled={Boolean(state.estado)}
+				disabled={Boolean(state.cohorte)}
 			/>
 			<Stack gap={4}>
 				<Text size="sm" fw={500}>
@@ -388,7 +370,7 @@ function Controls({
 							value: a,
 							label: a === minAnio || a === maxAnio ? String(a) : undefined,
 						}))}
-						disabled={Boolean(state.estado)}
+						disabled={Boolean(state.cohorte)}
 						mb="lg"
 					/>
 					{/* Only what is on screen: a footnote for a * nobody can see reads as a dangling reference. */}
@@ -425,7 +407,7 @@ export function DesercionView({
 	const level0 = {
 		...state,
 		cohorte: "",
-		estado: "" as const,
+		carrera: "",
 		alumno: "",
 		alumno_nombre: "",
 	};
@@ -437,9 +419,12 @@ export function DesercionView({
 			to: level0,
 		},
 	];
-	if (state.estado)
+	const drilled = state.carrera || codes[0];
+	if (state.cohorte)
 		crumbs.push({
-			label: `Cohorte ${state.cohorte} · ${ESTADO_LABEL[state.estado]}`,
+			label: [comparing ? sigla(drilled) : "", `Cohorte ${state.cohorte}`]
+				.filter(Boolean)
+				.join(" · "),
 			to: { ...state, alumno: "", alumno_nombre: "" },
 		});
 	if (state.alumno) crumbs.push({ label: state.alumno_nombre, to: state });
@@ -521,20 +506,21 @@ export function DesercionView({
 				name: `${prefix}desertores`,
 				color: colors[i * 2],
 				stackId: c,
-				estado: "desertor" as const,
+				carrera: c,
 			},
 			{
 				name: `${prefix}en riesgo`,
 				color: colors[i * 2 + 1],
 				stackId: c,
-				estado: "riesgo" as const,
+				carrera: c,
 			},
 		];
 	});
 
-	// The list is per carrera: comparing, the counts are read-only.
-	const open = (cohorte: string, estado: Estado) =>
-		comparing ? undefined : () => onChange({ ...state, cohorte, estado });
+	// A drill-down runs on one carrera: comparing, the one whose row or bar was clicked.
+	// Bar or row, the same place: the cohorte of that carrera, desertores and en riesgo together.
+	const open = (carrera: string, cohorte: string) =>
+		onChange({ ...state, carrera, cohorte });
 
 	function body() {
 		if (!codes.length)
@@ -551,11 +537,11 @@ export function DesercionView({
 			return (
 				<HistoriaAlumno
 					dni={state.alumno}
-					carrera={codes[0]}
-					carreraLabel={nameOf(codes[0])}
+					carrera={drilled}
+					carreraLabel={nameOf(drilled)}
 				/>
 			);
-		if (state.estado)
+		if (state.cohorte)
 			return (
 				<Alumnos
 					state={state}
@@ -580,19 +566,25 @@ export function DesercionView({
 					}}
 					// A bar opens the same list as its count in the table, like Avance's bars.
 					barProps={(s) => {
-						const estado = series.find((x) => x.name === s.name)?.estado;
-						return comparing || !estado
-							? {}
-							: {
+						const serie = series.find((x) => x.name === s.name);
+						return serie
+							? {
 									cursor: "pointer",
-									onClick: (_, index) => open(cohortes[index], estado)?.(),
-								};
+									onClick: (_, index) => open(serie.carrera, cohortes[index]),
+								}
+							: {};
 					}}
 				/>
 				{codes.map((c) => (
 					<Stack key={c} gap={4}>
 						{comparing && <Text fw={600}>{nameOf(c)}</Text>}
-						<Table striped layout="fixed" w={W_TABLA} mx="auto">
+						<Table
+							striped
+							highlightOnHover
+							layout="fixed"
+							w={W_TABLA}
+							mx="auto"
+						>
 							<Table.Thead>
 								<Table.Tr>
 									<Table.Th ta="left" w={W_COHORTE}>
@@ -613,19 +605,21 @@ export function DesercionView({
 								{results[c].cohortes
 									.filter((x) => enRango(x.cohorte))
 									.map((x) => (
-										<Table.Tr key={x.cohorte}>
+										<Table.Tr
+											key={x.cohorte}
+											// The whole row opens the cohorte: desertores and en riesgo together.
+											onClick={() => open(c, x.cohorte)}
+											onKeyDown={(e) => {
+												if (e.key === "Enter") open(c, x.cohorte);
+											}}
+											tabIndex={0}
+											aria-label={`Ver la cohorte ${x.cohorte}${comparing ? ` de ${sigla(c)}` : ""}`}
+											style={{ cursor: "pointer" }}
+										>
 											<Table.Td ta="left">{x.cohorte}</Table.Td>
 											<Table.Td ta="center">{x.total}</Table.Td>
-											<CountCell
-												count={x.desertores}
-												tasa={x.tasa_desercion}
-												onOpen={open(x.cohorte, "desertor")}
-											/>
-											<CountCell
-												count={x.riesgo}
-												tasa={x.tasa_riesgo}
-												onOpen={open(x.cohorte, "riesgo")}
-											/>
+											<CountCell count={x.desertores} tasa={x.tasa_desercion} />
+											<CountCell count={x.riesgo} tasa={x.tasa_riesgo} />
 										</Table.Tr>
 									))}
 							</Table.Tbody>
