@@ -1,17 +1,18 @@
+from collections import Counter
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from analytika.base import MetricaBase, MetricaResult, Param
 from analytika.errors import MetricaNotFoundError
-from analytika.reglas import clasificar_nota
-from analytika.services import AlumnoService, CursadaService
+from analytika.reglas import APROBADAS, ELECTIVE_REQUIREMENTS, POR_APROBAR, clasificar_nota
+from analytika.services import AlumnoService, CursadaService, PlanDeEstudioService
 from analytika.utils.fechas import periodo
 from analytika.utils.params import param, require_param
 
 
 class HistoriaMetrica(MetricaBase):
-    """Historia académica de un alumno, una fila por cursada."""
+    """Historia académica de un alumno: una fila por cursada y, al final, una por materia que le falta aprobar."""
 
     key = "historia"
     name = "Historia académica"
@@ -24,8 +25,9 @@ class HistoriaMetrica(MetricaBase):
         if alumno is None:
             raise MetricaNotFoundError(f"alumno no encontrado: {dni}")
 
-        rows = await CursadaService(session).historia(alumno.id, param(params, "carrera"))
-        return [
+        carrera = param(params, "carrera")
+        rows = await CursadaService(session).historia(alumno.id, carrera)
+        cursadas = [
             {
                 "carrera": cursada_carrera.codigo,
                 "cod_mat": materia.codigo,
@@ -37,3 +39,32 @@ class HistoriaMetrica(MetricaBase):
             }
             for cursada, materia, cursada_carrera in rows
         ]
+        # Pending is per carrera: an aprobada in LI does not count for TPI's plan.
+        aprobadas = {(c["carrera"], c["cod_mat"]) for c in cursadas if c["estado"] in APROBADAS}
+        planes = await AlumnoService(session).planes(alumno.id, carrera)
+        materias = await PlanDeEstudioService(session).materias([p.id for p in planes.values()])
+        pendientes = []
+        for codigo, plan in sorted(planes.items()):
+            requisitos = ELECTIVE_REQUIREMENTS.get((codigo, plan.anio), {})
+            hechas = Counter(m.nucleo for m in materias[plan.id] if (codigo, m.codigo) in aprobadas)
+            for m in materias[plan.id]:
+                if (codigo, m.codigo) in aprobadas:
+                    continue
+                row = {
+                    "carrera": codigo,
+                    "cod_mat": m.codigo,
+                    "materia": m.nombre,
+                    "nota": None,
+                    "estado": POR_APROBAR,
+                    "fecha": None,
+                    "periodo": None,
+                    "nucleo": m.nucleo,
+                }
+                # An elective núcleo asks for N of its materias, not all: once met, its others are not pending.
+                if m.nucleo in requisitos:
+                    faltan = requisitos[m.nucleo] - hechas[m.nucleo]
+                    if faltan <= 0:
+                        continue
+                    row |= {"faltan": faltan, "requeridas": requisitos[m.nucleo]}
+                pendientes.append(row)
+        return cursadas + pendientes

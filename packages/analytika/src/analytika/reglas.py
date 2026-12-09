@@ -6,6 +6,8 @@ APROBADO = "aprobado"
 EQUIVALENCIA = "equivalencia"
 DESAPROBADO = "desaprobado"
 PENDIENTE_APROBACION = "pendiente_aprobacion"
+# A materia of the plan with no aprobada cursada: not a grade, so clasificar_nota never returns it.
+POR_APROBAR = "por_aprobar"
 
 APROBADAS = frozenset({PROMOCIONADO, APROBADO, EQUIVALENCIA})
 

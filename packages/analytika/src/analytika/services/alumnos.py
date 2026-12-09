@@ -39,6 +39,22 @@ class AlumnoService:
             elegidos.setdefault(row.id, row)
         return list(elegidos.values())
 
+    async def planes(self, alumno_id: uuid.UUID, carrera: str | None = None) -> dict[str, Any]:
+        """Plan `(id, anio)` por código de carrera, como `poblacion`: el vigente o, si hay varios, el más nuevo."""
+        stmt = (
+            select(Carrera.codigo, PlanDeEstudio.id, PlanDeEstudio.anio)
+            .join(PlanDeEstudio, PlanDeEstudio.carrera_id == Carrera.id)
+            .join(AlumnoCarrera, AlumnoCarrera.plan_id == PlanDeEstudio.id)
+            .where(AlumnoCarrera.alumno_id == alumno_id)
+            .order_by(Carrera.codigo, PlanDeEstudio.vigente.desc(), PlanDeEstudio.anio.desc())
+        )
+        if carrera is not None:
+            stmt = stmt.where(Carrera.codigo == carrera)
+        elegidos: dict[str, Any] = {}
+        for row in (await self.session.execute(stmt)).all():
+            elegidos.setdefault(row.codigo, row)
+        return elegidos
+
     @staticmethod
     def pares_cohorte_query(
         carrera: str | None, ingreso: str | None, estado: str | None, plan: str | None
