@@ -30,4 +30,4 @@ export const fullText =
 		el?.tagName === "P" &&
 		(typeof text === "string"
 			? el.textContent === text
-			: text.test(el.textContent ?? ""));
+			: text.test(String(el.textContent)));

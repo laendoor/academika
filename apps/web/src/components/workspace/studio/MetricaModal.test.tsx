@@ -9,6 +9,7 @@ import { fullText, render } from "@/test-utils";
 vi.mock("@/lib/api/analytics", () => ({
 	runMetrica: vi.fn(),
 	runAvance: vi.fn(),
+	runDesercion: vi.fn(),
 }));
 vi.mock("@/hooks/workspace", () => ({
 	useCarreras: () => ({
@@ -126,6 +127,20 @@ describe("MetricaModal", () => {
 		expect(screen.queryByText(/alumno/i)).not.toBeInTheDocument();
 		expect(runMetrica).not.toHaveBeenCalled();
 		expect(runAvance).not.toHaveBeenCalled();
+	});
+
+	it("deserción abre su vista y no consulta hasta que se elige una carrera", () => {
+		render(
+			<MetricaModal
+				metrica={{ ...AVANCE, key: "desercion", name: "Deserción" }}
+				onClose={() => {}}
+			/>,
+		);
+		expect(
+			screen.getByText("Elegí una carrera para ver la deserción por cohorte."),
+		).toBeInTheDocument();
+		expect(runMetrica).not.toHaveBeenCalled();
+		expect(analytics.runDesercion).not.toHaveBeenCalled();
 	});
 
 	it("avance reabierto dentro del plazo vuelve a lo último que se miró; otra métrica no guarda nada", async () => {
