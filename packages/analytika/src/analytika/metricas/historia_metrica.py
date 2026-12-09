@@ -64,7 +64,7 @@ class HistoriaMetrica(MetricaBase):
                 }
                 # An elective núcleo asks for N of its materias, not all: once met, its others are not pending.
                 if m.nucleo in _ELECTIVE_NUCLEOS and m.nucleo not in requisitos:
-                    # Plan outside ELECTIVE_REQUIREMENTS: its electives would read as obligatorias, so skip them until #190.
+                    # Plan outside ELECTIVE_REQUIREMENTS: its electives would read as obligatorias; skip until #190.
                     continue
                 if m.nucleo in requisitos:
                     faltan = requisitos[m.nucleo] - hechas[m.nucleo]

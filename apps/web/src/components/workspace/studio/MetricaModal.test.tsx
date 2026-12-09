@@ -88,6 +88,8 @@ function fill(label: RegExp, value: string) {
 describe("MetricaModal", () => {
 	beforeEach(() => {
 		runMetrica.mockReset();
+		// A metric without required params runs on open: it must get an answer, not undefined.
+		runMetrica.mockResolvedValue({ ok: true, data: [] });
 	});
 
 	it("arma el form desde la metadata", () => {
