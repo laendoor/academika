@@ -623,8 +623,9 @@ function useAvanceResults(full: AvanceState) {
 	const [error, setError] = useState<string>();
 	const [loading, setLoading] = useState(false);
 	const request = useRef(0);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: key is drill's value identity; drill is a fresh object every render
 	useEffect(() => {
-		const state = JSON.parse(key) as AvanceState;
+		const state: AvanceState = { ...drill, alumno: "", alumno_nombre: "" };
 		const id = ++request.current;
 		if (!state.carrera) {
 			setResults(null);
@@ -689,7 +690,7 @@ function HistoriaAlumno({
 	if (!rows.length)
 		return (
 			<Text size="sm" c="dimmed">
-				No hay cursadas de este alumno en la carrera.
+				Este alumno no tiene plan de estudios en la carrera.
 			</Text>
 		);
 	return (

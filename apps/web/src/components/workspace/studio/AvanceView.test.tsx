@@ -226,7 +226,9 @@ describe("AvanceView", () => {
 			/>,
 		);
 		expect(
-			await screen.findByText("No hay cursadas de este alumno en la carrera."),
+			await screen.findByText(
+				"Este alumno no tiene plan de estudios en la carrera.",
+			),
 		).toBeInTheDocument();
 		expect(
 			screen.getByRole("button", { name: "Quitar Snow, Jon" }),
