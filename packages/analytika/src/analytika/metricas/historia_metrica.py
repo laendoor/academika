@@ -10,6 +10,8 @@ from analytika.services import AlumnoService, CursadaService, PlanDeEstudioServi
 from analytika.utils.fechas import periodo
 from analytika.utils.params import param, require_param
 
+_ELECTIVE_NUCLEOS = frozenset(n for req in ELECTIVE_REQUIREMENTS.values() for n in req)
+
 
 class HistoriaMetrica(MetricaBase):
     """Historia académica de un alumno: una fila por cursada y, al final, una por materia que le falta aprobar."""
@@ -61,6 +63,9 @@ class HistoriaMetrica(MetricaBase):
                     "nucleo": m.nucleo,
                 }
                 # An elective núcleo asks for N of its materias, not all: once met, its others are not pending.
+                if m.nucleo in _ELECTIVE_NUCLEOS and m.nucleo not in requisitos:
+                    # Plan outside ELECTIVE_REQUIREMENTS: its electives would read as obligatorias, so skip them until #190.
+                    continue
                 if m.nucleo in requisitos:
                     faltan = requisitos[m.nucleo] - hechas[m.nucleo]
                     if faltan <= 0:

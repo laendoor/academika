@@ -67,7 +67,7 @@ async def test_historia(db_session: AsyncSession) -> None:
     # Electives carry how many of their núcleo are still missing; a met requirement lists none.
     electivas = [row for row in pendientes if "faltan" in row]
     assert all(0 < row["faltan"] <= row["requeridas"] for row in electivas)
-    assert {row["nucleo"] for row in electivas} <= {"complementario", "taller"}
+    assert {(row["nucleo"], row["faltan"]) for row in electivas} == {("complementario", 2), ("taller", 1)}
     assert all(set(row) == {"carrera", "cod_mat", "materia", "nota", "estado", "fecha", "periodo"} for row in rows)
     assert all(re.fullmatch(r"\d{4}-S[12]", row["periodo"]) for row in rows)
     assert [row["fecha"] for row in rows] == sorted(row["fecha"] for row in rows)
