@@ -193,3 +193,35 @@ async def test_avance_usa_plan_vigente(db_session: AsyncSession) -> None:
     assert [(f["corte"], f["total"]) for f in hoja["alumnos"] if f["alu"] == "35120001" and f["corte"] == "total"] == [
         ("total", 26)
     ]
+
+
+async def test_desercion(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+
+    # TPI and LI side by side: each carrera computes its own reference and cohortes.
+    for carrera in ("P", "W"):
+        result = await _run(db_session, "desercion", carrera=carrera)
+        assert (result["carrera"], result["n"]) == (carrera, 3)
+        assert re.fullmatch(r"\d{4}-S[12]", result["referencia"])
+        assert "alumnos" not in result
+        for cohorte in result["cohortes"]:
+            assert cohorte["desertores"] + cohorte["riesgo"] <= cohorte["total"]
+
+        # The drill-down lists exactly the alumnos behind each count.
+        for estado, campo in (("desertor", "desertores"), ("riesgo", "riesgo")):
+            hoja = await _run(db_session, "desercion", carrera=carrera, estado=estado)
+            assert len(hoja["alumnos"]) == sum(c[campo] for c in result["cohortes"])
+            assert {a["estado"] for a in hoja["alumnos"]} <= {estado}
+            assert all(a["cuatrimestres_cursados"] >= 0 for a in hoja["alumnos"])
+
+    # N = 2 leaves no risk band.
+    sin_riesgo = await _run(db_session, "desercion", carrera="P", n="2")
+    assert all(c["riesgo"] == 0 for c in sin_riesgo["cohortes"])
+    # The completed-plan exclusion has no case in datos-prueba: test_desercion.py covers it.
+
+
+async def test_desercion_n_invalido(db_session: AsyncSession) -> None:
+    with pytest.raises(MetricaParamError):
+        await _run(db_session, "desercion", carrera="P", n="1")
+    with pytest.raises(MetricaParamError):
+        await _run(db_session, "desercion", carrera="P", n="6")
