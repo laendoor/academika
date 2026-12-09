@@ -225,3 +225,7 @@ async def test_desercion_n_invalido(db_session: AsyncSession) -> None:
         await _run(db_session, "desercion", carrera="P", n="1")
     with pytest.raises(MetricaParamError):
         await _run(db_session, "desercion", carrera="P", n="6")
+    with pytest.raises(MetricaParamError, match="estado"):
+        await _run(db_session, "desercion", carrera="P", estado="egresado")
+    with pytest.raises(MetricaNotFoundError):
+        await _run(db_session, "desercion", carrera="Winterfell")

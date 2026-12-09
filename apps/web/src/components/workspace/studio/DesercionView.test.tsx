@@ -3,6 +3,7 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+	CountTooltip,
 	cohorteCompleta,
 	DESERCION_INITIAL,
 	type DesercionState,
@@ -16,6 +17,7 @@ vi.mock("@/lib/api/analytics", () => ({
 	runMetrica: vi.fn(),
 }));
 const runDesercion = vi.mocked(analytics.runDesercion);
+const runMetrica = vi.mocked(analytics.runMetrica);
 
 const CARRERAS = [
 	{ codigo: "P", label: "Tecnicatura en Programación", sigla: "TPI" },
@@ -144,5 +146,171 @@ describe("cohorteCompleta", () => {
 		expect(cohorteCompleta("2024", 3, "2025-S2")).toBe(true);
 		expect(cohorteCompleta("2025", 3, "2026-S1")).toBe(false);
 		expect(cohorteCompleta("sin ingreso", 3, "2026-S1")).toBe(true);
+	});
+});
+
+describe("DesercionView, niveles", () => {
+	const ALUMNOS = [
+		{
+			alu: "1",
+			nombre: "Stark, Arya",
+			estado: "desertor",
+			fecha_ingreso: "2023-03-16",
+			cuatrimestre_ingreso: "2023-S1",
+			cuatrimestres_cursados: 2,
+			ultima_actividad: "2024-S1",
+			inactivos: 4,
+		},
+		{
+			alu: "2",
+			nombre: "Snow, Jon",
+			estado: "riesgo",
+			fecha_ingreso: null,
+			cuatrimestre_ingreso: null,
+			cuatrimestres_cursados: 0,
+			ultima_actividad: null,
+			inactivos: 2,
+		},
+	];
+
+	beforeEach(() => {
+		runDesercion.mockImplementation(async (values) => ({
+			ok: true,
+			data: {
+				carrera: String(values.carrera),
+				n: 3,
+				referencia: "2026-S1",
+				cohortes: [
+					{
+						cohorte: "2023",
+						total: 4,
+						desertores: 1,
+						riesgo: 1,
+						tasa_desercion: 25,
+						tasa_riesgo: 25,
+					},
+					{
+						cohorte: "sin ingreso",
+						total: 1,
+						desertores: 0,
+						riesgo: 0,
+						tasa_desercion: 0,
+						tasa_riesgo: null,
+					},
+				],
+				alumnos: values.cohorte ? ALUMNOS : undefined,
+			},
+		}));
+		runMetrica.mockResolvedValue({ ok: true, data: [] });
+	});
+
+	it("la lista muestra fecha, estado y nunca; un alumno abre su historia y la flecha vuelve", async () => {
+		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"] }} />);
+		fireEvent.keyDown(
+			await screen.findByRole("row", { name: "Ver la cohorte 2023" }),
+			{ key: "Enter" },
+		);
+		expect(await screen.findByText("16/03/2023")).toBeInTheDocument();
+		expect(screen.getByText("Desertor")).toBeInTheDocument();
+		expect(screen.getByText("En riesgo")).toBeInTheDocument();
+		expect(screen.getByText("nunca")).toBeInTheDocument();
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Ver la historia de Stark, Arya" }),
+		);
+		await waitFor(() =>
+			expect(runMetrica).toHaveBeenCalledWith("historia", {
+				alu: "1",
+				carrera: "P",
+			}),
+		);
+		// The crumb above goes back to the list, the arrow one level up.
+		fireEvent.click(screen.getByRole("button", { name: "Cohorte 2023" }));
+		expect(
+			await screen.findByRole("button", {
+				name: "Ver la historia de Stark, Arya",
+			}),
+		).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Volver" }));
+		expect(
+			await screen.findByRole("row", { name: "Ver la cohorte 2023" }),
+		).toBeInTheDocument();
+	});
+
+	it("una cohorte sin alumnos lo dice, y un error de la API se muestra", async () => {
+		runDesercion.mockImplementation(async (values) =>
+			values.cohorte
+				? {
+						ok: true,
+						data: {
+							carrera: "P",
+							n: 3,
+							referencia: null,
+							cohortes: [],
+							alumnos: [],
+						},
+					}
+				: {
+						ok: true,
+						data: {
+							carrera: "P",
+							n: 3,
+							referencia: "2026-S1",
+							cohortes: [
+								{
+									cohorte: "2023",
+									total: 1,
+									desertores: 0,
+									riesgo: 0,
+									tasa_desercion: 0,
+									tasa_riesgo: 0,
+								},
+							],
+						},
+					},
+		);
+		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"] }} />);
+		fireEvent.click(
+			await screen.findByRole("row", { name: "Ver la cohorte 2023" }),
+		);
+		expect(
+			await screen.findByText("No hay alumnos en este grupo."),
+		).toBeInTheDocument();
+
+		runDesercion.mockResolvedValue({ ok: false, error: "se cayó la API" });
+		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["W"] }} />);
+		expect(await screen.findByText("se cayó la API")).toBeInTheDocument();
+	});
+
+	it("sin carrera pide elegir una", () => {
+		render(<Harness initial={DESERCION_INITIAL} />);
+		expect(
+			screen.getByText("Elegí una carrera para ver la deserción por cohorte."),
+		).toBeInTheDocument();
+	});
+});
+
+describe("CountTooltip", () => {
+	it("muestra la cantidad y la tasa de cada serie", () => {
+		render(
+			<CountTooltip
+				label="2023"
+				payload={[
+					{
+						name: "desertores",
+						value: 25,
+						color: "red",
+						payload: { "desertores#n": 1 },
+					},
+				]}
+			/>,
+		);
+		expect(screen.getByText("Cohorte 2023")).toBeInTheDocument();
+		expect(screen.getByText("1 (25.0%)")).toBeInTheDocument();
+	});
+
+	it("sin datos no muestra nada", () => {
+		render(<CountTooltip payload={[]} />);
+		expect(screen.queryByText(/Cohorte/)).not.toBeInTheDocument();
 	});
 });

@@ -216,7 +216,7 @@ function Alumnos({
 const COUNT = "#n";
 
 // The default tooltip only knows the plotted rate; this one adds how many alumnos it is.
-function CountTooltip({
+export function CountTooltip({
 	label,
 	payload,
 }: {
@@ -469,7 +469,7 @@ export function DesercionView({
 		...new Set(
 			codes.flatMap((c) => results[c]?.cohortes.map((x) => x.cohorte) ?? []),
 		),
-	].sort();
+	].sort((a, b) => a.localeCompare(b));
 	const referencia = results[codes[0]]?.referencia ?? null;
 	const anios = todas.map(Number).filter(Number.isInteger);
 	const [minAnio, maxAnio] = [Math.min(...anios), Math.max(...anios)];
