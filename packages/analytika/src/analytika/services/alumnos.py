@@ -28,6 +28,7 @@ class AlumnoService:
                 Alumno.nombre,
                 PlanDeEstudio.id.label("plan_id"),
                 PlanDeEstudio.anio.label("plan_anio"),
+                AlumnoCarrera.fecha_ingreso,
             )
             .join(AlumnoCarrera, AlumnoCarrera.alumno_id == Alumno.id)
             .join(PlanDeEstudio, AlumnoCarrera.plan_id == PlanDeEstudio.id)

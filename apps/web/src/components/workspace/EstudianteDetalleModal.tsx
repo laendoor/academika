@@ -1,14 +1,6 @@
 "use client";
-import {
-	Alert,
-	Group,
-	List,
-	Loader,
-	Modal,
-	Table,
-	Text,
-	Title,
-} from "@mantine/core";
+import { Alert, List, Modal, Table, Text, Title } from "@mantine/core";
+import { Loading } from "@/components/Loading";
 
 import { useEstudianteDetalle } from "@/hooks/workspace";
 
@@ -63,14 +55,7 @@ function Detalle({
 				<Modal.CloseButton aria-label="Cerrar detalle" />
 			</Modal.Header>
 			<Modal.Body>
-				{loading && (
-					<Group gap="xs">
-						<Loader size="xs" />
-						<Text size="sm" c="dimmed">
-							Cargando…
-						</Text>
-					</Group>
-				)}
+				{loading && <Loading />}
 				{error && <Alert color="red">{error}</Alert>}
 				{detail && (
 					<>

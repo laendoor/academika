@@ -1,5 +1,6 @@
 "use client";
-import { Alert, Group, Loader, Modal, Table, Text, Title } from "@mantine/core";
+import { Alert, Modal, Table, Text, Title } from "@mantine/core";
+import { Loading } from "@/components/Loading";
 
 import type { PlanDetail } from "@/lib/api/workspace";
 
@@ -35,14 +36,7 @@ export function PlanDetailModal({
 			}
 			closeButtonProps={{ "aria-label": "Cerrar detalle" }}
 		>
-			{loading && (
-				<Group gap="xs">
-					<Loader size="xs" />
-					<Text size="sm" c="dimmed">
-						Cargando…
-					</Text>
-				</Group>
-			)}
+			{loading && <Loading />}
 			{error && <Alert color="red">{error}</Alert>}
 			{detail && (
 				<>

@@ -4,11 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MetricaModal } from "@/components/workspace/studio/MetricaModal";
 import * as analytics from "@/lib/api/analytics";
 import { saveSessionState } from "@/lib/sessionState";
-import { render } from "@/test-utils";
+import { fullText, render } from "@/test-utils";
 
 vi.mock("@/lib/api/analytics", () => ({
 	runMetrica: vi.fn(),
 	runAvance: vi.fn(),
+	runDesercion: vi.fn(),
 }));
 vi.mock("@/hooks/workspace", () => ({
 	useCarreras: () => ({
@@ -128,6 +129,20 @@ describe("MetricaModal", () => {
 		expect(runAvance).not.toHaveBeenCalled();
 	});
 
+	it("deserción abre su vista y no consulta hasta que se elige una carrera", () => {
+		render(
+			<MetricaModal
+				metrica={{ ...AVANCE, key: "desercion", name: "Deserción" }}
+				onClose={() => {}}
+			/>,
+		);
+		expect(
+			screen.getByText("Elegí una carrera para ver la deserción por cohorte."),
+		).toBeInTheDocument();
+		expect(runMetrica).not.toHaveBeenCalled();
+		expect(analytics.runDesercion).not.toHaveBeenCalled();
+	});
+
 	it("avance reabierto dentro del plazo vuelve a lo último que se miró; otra métrica no guarda nada", async () => {
 		sessionStorage.clear();
 		runAvance.mockResolvedValue({
@@ -144,7 +159,7 @@ describe("MetricaModal", () => {
 		});
 		render(<MetricaModal metrica={AVANCE} onClose={() => {}} />);
 		expect(
-			await screen.findByText("Carrera: Licenciatura (P)"),
+			await screen.findByText(fullText("Carrera: Licenciatura (P)")),
 		).toBeInTheDocument();
 
 		sessionStorage.clear();
@@ -195,7 +210,7 @@ describe("MetricaModal", () => {
 			}),
 		);
 		expect(
-			await screen.findByText("Estado académico: No Regular"),
+			await screen.findByText(fullText("Estado académico: No Regular")),
 		).toBeInTheDocument();
 	});
 

@@ -22,3 +22,12 @@ export function render(
 ) {
 	return rtlRender(ui, { wrapper: Wrapper, ...options });
 }
+
+/** Matches an element by its whole text, even when bold spans split it ("**Carrera:** W"). */
+export const fullText =
+	(text: string | RegExp) =>
+	(_: string, el: Element | null): boolean =>
+		el?.tagName === "P" &&
+		(typeof text === "string"
+			? el.textContent === text
+			: text.test(String(el.textContent)));

@@ -1,5 +1,4 @@
 import uuid
-from datetime import date
 from typing import Any
 
 from db.models.carrera import Carrera
@@ -32,13 +31,20 @@ class CursadaService:
         )
         return list(rows.all())
 
+    async def periodos_de_poblacion(self, carrera_id: uuid.UUID) -> list[tuple[uuid.UUID, int, str]]:
+        """`(alumno_id, anio, cuatrimestre)` de todas las cursadas de una carrera."""
+        rows = await self.session.execute(
+            select(Cursada.alumno_id, Cursada.anio, Cursada.cuatrimestre)
+            .where(Cursada.carrera_id == carrera_id)
+            .distinct()
+        )
+        return list(rows.all())
+
     async def notas_cohorte(
         self, pairs: Select[tuple[uuid.UUID, uuid.UUID]]
-    ) -> list[tuple[uuid.UUID, int, str, str | None, date | None]]:
+    ) -> list[tuple[uuid.UUID, int, str, str | None]]:
         cohorte = pairs.subquery()
-        stmt = select(
-            Cursada.alumno_id, Cursada.anio, Cursada.cuatrimestre, Cursada.nota, Cursada.fecha_inscripcion
-        ).join(
+        stmt = select(Cursada.alumno_id, Cursada.anio, Cursada.cuatrimestre, Cursada.nota).join(
             cohorte,
             and_(Cursada.alumno_id == cohorte.c.alumno_id, Cursada.carrera_id == cohorte.c.carrera_id),
         )

@@ -5,9 +5,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from analytika.base import MetricaBase, MetricaResult, Param
 from analytika.errors import MetricaNotFoundError
-from analytika.reglas import APROBADAS, ELECTIVE_REQUIREMENTS, POR_APROBAR, clasificar_nota
+from analytika.notas import APROBADAS, POR_APROBAR, clasificar_nota
+from analytika.planes import ELECTIVE_REQUIREMENTS
 from analytika.services import AlumnoService, CursadaService, PlanDeEstudioService
-from analytika.utils.fechas import periodo
+from analytika.utils.fechas import periodo_cursada
 from analytika.utils.params import param, require_param
 
 _ELECTIVE_NUCLEOS = frozenset(n for req in ELECTIVE_REQUIREMENTS.values() for n in req)
@@ -37,7 +38,7 @@ class HistoriaMetrica(MetricaBase):
                 "nota": cursada.nota,
                 "estado": clasificar_nota(cursada.nota),
                 "fecha": cursada.fecha_inscripcion.isoformat() if cursada.fecha_inscripcion else None,
-                "periodo": periodo(cursada.anio, cursada.cuatrimestre, cursada.fecha_inscripcion),
+                "periodo": periodo_cursada(cursada.anio, cursada.cuatrimestre),
             }
             for cursada, materia, cursada_carrera in rows
         ]

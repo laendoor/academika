@@ -9,10 +9,7 @@ import {
 	Center,
 	Grid,
 	Group,
-	Loader,
 	LoadingOverlay,
-	MultiSelect,
-	Paper,
 	Progress,
 	ScrollArea,
 	SegmentedControl,
@@ -23,12 +20,18 @@ import {
 } from "@mantine/core";
 import { ArrowLeft, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Loading } from "@/components/Loading";
 
 import {
 	AvanceCharts,
 	type ChartGroup,
 	type ChartView,
 } from "@/components/workspace/studio/AvanceCharts";
+import { CarrerasSelect } from "@/components/workspace/studio/CarrerasSelect";
+import {
+	type Filtro,
+	FiltrosResumen,
+} from "@/components/workspace/studio/FiltrosResumen";
 import { MetricaResult } from "@/components/workspace/studio/MetricaResult";
 import {
 	type AvanceGroup,
@@ -158,7 +161,7 @@ const CYCLE = [
 	"blue",
 ];
 
-const MAX_CARRERAS = 3;
+export const MAX_CARRERAS = 3;
 
 export interface Carrera {
 	codigo: string;
@@ -268,18 +271,6 @@ function crumbOf(level: Level, value: string, short: string): string {
 }
 
 // Waiting for a level: centered in the space the chart will take, so it does not sit on the edge.
-function Loading() {
-	return (
-		<Center h={240}>
-			<Group gap="xs">
-				<Loader size="sm" />
-				<Text size="sm" c="dimmed">
-					Calculando…
-				</Text>
-			</Group>
-		</Center>
-	);
-}
 
 // The shade the charts paint a segment with: a subrange's hue, or the range's when its whole range was opened.
 function segmentColor(
@@ -373,7 +364,7 @@ function Leaf({
 	onPick: (alu: string, nombre: string) => void;
 }) {
 	// Until the leaf arrives the result on screen is the previous level's, with no alumnos yet.
-	if (!rows) return <Loading />;
+	if (!rows) return <Loading label="Calculando…" />;
 	const totals = rows.filter((r) => r.corte === "total");
 	if (!totals.length)
 		return (
@@ -661,7 +652,7 @@ function useAvanceResults(full: AvanceState) {
 }
 
 // The last level: one alumno's cursadas in the carrera of the drill-down, as the historia card showed them.
-function HistoriaAlumno({
+export function HistoriaAlumno({
 	dni,
 	carrera,
 	carreraLabel,
@@ -686,7 +677,7 @@ function HistoriaAlumno({
 		};
 	}, [dni, carrera]);
 	if (error) return <Alert color="red">{error}</Alert>;
-	if (!rows) return <Loading />;
+	if (!rows) return <Loading label="Calculando…" />;
 	if (!rows.length)
 		return (
 			<Text size="sm" c="dimmed">
@@ -707,62 +698,32 @@ const withCount = (label: string, n: number) => `${label} (${n})`;
 
 // The cascade (D6): each control's options come from the tree, with their counts, and reset the ones below.
 function Controls({
-	summary,
+	filtros,
 	state,
 	onChange,
 	carreras,
 	tree,
 	comparing,
 }: {
-	summary?: ReactNode;
+	filtros: Filtro[];
 	state: AvanceState;
 	onChange: (state: AvanceState) => void;
 	carreras: Carrera[];
 	tree: AvanceGroup[];
 	comparing: boolean;
 }) {
-	const [carrerasOpen, setCarrerasOpen] = useState(false);
 	const set = (level: (typeof LEVELS)[number], value: string) =>
 		onChange(withLevel(state, level, value));
 	const ofGroup = tree.find(
 		(g) => g.group === (state.group_by ? state.group : "total"),
 	);
 	const ofRange = ofGroup?.ranges.find((r) => r.range === state.range);
-	const fullName = (codigo: string) =>
-		carreras.find((c) => c.codigo === codigo)?.label ?? codigo;
 	const chosen = chosenLevels(state);
 	const drilled = Boolean(state.range);
 	return (
 		<Stack gap="sm">
-			{summary && (
-				<Paper withBorder p="xs" bg="var(--mantine-color-gray-0)">
-					{summary}
-				</Paper>
-			)}
-			<MultiSelect
-				// Closes on each pick: left open, the list covered the controls below it.
-				dropdownOpened={carrerasOpen}
-				onDropdownOpen={() => setCarrerasOpen(true)}
-				onDropdownClose={() => setCarrerasOpen(false)}
-				onOptionSubmit={() => setCarrerasOpen(false)}
-				// A picked one leaves the list: a second click on it unpicked it and left a stale pill behind.
-				hidePickedOptions
-				label="Carreras"
-				description={`Hasta ${MAX_CARRERAS} para comparar`}
-				placeholder={state.carrera ? undefined : "Elegí una carrera"}
-				// The pill shows the sigla; the dropdown lists and searches the full name.
-				data={carreras.map((c) => ({
-					value: c.codigo,
-					label: `${c.sigla} (${c.codigo})`,
-				}))}
-				renderOption={({ option }) => fullName(option.value)}
-				filter={({ options, search }) =>
-					options.filter(
-						(o) =>
-							"value" in o &&
-							fullName(o.value).toLowerCase().includes(search.toLowerCase()),
-					)
-				}
+			{filtros.length > 0 && <FiltrosResumen filtros={filtros} />}
+			<CarrerasSelect
 				value={shownCodes(state)}
 				onChange={(codes) =>
 					onChange({
@@ -773,10 +734,8 @@ function Controls({
 						group_by: codes.length > 1 ? "" : state.group_by,
 					})
 				}
-				maxValues={MAX_CARRERAS}
-				// Above the level on screen: the way back is Volver, not a control that would reset it.
+				carreras={carreras}
 				disabled={drilled}
-				searchable
 			/>
 			<Stack gap={4}>
 				<Text size="sm" fw={500}>
@@ -864,6 +823,29 @@ function Controls({
 			)}
 		</Stack>
 	);
+}
+
+// Full names, never cut: the pills above only show siglas. Comparing, a count would mix carreras.
+function avanceFiltros(
+	state: AvanceState,
+	nombres: string[],
+	result: AvanceResult | null,
+	ofRange: { count: number } | undefined,
+): Filtro[] {
+	if (!state.carrera) return [];
+	const filtros: Filtro[] = [
+		{
+			label: nombres.length > 1 ? "Carreras" : "Carrera",
+			value: nombres.join("; "),
+		},
+	];
+	if (nombres.length === 1 && result)
+		filtros.push(
+			state.range
+				? { label: "Alumnos en rango", value: ofRange?.count ?? 0 }
+				: { label: "Total de alumnos", value: result.count },
+		);
+	return filtros;
 }
 
 /**
@@ -996,7 +978,7 @@ export function AvanceView({
 				</Center>
 			);
 		if (error) return <Alert color="red">{error}</Alert>;
-		if (!result) return <Loading />;
+		if (!result) return <Loading label="Calculando…" />;
 		if (state.alumno)
 			return (
 				<Stack gap="md">
@@ -1053,25 +1035,7 @@ export function AvanceView({
 			</Grid.Col>
 			<Grid.Col span={{ base: 10, md: 3 }}>
 				<Controls
-					summary={
-						state.carrera && (
-							// What the figures are about, on top of the controls that pick it: full names, never cut.
-							<Stack gap={2}>
-								<Text size="sm">
-									{codes.length > 1 ? "Carreras" : "Carrera"}:{" "}
-									{codes.map(nameOf).join("; ")}
-								</Text>
-								{!comparing && result && (
-									<Text size="sm">
-										<Text span inherit fw={700}>
-											{state.range ? "Alumnos en rango:" : "Total de alumnos:"}
-										</Text>{" "}
-										{state.range ? (ofRange?.count ?? 0) : result.count}
-									</Text>
-								)}
-							</Stack>
-						)
-					}
+					filtros={avanceFiltros(state, codes.map(nameOf), result, ofRange)}
 					state={state}
 					onChange={go}
 					carreras={carreras}

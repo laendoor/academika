@@ -118,6 +118,14 @@ largo es el dato. Un gráfico de verdad (una evolución en el tiempo) suma `@man
 cuando aparezca, con los colores del `theme`. Bajo deuteranopia `yellow` y `red` se acercan: cuando esas dos
 categorías conviven en un gráfico necesitan etiqueta directa, nunca solo color.
 
+## Cards de métricas
+
+Una card del Studio abre un modal con el resultado a la izquierda y los controles a la derecha.
+Arriba de los controles va `FiltrosResumen`, un blockquote gris con los filtros aplicados en
+texto (carreras con su nombre completo, rangos, parámetros). Ese resumen dice de qué son los
+números, así que el resultado no repite un título: las migas aparecen recién cuando hay un nivel
+al que volver. Mientras algo carga, el lugar del resultado lo ocupa `Loading`, centrado.
+
 ## Reglas
 
 - Ningún color con hex fuera del `theme`: en una pantalla se usa por nombre

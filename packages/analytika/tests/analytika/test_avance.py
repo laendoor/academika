@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 from analytika.metricas.avance_metrica import avance_por_corte
-from analytika.reglas import ELECTIVE_REQUIREMENTS
+from analytika.planes import ELECTIVE_REQUIREMENTS
 
 REQUISITOS = ELECTIVE_REQUIREMENTS[("P", 2015)]
 

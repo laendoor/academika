@@ -2,8 +2,6 @@
 import {
 	Alert,
 	Button,
-	Center,
-	Loader,
 	SimpleGrid,
 	Stack,
 	Text,
@@ -16,8 +14,10 @@ import {
 	type LucideIcon,
 	Sigma,
 	TrendingUp,
+	UserMinus,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Loading } from "@/components/Loading";
 
 import { MetricaModal } from "@/components/workspace/studio/MetricaModal";
 import { listMetricas, type MetricaInfo } from "@/lib/api/analytics";
@@ -26,6 +26,7 @@ import { listMetricas, type MetricaInfo } from "@/lib/api/analytics";
 const CARDS: Record<string, { icon: LucideIcon; color: string }> = {
 	promedios: { icon: Sigma, color: "green" },
 	avance: { icon: TrendingUp, color: "yellow" },
+	desercion: { icon: UserMinus, color: "orange" },
 };
 const DEFAULT_CARD = { icon: ChartNoAxesColumn, color: "gray" };
 
@@ -50,11 +51,7 @@ export function StudioPanel() {
 				Studio
 			</Title>
 			{error && <Alert color="red">{error}</Alert>}
-			{!metricas && !error && (
-				<Center py="xl">
-					<Loader size="sm" />
-				</Center>
-			)}
+			{!metricas && !error && <Loading h={120} />}
 			{metricas && (
 				<SimpleGrid cols={2} spacing="xs">
 					{metricas.map((m) => (

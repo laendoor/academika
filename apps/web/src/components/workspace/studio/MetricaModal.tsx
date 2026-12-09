@@ -1,7 +1,7 @@
 "use client";
 import {
 	Alert,
-	Blockquote,
+	Box,
 	Center,
 	Grid,
 	Group,
@@ -12,12 +12,22 @@ import {
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { useEffect, useRef, useState } from "react";
+import { Loading } from "@/components/Loading";
 
 import {
 	AVANCE_INITIAL,
 	type AvanceState,
 	AvanceView,
 } from "@/components/workspace/studio/AvanceView";
+import {
+	DESERCION_INITIAL,
+	type DesercionState,
+	DesercionView,
+} from "@/components/workspace/studio/DesercionView";
+import {
+	type Filtro,
+	FiltrosResumen,
+} from "@/components/workspace/studio/FiltrosResumen";
 import { MetricaResult } from "@/components/workspace/studio/MetricaResult";
 import {
 	carreraLabel,
@@ -44,7 +54,7 @@ type Outcome =
 	| {
 			state: "done";
 			rows: MetricaRow[];
-			summary: string[];
+			summary: Filtro[];
 			inHeader: string[];
 	  };
 
@@ -77,6 +87,7 @@ export function MetricaModal({
 		...AVANCE_INITIAL,
 		...loadSessionState(AVANCE_KEY, AVANCE_TTL_MS),
 	}));
+	const [desercion, setDesercion] = useState<DesercionState>(DESERCION_INITIAL);
 	const { items: carreras } = useCarreras({ limit: 100 });
 	const carreraParam = metrica.params.find(
 		(p) => p.source === "carreras",
@@ -94,7 +105,7 @@ export function MetricaModal({
 	// are filled; until then it goes back to the empty state.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: settled is the trigger; run reads the rest
 	useEffect(() => {
-		if (metrica.key === "avance") return;
+		if (metrica.key === "avance" || metrica.key === "desercion") return;
 		const missing = metrica.params.some(
 			(p) => p.required && !filled(settled[p.name]),
 		);
@@ -109,9 +120,10 @@ export function MetricaModal({
 	async function run(values: ParamValues) {
 		// Frozen at apply time: it labels the rows on screen, not the form being edited.
 		const applied = metrica.params.filter((p) => filled(values[p.name]));
-		const summary = applied.map(
-			(p) => `${paramLabel(p.name)}: ${displays[p.name] || values[p.name]}`,
-		);
+		const summary = applied.map((p) => ({
+			label: paramLabel(p.name),
+			value: displays[p.name] || String(values[p.name]),
+		}));
 		// A filtered carrera is the same in every row: the header says it once.
 		const inHeader = applied.some((p) => p.source === "carreras")
 			? ["carrera"]
@@ -172,6 +184,16 @@ export function MetricaModal({
 						sigla: carreraSigla(c.nombre),
 					}))}
 				/>
+			) : metrica.key === "desercion" ? (
+				<DesercionView
+					state={desercion}
+					onChange={setDesercion}
+					carreras={carreras.map((c) => ({
+						codigo: c.codigo,
+						label: carreraLabel(c),
+						sigla: carreraSigla(c.nombre),
+					}))}
+				/>
 			) : (
 				<Grid columns={10} gap="lg">
 					<Grid.Col span={{ base: 10, md: 7 }}>
@@ -183,12 +205,7 @@ export function MetricaModal({
 							</Center>
 						)}
 						{loading && outcome.state !== "done" && (
-							<Group gap="xs">
-								<Loader size="xs" />
-								<Text size="sm" c="dimmed">
-									Calculando…
-								</Text>
-							</Group>
+							<Loading label="Calculando…" />
 						)}
 						{outcome.state === "error" && !loading && (
 							<Alert color="red">{outcome.message}</Alert>
@@ -197,17 +214,12 @@ export function MetricaModal({
 							<Stack gap="xs">
 								{/* The applied filters as a card, like a quoted block: what these figures are about. */}
 								<Group justify="space-between" align="flex-start" wrap="nowrap">
-									<Blockquote color="gray" p="xs" pl="md" flex={1}>
-										{outcome.summary.length ? (
-											outcome.summary.map((line) => (
-												<Text key={line} size="sm">
-													{line}
-												</Text>
-											))
-										) : (
-											<Text size="sm">Sin filtros: todas las carreras</Text>
-										)}
-									</Blockquote>
+									<Box flex={1}>
+										<FiltrosResumen
+											filtros={outcome.summary}
+											empty="Sin filtros: todas las carreras"
+										/>
+									</Box>
 									{loading && <Loader size="xs" mt="xs" />}
 								</Group>
 								{outcome.rows.length ? (

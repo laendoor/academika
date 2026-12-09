@@ -4,9 +4,9 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from analytika.base import MAX_COMPARADOS, MetricaBase, MetricaResult, Param
-from analytika.reglas import NOTA_MIN_APROBADO
+from analytika.notas import NOTA_MIN_APROBADO
 from analytika.services import AlumnoService, CursadaService
-from analytika.utils.fechas import indice_periodo, periodo
+from analytika.utils.fechas import indice_periodo, periodo_cursada
 from analytika.utils.numeros import nota_numerica, promedio
 from analytika.utils.params import param, param_list
 
@@ -41,8 +41,8 @@ class PromediosMetrica(MetricaBase):
         # shortcut: la ventana reciente se computa en Python sobre las cursadas filtradas.
         # Con volumen alto, pasar a window function en SQL.
         by_alumno: dict[Any, list[tuple[str, int | None]]] = defaultdict(list)
-        for alumno_id, anio, cuatrimestre, nota, fecha in rows:
-            by_alumno[alumno_id].append((periodo(anio, cuatrimestre, fecha), nota_numerica(nota)))
+        for alumno_id, anio, cuatrimestre, nota in rows:
+            by_alumno[alumno_id].append((periodo_cursada(anio, cuatrimestre), nota_numerica(nota)))
 
         todas = [nota for registros in by_alumno.values() for _, nota in registros if nota is not None]
         recientes: list[int] = []

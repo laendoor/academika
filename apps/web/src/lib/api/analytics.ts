@@ -82,3 +82,28 @@ export function runAvance(
 ): Promise<ApiResult<AvanceResult>> {
 	return get(metricaPath("avance", values));
 }
+
+export interface DesercionCohorte {
+	cohorte: string;
+	total: number;
+	desertores: number;
+	riesgo: number;
+	tasa_desercion: number | null;
+	tasa_riesgo: number | null;
+}
+
+export interface DesercionResult {
+	carrera: string;
+	n: number;
+	/** Last cuatrimestre with cursadas in the carrera ("2026-S2"); null with no cursadas. */
+	referencia: string | null;
+	cohortes: DesercionCohorte[];
+	/** Only when a cohorte or estado is asked: the alumnos behind the counts. */
+	alumnos?: MetricaRow[];
+}
+
+export function runDesercion(
+	values: ParamValues,
+): Promise<ApiResult<DesercionResult>> {
+	return get(metricaPath("desercion", values));
+}
