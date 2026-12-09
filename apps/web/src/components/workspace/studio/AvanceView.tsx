@@ -11,7 +11,6 @@ import {
 	Group,
 	Loader,
 	LoadingOverlay,
-	MultiSelect,
 	Paper,
 	Progress,
 	ScrollArea,
@@ -29,6 +28,7 @@ import {
 	type ChartGroup,
 	type ChartView,
 } from "@/components/workspace/studio/AvanceCharts";
+import { CarrerasSelect } from "@/components/workspace/studio/CarrerasSelect";
 import { MetricaResult } from "@/components/workspace/studio/MetricaResult";
 import {
 	type AvanceGroup,
@@ -158,7 +158,7 @@ const CYCLE = [
 	"blue",
 ];
 
-const MAX_CARRERAS = 3;
+export const MAX_CARRERAS = 3;
 
 export interface Carrera {
 	codigo: string;
@@ -661,7 +661,7 @@ function useAvanceResults(full: AvanceState) {
 }
 
 // The last level: one alumno's cursadas in the carrera of the drill-down, as the historia card showed them.
-function HistoriaAlumno({
+export function HistoriaAlumno({
 	dni,
 	carrera,
 	carreraLabel,
@@ -721,15 +721,12 @@ function Controls({
 	tree: AvanceGroup[];
 	comparing: boolean;
 }) {
-	const [carrerasOpen, setCarrerasOpen] = useState(false);
 	const set = (level: (typeof LEVELS)[number], value: string) =>
 		onChange(withLevel(state, level, value));
 	const ofGroup = tree.find(
 		(g) => g.group === (state.group_by ? state.group : "total"),
 	);
 	const ofRange = ofGroup?.ranges.find((r) => r.range === state.range);
-	const fullName = (codigo: string) =>
-		carreras.find((c) => c.codigo === codigo)?.label ?? codigo;
 	const chosen = chosenLevels(state);
 	const drilled = Boolean(state.range);
 	return (
@@ -739,30 +736,7 @@ function Controls({
 					{summary}
 				</Paper>
 			)}
-			<MultiSelect
-				// Closes on each pick: left open, the list covered the controls below it.
-				dropdownOpened={carrerasOpen}
-				onDropdownOpen={() => setCarrerasOpen(true)}
-				onDropdownClose={() => setCarrerasOpen(false)}
-				onOptionSubmit={() => setCarrerasOpen(false)}
-				// A picked one leaves the list: a second click on it unpicked it and left a stale pill behind.
-				hidePickedOptions
-				label="Carreras"
-				description={`Hasta ${MAX_CARRERAS} para comparar`}
-				placeholder={state.carrera ? undefined : "Elegí una carrera"}
-				// The pill shows the sigla; the dropdown lists and searches the full name.
-				data={carreras.map((c) => ({
-					value: c.codigo,
-					label: `${c.sigla} (${c.codigo})`,
-				}))}
-				renderOption={({ option }) => fullName(option.value)}
-				filter={({ options, search }) =>
-					options.filter(
-						(o) =>
-							"value" in o &&
-							fullName(o.value).toLowerCase().includes(search.toLowerCase()),
-					)
-				}
+			<CarrerasSelect
 				value={shownCodes(state)}
 				onChange={(codes) =>
 					onChange({
@@ -773,10 +747,8 @@ function Controls({
 						group_by: codes.length > 1 ? "" : state.group_by,
 					})
 				}
-				maxValues={MAX_CARRERAS}
-				// Above the level on screen: the way back is Volver, not a control that would reset it.
+				carreras={carreras}
 				disabled={drilled}
-				searchable
 			/>
 			<Stack gap={4}>
 				<Text size="sm" fw={500}>

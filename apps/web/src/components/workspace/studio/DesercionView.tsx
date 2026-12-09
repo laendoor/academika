@@ -1,0 +1,636 @@
+"use client";
+import { BarChart } from "@mantine/charts";
+import {
+	ActionIcon,
+	Alert,
+	Anchor,
+	Breadcrumbs,
+	Center,
+	ColorSwatch,
+	Grid,
+	Group,
+	Loader,
+	Paper,
+	RangeSlider,
+	Slider,
+	Stack,
+	Table,
+	Text,
+} from "@mantine/core";
+import { ArrowLeft } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Loading } from "@/components/Loading";
+
+import {
+	type Carrera,
+	HistoriaAlumno,
+} from "@/components/workspace/studio/AvanceView";
+import { CarrerasSelect } from "@/components/workspace/studio/CarrerasSelect";
+import { periodoIndex } from "@/components/workspace/studio/HistoriaCharts";
+import {
+	type DesercionResult,
+	type MetricaRow,
+	runDesercion,
+} from "@/lib/api/analytics";
+
+export type Estado = "desertor" | "riesgo";
+
+/** Controls and drill-down level in one state: cohorte+estado open the list, alumno its historia. */
+export interface DesercionState {
+	carreras: string[];
+	n: number;
+	cohorte: string;
+	estado: "" | Estado;
+	alumno: string;
+	alumno_nombre: string;
+	/** Cohortes shown, by year; null follows the default (every complete cohorte). */
+	rango: [number, number] | null;
+}
+
+export const DESERCION_INITIAL: DesercionState = {
+	carreras: [],
+	n: 3,
+	cohorte: "",
+	estado: "",
+	alumno: "",
+	alumno_nombre: "",
+	rango: null,
+};
+
+// A cohorte is complete once N cuatrimestres went by since its first one (S1 of its year): younger ones
+// cannot have desertores yet, and their low rate would read as retention (right censoring).
+export function cohorteCompleta(
+	cohorte: string,
+	n: number,
+	referencia: string | null,
+): boolean {
+	const anio = Number(cohorte);
+	if (!referencia || !Number.isInteger(anio)) return true;
+	return periodoIndex(referencia) - periodoIndex(`${anio}-S1`) + 1 > n;
+}
+
+const ESTADO_LABEL: Record<Estado, string> = {
+	desertor: "Desertores",
+	riesgo: "En riesgo",
+};
+
+// Same cap as the engine: past five cuatrimestres the risk band swallows almost every slow alumno.
+const N_MAX = 5;
+
+// Every column but Alumno has a fixed width: the name takes what is left, the data lines up.
+const FIXED_W = 100;
+// Long names break in two lines instead of widening the column.
+const FIXED_COLS = [
+	"Inscripción",
+	"Cuat. de ingreso",
+	"Cuat. cursados",
+	"Última cursada",
+	"Cuat. sin cursar",
+];
+
+// dd/mm/yyyy, whatever the browser locale; no date reads as a dash.
+function fecha(v: MetricaRow[string]): string {
+	if (!v) return "—";
+	const [anio, mes, dia] = String(v).split("-");
+	return `${dia}/${mes}/${anio}`;
+}
+
+// Always one decimal: "39%" next to "59.1%" breaks the column.
+const pct = (v: number | null) => (v == null ? "—" : `${v.toFixed(1)}%`);
+// Every column fixed and the table only as wide as their sum: no free column to spread the gaps.
+const W_COHORTE = 90;
+const W_ALUMNOS = 90;
+const W_COUNT = 64;
+const W_PCT = 80;
+const W_TABLA = W_COHORTE + W_ALUMNOS + 2 * (W_COUNT + W_PCT);
+const NUMS = { fontVariantNumeric: "tabular-nums" } as const;
+
+function useDesercion(codes: string[], n: number) {
+	const [results, setResults] = useState<Record<string, DesercionResult>>({});
+	const [error, setError] = useState<string>();
+	const [loading, setLoading] = useState(false);
+	const key = codes.join(",");
+	// biome-ignore lint/correctness/useExhaustiveDependencies: key stands for codes
+	useEffect(() => {
+		if (!codes.length) return;
+		let current = true;
+		setLoading(true);
+		setError(undefined);
+		void Promise.all(
+			codes.map((carrera) => runDesercion({ carrera, n: String(n) })),
+		).then((rs) => {
+			if (!current) return;
+			setLoading(false);
+			const failed = rs.find((r) => !r.ok);
+			if (failed && !failed.ok) setError(failed.error);
+			else
+				setResults(
+					Object.fromEntries(
+						rs.flatMap((r) => (r.ok ? [[r.data.carrera, r.data]] : [])),
+					),
+				);
+		});
+		return () => {
+			current = false;
+		};
+	}, [key, n]);
+	return { results, error, loading };
+}
+
+function Alumnos({
+	state,
+	onPick,
+}: {
+	state: DesercionState;
+	onPick: (alu: string, nombre: string) => void;
+}) {
+	const [rows, setRows] = useState<MetricaRow[] | null>(null);
+	const [error, setError] = useState<string>();
+	const [carrera] = state.carreras;
+	useEffect(() => {
+		let current = true;
+		setRows(null);
+		void runDesercion({
+			carrera,
+			n: String(state.n),
+			cohorte: state.cohorte,
+			estado: state.estado,
+		}).then((r) => {
+			if (!current) return;
+			if (r.ok) setRows(r.data.alumnos ?? []);
+			else setError(r.error);
+		});
+		return () => {
+			current = false;
+		};
+	}, [carrera, state.n, state.cohorte, state.estado]);
+	if (error) return <Alert color="red">{error}</Alert>;
+	if (!rows) return <Loading label="Calculando…" />;
+	if (!rows.length)
+		return (
+			<Text size="sm" c="dimmed">
+				No hay alumnos en este grupo.
+			</Text>
+		);
+	return (
+		<Table striped highlightOnHover layout="fixed">
+			<Table.Thead>
+				<Table.Tr>
+					<Table.Th>Alumno</Table.Th>
+					{FIXED_COLS.map((label) => (
+						<Table.Th key={label} w={FIXED_W} ta="center">
+							{label}
+						</Table.Th>
+					))}
+				</Table.Tr>
+			</Table.Thead>
+			<Table.Tbody>
+				{rows.map((r) => (
+					<Table.Tr key={String(r.alu)}>
+						<Table.Td>
+							<Anchor
+								component="button"
+								size="sm"
+								ta="left"
+								aria-label={`Ver la historia de ${r.nombre}`}
+								onClick={() => onPick(String(r.alu), String(r.nombre))}
+							>
+								{r.nombre}
+							</Anchor>
+						</Table.Td>
+						{[
+							fecha(r.fecha_ingreso),
+							r.cuatrimestre_ingreso ?? "—",
+							r.cuatrimestres_cursados,
+							r.ultima_actividad ?? "nunca",
+							r.inactivos,
+						].map((v, i) => (
+							<Table.Td key={FIXED_COLS[i]} ta="center">
+								{v}
+							</Table.Td>
+						))}
+					</Table.Tr>
+				))}
+			</Table.Tbody>
+		</Table>
+	);
+}
+
+const COUNT = "#n";
+
+// The default tooltip only knows the plotted rate; this one adds how many alumnos it is.
+function CountTooltip({
+	label,
+	payload,
+}: {
+	label?: string | number;
+	payload?: readonly {
+		name?: string | number;
+		value?: unknown;
+		color?: string;
+		payload?: Record<string, unknown>;
+	}[];
+}) {
+	if (!payload?.length) return null;
+	return (
+		<Paper withBorder shadow="sm" p="xs">
+			<Text size="sm" fw={600} mb={4}>
+				Cohorte {label}
+			</Text>
+			{payload.map((p) => (
+				<Group key={String(p.name)} gap="xs" justify="space-between">
+					<Group gap={6}>
+						<ColorSwatch color={p.color ?? "gray"} size={10} />
+						<Text size="sm">{p.name}</Text>
+					</Group>
+					<Text size="sm" fw={500}>
+						{String(p.payload?.[`${p.name}${COUNT}`] ?? 0)} (
+						{pct(Number(p.value))})
+					</Text>
+				</Group>
+			))}
+		</Paper>
+	);
+}
+
+// Count and rate in two cells, both right-aligned with tabular digits, so each lines up down the column.
+function CountCell({
+	count,
+	tasa,
+	onOpen,
+}: {
+	count: number;
+	tasa: number | null;
+	onOpen?: () => void;
+}) {
+	return (
+		<>
+			<Table.Td ta="right" w={W_COUNT} style={NUMS}>
+				{count && onOpen ? (
+					<Anchor component="button" size="sm" onClick={onOpen}>
+						{count}
+					</Anchor>
+				) : (
+					count
+				)}
+			</Table.Td>
+			<Table.Td ta="right" w={W_PCT} c="dimmed" style={NUMS}>
+				{pct(tasa)}
+			</Table.Td>
+		</>
+	);
+}
+
+// The right column: which carreras, N and which cohortes. Each change goes back to level 0.
+function Controls({
+	state,
+	onChange,
+	carreras,
+	anios,
+	rango,
+	referencia,
+	loading,
+}: {
+	state: DesercionState;
+	onChange: (state: DesercionState) => void;
+	carreras: Carrera[];
+	anios: number[];
+	rango: [number, number];
+	referencia: string | null;
+	loading: boolean;
+}) {
+	const codes = state.carreras;
+	const comparing = codes.length > 1;
+	const sigla = (c: string) => carreras.find((x) => x.codigo === c)?.sigla ?? c;
+	const level0 = {
+		...state,
+		cohorte: "",
+		estado: "" as const,
+		alumno: "",
+		alumno_nombre: "",
+	};
+	const [minAnio, maxAnio] = [Math.min(...anios), Math.max(...anios)];
+	return (
+		<Stack gap="sm">
+			<CarrerasSelect
+				value={codes}
+				onChange={(carreras) => onChange({ ...level0, carreras, rango: null })}
+				carreras={carreras}
+				disabled={Boolean(state.estado)}
+			/>
+			<Stack gap={4}>
+				<Text size="sm" fw={500}>
+					Cuatrimestres sin cursar para desertor (N)
+				</Text>
+				<Slider
+					aria-label="Cuatrimestres sin cursar para desertor"
+					min={2}
+					max={N_MAX}
+					step={1}
+					value={state.n}
+					onChange={(n) => onChange({ ...state, n })}
+					size="md"
+					px="md"
+					marks={Array.from({ length: N_MAX - 1 }, (_, i) => ({
+						value: i + 2,
+						label: String(i + 2),
+					}))}
+					mb="md"
+				/>
+			</Stack>
+			{anios.length > 1 && (
+				<Stack gap={4}>
+					<Text size="sm" fw={500}>
+						Cohortes
+					</Text>
+					<RangeSlider
+						aria-label="Cohortes"
+						min={minAnio}
+						max={maxAnio}
+						step={1}
+						minRange={0}
+						value={rango}
+						onChange={(v) => onChange({ ...level0, rango: v })}
+						size="md"
+						px="md"
+						// A dot per year, like N's; only the ends are labeled or they overlap.
+						marks={anios.map((a) => ({
+							value: a,
+							label: a === minAnio || a === maxAnio ? String(a) : undefined,
+						}))}
+						disabled={Boolean(state.estado)}
+						mb="lg"
+					/>
+					{/* Only what is on screen: a footnote for a * nobody can see reads as a dangling reference. */}
+				</Stack>
+			)}
+			<Text size="xs" c="dimmed">
+				{state.n === 2
+					? "Con N = 2 no hay franja de riesgo: 2 cuatrimestres sin cursar ya es deserción."
+					: state.n === 3
+						? "En riesgo: 2 cuatrimestres sin cursar."
+						: `En riesgo: entre 2 y ${state.n - 1} cuatrimestres sin cursar.`}{" "}
+				Un cuatrimestre solo no cuenta. Quien completó el plan no se cuenta.
+			</Text>
+			{referencia && (
+				<Text size="xs" c="dimmed">
+					Contado hasta {referencia}, el último cuatrimestre importado
+					{comparing ? ` de ${sigla(codes[0])}` : ""}.
+				</Text>
+			)}
+			{loading && <Loader size="xs" />}
+		</Stack>
+	);
+}
+
+export function DesercionView({
+	state,
+	onChange,
+	carreras,
+}: {
+	state: DesercionState;
+	onChange: (state: DesercionState) => void;
+	carreras: Carrera[];
+}) {
+	const codes = state.carreras;
+	const comparing = codes.length > 1;
+	const { results, error, loading } = useDesercion(codes, state.n);
+	const sigla = (c: string) => carreras.find((x) => x.codigo === c)?.sigla ?? c;
+	const nameOf = (c: string) =>
+		carreras.find((x) => x.codigo === c)?.label ?? c;
+	const level0 = {
+		...state,
+		cohorte: "",
+		estado: "" as const,
+		alumno: "",
+		alumno_nombre: "",
+	};
+
+	const crumbs: { label: string; to: DesercionState }[] = [
+		{
+			// One carrera reads by its full name; several by sigla, or the crumb would not fit.
+			label: comparing ? codes.map(sigla).join(" · ") : nameOf(codes[0]),
+			to: level0,
+		},
+	];
+	if (state.estado)
+		crumbs.push({
+			label: `Cohorte ${state.cohorte} · ${ESTADO_LABEL[state.estado]}`,
+			to: { ...state, alumno: "", alumno_nombre: "" },
+		});
+	if (state.alumno) crumbs.push({ label: state.alumno_nombre, to: state });
+
+	const nav = (
+		<Group gap="xs" wrap="nowrap" mih={28}>
+			{crumbs.length > 1 && (
+				<ActionIcon
+					variant="light"
+					aria-label="Volver"
+					onClick={() => onChange(crumbs[crumbs.length - 2].to)}
+				>
+					<ArrowLeft size={16} />
+				</ActionIcon>
+			)}
+			<Breadcrumbs separator="›">
+				{crumbs.map((c, i) =>
+					i === crumbs.length - 1 ? (
+						<Text key={c.label} fw={600}>
+							{c.label}
+						</Text>
+					) : (
+						<Anchor
+							key={c.label}
+							component="button"
+							fw={600}
+							c="inherit"
+							onClick={() => onChange(c.to)}
+						>
+							{c.label}
+						</Anchor>
+					),
+				)}
+			</Breadcrumbs>
+		</Group>
+	);
+
+	// One row per cohorte; comparing, one pair of series per carrera.
+	const todas = [
+		...new Set(
+			codes.flatMap((c) => results[c]?.cohortes.map((x) => x.cohorte) ?? []),
+		),
+	].sort();
+	const referencia = results[codes[0]]?.referencia ?? null;
+	const anios = todas.map(Number).filter(Number.isInteger);
+	const [minAnio, maxAnio] = [Math.min(...anios), Math.max(...anios)];
+	const completas = anios.filter((a) =>
+		cohorteCompleta(String(a), state.n, referencia),
+	);
+	const rango: [number, number] = state.rango ?? [
+		minAnio,
+		completas.length ? Math.max(...completas) : maxAnio,
+	];
+	// "sin ingreso" has no year: no range leaves it out.
+	const enRango = (cohorte: string) => {
+		const a = Number(cohorte);
+		return !Number.isInteger(a) || (a >= rango[0] && a <= rango[1]);
+	};
+
+	const cohortes = todas.filter(enRango);
+	const chartData = cohortes.map((cohorte) => {
+		const row: Record<string, string | number> = { cohorte };
+		for (const c of codes) {
+			const x = results[c]?.cohortes.find((y) => y.cohorte === cohorte);
+			const prefix = comparing ? `${sigla(c)} ` : "";
+			row[`${prefix}desertores`] = x?.tasa_desercion ?? 0;
+			row[`${prefix}en riesgo`] = x?.tasa_riesgo ?? 0;
+			// Counts ride along under their own keys: the tooltip shows them, no series draws them.
+			row[`${prefix}desertores${COUNT}`] = x?.desertores ?? 0;
+			row[`${prefix}en riesgo${COUNT}`] = x?.riesgo ?? 0;
+		}
+		return row;
+	});
+	const colors = ["red", "orange", "blue", "cyan", "grape", "pink"];
+	const series = codes.flatMap((c, i) => {
+		const prefix = comparing ? `${sigla(c)} ` : "";
+		return [
+			{
+				name: `${prefix}desertores`,
+				color: colors[i * 2],
+				stackId: c,
+				estado: "desertor" as const,
+			},
+			{
+				name: `${prefix}en riesgo`,
+				color: colors[i * 2 + 1],
+				stackId: c,
+				estado: "riesgo" as const,
+			},
+		];
+	});
+
+	// The list is per carrera: comparing, the counts are read-only.
+	const open = (cohorte: string, estado: Estado) =>
+		comparing ? undefined : () => onChange({ ...state, cohorte, estado });
+
+	function body() {
+		if (!codes.length)
+			return (
+				<Center h={200}>
+					<Text size="sm" c="dimmed">
+						Elegí una carrera para ver la deserción por cohorte.
+					</Text>
+				</Center>
+			);
+		if (error) return <Alert color="red">{error}</Alert>;
+		if (codes.some((c) => !results[c])) return <Loading label="Calculando…" />;
+		if (state.alumno)
+			return (
+				<HistoriaAlumno
+					dni={state.alumno}
+					carrera={codes[0]}
+					carreraLabel={nameOf(codes[0])}
+				/>
+			);
+		if (state.estado)
+			return (
+				<Alumnos
+					state={state}
+					onPick={(alumno, alumno_nombre) =>
+						onChange({ ...state, alumno, alumno_nombre })
+					}
+				/>
+			);
+		return (
+			<Stack gap="md">
+				<BarChart
+					h={260}
+					data={chartData}
+					dataKey="cohorte"
+					series={series}
+					unit="%"
+					withLegend
+					tooltipProps={{
+						content: ({ payload, label }) => (
+							<CountTooltip label={label} payload={payload} />
+						),
+					}}
+					// A bar opens the same list as its count in the table, like Avance's bars.
+					barProps={(s) => {
+						const estado = series.find((x) => x.name === s.name)?.estado;
+						return comparing || !estado
+							? {}
+							: {
+									cursor: "pointer",
+									onClick: (_, index) => open(cohortes[index], estado)?.(),
+								};
+					}}
+				/>
+				{codes.map((c) => (
+					<Stack key={c} gap={4}>
+						{comparing && <Text fw={600}>{nameOf(c)}</Text>}
+						<Table striped layout="fixed" w={W_TABLA} mx="auto">
+							<Table.Thead>
+								<Table.Tr>
+									<Table.Th ta="left" w={W_COHORTE}>
+										Cohorte
+									</Table.Th>
+									<Table.Th ta="center" w={W_ALUMNOS}>
+										Alumnos
+									</Table.Th>
+									<Table.Th ta="center" colSpan={2} w={W_COUNT + W_PCT}>
+										Desertores
+									</Table.Th>
+									<Table.Th ta="center" colSpan={2} w={W_COUNT + W_PCT}>
+										En riesgo
+									</Table.Th>
+								</Table.Tr>
+							</Table.Thead>
+							<Table.Tbody>
+								{results[c].cohortes
+									.filter((x) => enRango(x.cohorte))
+									.map((x) => (
+										<Table.Tr key={x.cohorte}>
+											<Table.Td ta="left">{x.cohorte}</Table.Td>
+											<Table.Td ta="center">{x.total}</Table.Td>
+											<CountCell
+												count={x.desertores}
+												tasa={x.tasa_desercion}
+												onOpen={open(x.cohorte, "desertor")}
+											/>
+											<CountCell
+												count={x.riesgo}
+												tasa={x.tasa_riesgo}
+												onOpen={open(x.cohorte, "riesgo")}
+											/>
+										</Table.Tr>
+									))}
+							</Table.Tbody>
+						</Table>
+					</Stack>
+				))}
+			</Stack>
+		);
+	}
+
+	return (
+		<Grid columns={10} gap="lg">
+			<Grid.Col span={{ base: 10, md: 7 }}>
+				<Stack gap="sm">
+					{codes.length > 0 && nav}
+					{body()}
+				</Stack>
+			</Grid.Col>
+			<Grid.Col span={{ base: 10, md: 3 }}>
+				<Controls
+					state={state}
+					onChange={onChange}
+					carreras={carreras}
+					anios={anios}
+					rango={rango}
+					referencia={referencia}
+					loading={loading}
+				/>
+			</Grid.Col>
+		</Grid>
+	);
+}

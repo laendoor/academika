@@ -1,0 +1,100 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+	cohorteCompleta,
+	DESERCION_INITIAL,
+	type DesercionState,
+	DesercionView,
+} from "@/components/workspace/studio/DesercionView";
+import * as analytics from "@/lib/api/analytics";
+import { render } from "@/test-utils";
+
+vi.mock("@/lib/api/analytics", () => ({
+	runDesercion: vi.fn(),
+	runMetrica: vi.fn(),
+}));
+const runDesercion = vi.mocked(analytics.runDesercion);
+
+const CARRERAS = [
+	{ codigo: "P", label: "Tecnicatura en Programación", sigla: "TPI" },
+];
+
+function Harness({ initial }: { initial: DesercionState }) {
+	const [state, setState] = useState(initial);
+	return (
+		<DesercionView state={state} onChange={setState} carreras={CARRERAS} />
+	);
+}
+
+describe("DesercionView", () => {
+	beforeEach(() => {
+		runDesercion.mockImplementation(async (values) => ({
+			ok: true,
+			data: {
+				carrera: "P",
+				n: Number(values.n),
+				referencia: "2026-S2",
+				cohortes: [
+					{
+						cohorte: "2023",
+						total: 4,
+						desertores: 1,
+						riesgo: 1,
+						tasa_desercion: 25,
+						tasa_riesgo: 25,
+					},
+				],
+				alumnos: values.estado
+					? [
+							{
+								alu: "1",
+								nombre: "Stark, Arya",
+								ultima_actividad: "2025-S1",
+								inactivos: 3,
+							},
+						]
+					: undefined,
+			},
+		}));
+	});
+
+	it("muestra la cohorte y baja de los desertores a la lista", async () => {
+		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"] }} />);
+		const [desertores] = await screen.findAllByRole("button", {
+			name: "1",
+		});
+		expect(screen.getByText(/Contado hasta 2026-S2/)).toBeInTheDocument();
+		fireEvent.click(desertores);
+		expect(
+			await screen.findByRole("button", {
+				name: "Ver la historia de Stark, Arya",
+			}),
+		).toBeInTheDocument();
+		await waitFor(() =>
+			expect(runDesercion).toHaveBeenLastCalledWith(
+				expect.objectContaining({ cohorte: "2023", estado: "desertor" }),
+			),
+		);
+	});
+
+	it("con N = 2 avisa que no hay franja de riesgo", async () => {
+		render(
+			<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"], n: 2 }} />,
+		);
+		expect(
+			await screen.findByText(/no hay franja de riesgo/),
+		).toBeInTheDocument();
+	});
+});
+
+describe("cohorteCompleta", () => {
+	it("necesita N cuatrimestres desde el S1 de su año", () => {
+		// One cuatrimestre of cursada plus N without it: the cohorte needs N + 1 behind it.
+		expect(cohorteCompleta("2025", 2, "2025-S2")).toBe(false);
+		expect(cohorteCompleta("2024", 3, "2025-S2")).toBe(true);
+		expect(cohorteCompleta("2025", 3, "2026-S1")).toBe(false);
+		expect(cohorteCompleta("sin ingreso", 3, "2026-S1")).toBe(true);
+	});
+});

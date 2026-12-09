@@ -18,6 +18,11 @@ import {
 	type AvanceState,
 	AvanceView,
 } from "@/components/workspace/studio/AvanceView";
+import {
+	DESERCION_INITIAL,
+	type DesercionState,
+	DesercionView,
+} from "@/components/workspace/studio/DesercionView";
 import { MetricaResult } from "@/components/workspace/studio/MetricaResult";
 import {
 	carreraLabel,
@@ -77,6 +82,7 @@ export function MetricaModal({
 		...AVANCE_INITIAL,
 		...loadSessionState(AVANCE_KEY, AVANCE_TTL_MS),
 	}));
+	const [desercion, setDesercion] = useState<DesercionState>(DESERCION_INITIAL);
 	const { items: carreras } = useCarreras({ limit: 100 });
 	const carreraParam = metrica.params.find(
 		(p) => p.source === "carreras",
@@ -94,7 +100,7 @@ export function MetricaModal({
 	// are filled; until then it goes back to the empty state.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: settled is the trigger; run reads the rest
 	useEffect(() => {
-		if (metrica.key === "avance") return;
+		if (metrica.key === "avance" || metrica.key === "desercion") return;
 		const missing = metrica.params.some(
 			(p) => p.required && !filled(settled[p.name]),
 		);
@@ -166,6 +172,16 @@ export function MetricaModal({
 				<AvanceView
 					state={avance}
 					onChange={setAvance}
+					carreras={carreras.map((c) => ({
+						codigo: c.codigo,
+						label: carreraLabel(c),
+						sigla: carreraSigla(c.nombre),
+					}))}
+				/>
+			) : metrica.key === "desercion" ? (
+				<DesercionView
+					state={desercion}
+					onChange={setDesercion}
 					carreras={carreras.map((c) => ({
 						codigo: c.codigo,
 						label: carreraLabel(c),
