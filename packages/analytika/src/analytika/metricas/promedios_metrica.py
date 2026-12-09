@@ -4,7 +4,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from analytika.base import MAX_COMPARADOS, MetricaBase, MetricaResult, Param
-from analytika.reglas import NOTA_MIN_APROBADO
+from analytika.notas import NOTA_MIN_APROBADO
 from analytika.services import AlumnoService, CursadaService
 from analytika.utils.fechas import indice_periodo, periodo_cursada
 from analytika.utils.numeros import nota_numerica, promedio

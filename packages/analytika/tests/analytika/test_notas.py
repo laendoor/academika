@@ -1,14 +1,7 @@
 import logging
 
 import pytest
-from analytika.reglas import (
-    APROBADO,
-    DESAPROBADO,
-    EQUIVALENCIA,
-    PENDIENTE_APROBACION,
-    PROMOCIONADO,
-    clasificar_nota,
-)
+from analytika.notas import APROBADO, DESAPROBADO, EQUIVALENCIA, PENDIENTE_APROBACION, PROMOCIONADO, clasificar_nota
 
 
 @pytest.mark.parametrize(

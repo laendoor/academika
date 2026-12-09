@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from analytika.base import MetricaBase, MetricaResult, Param
 from analytika.errors import MetricaNotFoundError, MetricaParamError
 from analytika.metricas.avance_metrica import avance_por_corte
-from analytika.reglas import APROBADAS, ELECTIVE_REQUIREMENTS, clasificar_nota
+from analytika.notas import APROBADAS, clasificar_nota
+from analytika.planes import ELECTIVE_REQUIREMENTS
 from analytika.services import AlumnoService, CarreraService, CursadaService, PlanDeEstudioService
 from analytika.utils.fechas import indice_periodo, periodo_cursada, periodo_lectivo
 from analytika.utils.numeros import porcentaje

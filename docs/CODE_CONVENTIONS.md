@@ -91,8 +91,10 @@ por `register_metricas()` al importar `analytika`. `clika` las lista y ejecuta s
 
 - Las queries que tocan la DB viven en `analytika/services/` (una clase con la sesión en el
   constructor, igual que los services de la API); las métricas solo orquestan.
-- Las reglas académicas viven en `analytika/reglas.py`: `clasificar_nota()` (6-10 promocionado, 4-5
+- La clasificación de notas vive en `analytika/notas.py`: `clasificar_nota()` (6-10 promocionado, 4-5
   aprobado, `A` equivalencia, `D` y 1-3 desaprobado, `PA` y sin nota pendiente).
+- Lo que cada plan pide y Guaraní no exporta (optativas y talleres requeridos) vive en
+  `analytika/planes.py` hasta #190.
 - Los períodos (`"2016-S1"`) salen de `analytika/utils/fechas.py`: `periodo_cursada()` toma el año y el
   cuatrimestre de Guaraní, nunca `fecha_inscripcion`, que cae antes de que la cursada empiece;
   `periodo_lectivo()` convierte fechas de trámites como el ingreso (ene-jun S1, jul-dic S2).
