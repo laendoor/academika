@@ -76,7 +76,7 @@ describe("UsersPanel", () => {
 	it("muestra loading", () => {
 		mockPanel({ loading: true, users: [] });
 		render(<UsersPanel />);
-		expect(screen.getByText("Cargando...")).toBeInTheDocument();
+		expect(screen.getByText("Cargando…")).toBeInTheDocument();
 	});
 
 	it("muestra loading mientras cargan los roles", () => {
@@ -87,7 +87,7 @@ describe("UsersPanel", () => {
 			error: undefined,
 		});
 		render(<UsersPanel />);
-		expect(screen.getByText("Cargando...")).toBeInTheDocument();
+		expect(screen.getByText("Cargando…")).toBeInTheDocument();
 	});
 
 	it("muestra error", () => {

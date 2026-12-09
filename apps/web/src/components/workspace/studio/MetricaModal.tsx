@@ -12,6 +12,7 @@ import {
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { useEffect, useRef, useState } from "react";
+import { Loading } from "@/components/Loading";
 
 import {
 	AVANCE_INITIAL,
@@ -199,12 +200,7 @@ export function MetricaModal({
 							</Center>
 						)}
 						{loading && outcome.state !== "done" && (
-							<Group gap="xs">
-								<Loader size="xs" />
-								<Text size="sm" c="dimmed">
-									Calculando…
-								</Text>
-							</Group>
+							<Loading label="Calculando…" />
 						)}
 						{outcome.state === "error" && !loading && (
 							<Alert color="red">{outcome.message}</Alert>

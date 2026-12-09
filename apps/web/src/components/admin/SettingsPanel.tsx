@@ -1,22 +1,14 @@
 "use client";
-import { Center, Group, Loader, Text } from "@mantine/core";
-
+import { Center, Text } from "@mantine/core";
 import { SettingsTable } from "@/components/admin/SettingsTable";
+import { Loading } from "@/components/Loading";
 import { useAdminSettings } from "@/hooks/admin";
 
 export function SettingsPanel() {
 	const { settings, loading, error, updating, handleUpdate } =
 		useAdminSettings();
 
-	if (loading)
-		return (
-			<Center py="xl">
-				<Group gap="xs">
-					<Loader size="sm" />
-					<Text c="dimmed">Cargando...</Text>
-				</Group>
-			</Center>
-		);
+	if (loading) return <Loading />;
 	if (error)
 		return (
 			<Center py="xl">

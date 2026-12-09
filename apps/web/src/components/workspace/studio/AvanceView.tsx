@@ -9,7 +9,6 @@ import {
 	Center,
 	Grid,
 	Group,
-	Loader,
 	LoadingOverlay,
 	Paper,
 	Progress,
@@ -22,6 +21,7 @@ import {
 } from "@mantine/core";
 import { ArrowLeft, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Loading } from "@/components/Loading";
 
 import {
 	AvanceCharts,
@@ -268,18 +268,6 @@ function crumbOf(level: Level, value: string, short: string): string {
 }
 
 // Waiting for a level: centered in the space the chart will take, so it does not sit on the edge.
-function Loading() {
-	return (
-		<Center h={240}>
-			<Group gap="xs">
-				<Loader size="sm" />
-				<Text size="sm" c="dimmed">
-					Calculando…
-				</Text>
-			</Group>
-		</Center>
-	);
-}
 
 // The shade the charts paint a segment with: a subrange's hue, or the range's when its whole range was opened.
 function segmentColor(
@@ -373,7 +361,7 @@ function Leaf({
 	onPick: (alu: string, nombre: string) => void;
 }) {
 	// Until the leaf arrives the result on screen is the previous level's, with no alumnos yet.
-	if (!rows) return <Loading />;
+	if (!rows) return <Loading label="Calculando…" />;
 	const totals = rows.filter((r) => r.corte === "total");
 	if (!totals.length)
 		return (
@@ -686,7 +674,7 @@ export function HistoriaAlumno({
 		};
 	}, [dni, carrera]);
 	if (error) return <Alert color="red">{error}</Alert>;
-	if (!rows) return <Loading />;
+	if (!rows) return <Loading label="Calculando…" />;
 	if (!rows.length)
 		return (
 			<Text size="sm" c="dimmed">
@@ -968,7 +956,7 @@ export function AvanceView({
 				</Center>
 			);
 		if (error) return <Alert color="red">{error}</Alert>;
-		if (!result) return <Loading />;
+		if (!result) return <Loading label="Calculando…" />;
 		if (state.alumno)
 			return (
 				<Stack gap="md">

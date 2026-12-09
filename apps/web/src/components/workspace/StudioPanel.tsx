@@ -2,8 +2,6 @@
 import {
 	Alert,
 	Button,
-	Center,
-	Loader,
 	SimpleGrid,
 	Stack,
 	Text,
@@ -19,6 +17,7 @@ import {
 	UserMinus,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Loading } from "@/components/Loading";
 
 import { MetricaModal } from "@/components/workspace/studio/MetricaModal";
 import { listMetricas, type MetricaInfo } from "@/lib/api/analytics";
@@ -52,11 +51,7 @@ export function StudioPanel() {
 				Studio
 			</Title>
 			{error && <Alert color="red">{error}</Alert>}
-			{!metricas && !error && (
-				<Center py="xl">
-					<Loader size="sm" />
-				</Center>
-			)}
+			{!metricas && !error && <Loading h={120} />}
 			{metricas && (
 				<SimpleGrid cols={2} spacing="xs">
 					{metricas.map((m) => (
