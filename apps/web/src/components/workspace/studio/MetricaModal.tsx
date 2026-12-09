@@ -1,7 +1,7 @@
 "use client";
 import {
 	Alert,
-	Blockquote,
+	Box,
 	Center,
 	Grid,
 	Group,
@@ -24,6 +24,10 @@ import {
 	type DesercionState,
 	DesercionView,
 } from "@/components/workspace/studio/DesercionView";
+import {
+	type Filtro,
+	FiltrosResumen,
+} from "@/components/workspace/studio/FiltrosResumen";
 import { MetricaResult } from "@/components/workspace/studio/MetricaResult";
 import {
 	carreraLabel,
@@ -50,7 +54,7 @@ type Outcome =
 	| {
 			state: "done";
 			rows: MetricaRow[];
-			summary: string[];
+			summary: Filtro[];
 			inHeader: string[];
 	  };
 
@@ -116,9 +120,10 @@ export function MetricaModal({
 	async function run(values: ParamValues) {
 		// Frozen at apply time: it labels the rows on screen, not the form being edited.
 		const applied = metrica.params.filter((p) => filled(values[p.name]));
-		const summary = applied.map(
-			(p) => `${paramLabel(p.name)}: ${displays[p.name] || values[p.name]}`,
-		);
+		const summary = applied.map((p) => ({
+			label: paramLabel(p.name),
+			value: displays[p.name] || String(values[p.name]),
+		}));
 		// A filtered carrera is the same in every row: the header says it once.
 		const inHeader = applied.some((p) => p.source === "carreras")
 			? ["carrera"]
@@ -209,17 +214,12 @@ export function MetricaModal({
 							<Stack gap="xs">
 								{/* The applied filters as a card, like a quoted block: what these figures are about. */}
 								<Group justify="space-between" align="flex-start" wrap="nowrap">
-									<Blockquote color="gray" p="xs" pl="md" flex={1}>
-										{outcome.summary.length ? (
-											outcome.summary.map((line) => (
-												<Text key={line} size="sm">
-													{line}
-												</Text>
-											))
-										) : (
-											<Text size="sm">Sin filtros: todas las carreras</Text>
-										)}
-									</Blockquote>
+									<Box flex={1}>
+										<FiltrosResumen
+											filtros={outcome.summary}
+											empty="Sin filtros: todas las carreras"
+										/>
+									</Box>
 									{loading && <Loader size="xs" mt="xs" />}
 								</Group>
 								{outcome.rows.length ? (

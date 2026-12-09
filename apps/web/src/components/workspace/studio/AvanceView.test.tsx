@@ -8,7 +8,7 @@ import {
 	AvanceView,
 } from "@/components/workspace/studio/AvanceView";
 import * as analytics from "@/lib/api/analytics";
-import { render } from "@/test-utils";
+import { fullText, render } from "@/test-utils";
 
 vi.mock("@/lib/api/analytics", () => ({
 	runAvance: vi.fn(),
@@ -452,7 +452,7 @@ describe("AvanceView", () => {
 				carreras={[]}
 			/>,
 		);
-		expect(await screen.findByText("Carrera: W")).toBeInTheDocument();
+		expect(await screen.findByText(fullText("Carrera: W"))).toBeInTheDocument();
 		fireEvent.click(await screen.findByRole("button", { name: "Volver" }));
 		await waitFor(() =>
 			expect(runAvance).toHaveBeenLastCalledWith(

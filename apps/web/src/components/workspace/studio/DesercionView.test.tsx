@@ -9,7 +9,7 @@ import {
 	DesercionView,
 } from "@/components/workspace/studio/DesercionView";
 import * as analytics from "@/lib/api/analytics";
-import { render } from "@/test-utils";
+import { fullText, render } from "@/test-utils";
 
 vi.mock("@/lib/api/analytics", () => ({
 	runDesercion: vi.fn(),
@@ -65,7 +65,9 @@ describe("DesercionView", () => {
 		const [desertores] = await screen.findAllByRole("button", {
 			name: "1",
 		});
-		expect(screen.getByText(/Contado hasta 2026-S2/)).toBeInTheDocument();
+		expect(
+			screen.getByText(fullText(/Contado hasta: 2026-S2/)),
+		).toBeInTheDocument();
 		fireEvent.click(desertores);
 		expect(
 			await screen.findByRole("button", {

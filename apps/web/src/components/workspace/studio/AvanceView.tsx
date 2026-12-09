@@ -10,7 +10,6 @@ import {
 	Grid,
 	Group,
 	LoadingOverlay,
-	Paper,
 	Progress,
 	ScrollArea,
 	SegmentedControl,
@@ -29,6 +28,10 @@ import {
 	type ChartView,
 } from "@/components/workspace/studio/AvanceCharts";
 import { CarrerasSelect } from "@/components/workspace/studio/CarrerasSelect";
+import {
+	type Filtro,
+	FiltrosResumen,
+} from "@/components/workspace/studio/FiltrosResumen";
 import { MetricaResult } from "@/components/workspace/studio/MetricaResult";
 import {
 	type AvanceGroup,
@@ -695,14 +698,14 @@ const withCount = (label: string, n: number) => `${label} (${n})`;
 
 // The cascade (D6): each control's options come from the tree, with their counts, and reset the ones below.
 function Controls({
-	summary,
+	filtros,
 	state,
 	onChange,
 	carreras,
 	tree,
 	comparing,
 }: {
-	summary?: ReactNode;
+	filtros: Filtro[];
 	state: AvanceState;
 	onChange: (state: AvanceState) => void;
 	carreras: Carrera[];
@@ -719,11 +722,7 @@ function Controls({
 	const drilled = Boolean(state.range);
 	return (
 		<Stack gap="sm">
-			{summary && (
-				<Paper withBorder p="xs" bg="var(--mantine-color-gray-0)">
-					{summary}
-				</Paper>
-			)}
+			{filtros.length > 0 && <FiltrosResumen filtros={filtros} />}
 			<CarrerasSelect
 				value={shownCodes(state)}
 				onChange={(codes) =>
@@ -824,6 +823,29 @@ function Controls({
 			)}
 		</Stack>
 	);
+}
+
+// Full names, never cut: the pills above only show siglas. Comparing, a count would mix carreras.
+function avanceFiltros(
+	state: AvanceState,
+	nombres: string[],
+	result: AvanceResult | null,
+	ofRange: { count: number } | undefined,
+): Filtro[] {
+	if (!state.carrera) return [];
+	const filtros: Filtro[] = [
+		{
+			label: nombres.length > 1 ? "Carreras" : "Carrera",
+			value: nombres.join("; "),
+		},
+	];
+	if (nombres.length === 1 && result)
+		filtros.push(
+			state.range
+				? { label: "Alumnos en rango", value: ofRange?.count ?? 0 }
+				: { label: "Total de alumnos", value: result.count },
+		);
+	return filtros;
 }
 
 /**
@@ -1013,25 +1035,7 @@ export function AvanceView({
 			</Grid.Col>
 			<Grid.Col span={{ base: 10, md: 3 }}>
 				<Controls
-					summary={
-						state.carrera && (
-							// What the figures are about, on top of the controls that pick it: full names, never cut.
-							<Stack gap={2}>
-								<Text size="sm">
-									{codes.length > 1 ? "Carreras" : "Carrera"}:{" "}
-									{codes.map(nameOf).join("; ")}
-								</Text>
-								{!comparing && result && (
-									<Text size="sm">
-										<Text span inherit fw={700}>
-											{state.range ? "Alumnos en rango:" : "Total de alumnos:"}
-										</Text>{" "}
-										{state.range ? (ofRange?.count ?? 0) : result.count}
-									</Text>
-								)}
-							</Stack>
-						)
-					}
+					filtros={avanceFiltros(state, codes.map(nameOf), result, ofRange)}
 					state={state}
 					onChange={go}
 					carreras={carreras}

@@ -26,6 +26,7 @@ import {
 	HistoriaAlumno,
 } from "@/components/workspace/studio/AvanceView";
 import { CarrerasSelect } from "@/components/workspace/studio/CarrerasSelect";
+import { FiltrosResumen } from "@/components/workspace/studio/FiltrosResumen";
 import { periodoIndex } from "@/components/workspace/studio/HistoriaCharts";
 import {
 	type DesercionResult,
@@ -310,8 +311,37 @@ function Controls({
 		alumno_nombre: "",
 	};
 	const [minAnio, maxAnio] = [Math.min(...anios), Math.max(...anios)];
+	const nameOf = (c: string) =>
+		carreras.find((x) => x.codigo === c)?.label ?? c;
 	return (
 		<Stack gap="sm">
+			{codes.length > 0 && (
+				<FiltrosResumen
+					filtros={[
+						{
+							label: comparing ? "Carreras" : "Carrera",
+							value: codes.map(nameOf).join("; "),
+						},
+						{
+							label: "Cohortes",
+							value:
+								rango[0] === rango[1] ? rango[0] : `${rango[0]} a ${rango[1]}`,
+						},
+						{
+							label: "Desertor",
+							value: `${state.n} o más cuatrimestres sin cursar`,
+						},
+						...(referencia
+							? [
+									{
+										label: "Contado hasta",
+										value: `${referencia}${comparing ? ` (${sigla(codes[0])})` : ""}`,
+									},
+								]
+							: []),
+					]}
+				/>
+			)}
 			<CarrerasSelect
 				value={codes}
 				onChange={(carreras) => onChange({ ...level0, carreras, rango: null })}
@@ -372,12 +402,6 @@ function Controls({
 						: `En riesgo: entre 2 y ${state.n - 1} cuatrimestres sin cursar.`}{" "}
 				Un cuatrimestre solo no cuenta. Quien completó el plan no se cuenta.
 			</Text>
-			{referencia && (
-				<Text size="xs" c="dimmed">
-					Contado hasta {referencia}, el último cuatrimestre importado
-					{comparing ? ` de ${sigla(codes[0])}` : ""}.
-				</Text>
-			)}
 			{loading && <Loader size="xs" />}
 		</Stack>
 	);
@@ -616,7 +640,7 @@ export function DesercionView({
 		<Grid columns={10} gap="lg">
 			<Grid.Col span={{ base: 10, md: 7 }}>
 				<Stack gap="sm">
-					{codes.length > 0 && nav}
+					{crumbs.length > 1 && nav}
 					{body()}
 				</Stack>
 			</Grid.Col>

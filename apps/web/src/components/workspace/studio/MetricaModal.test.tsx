@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MetricaModal } from "@/components/workspace/studio/MetricaModal";
 import * as analytics from "@/lib/api/analytics";
 import { saveSessionState } from "@/lib/sessionState";
-import { render } from "@/test-utils";
+import { fullText, render } from "@/test-utils";
 
 vi.mock("@/lib/api/analytics", () => ({
 	runMetrica: vi.fn(),
@@ -144,7 +144,7 @@ describe("MetricaModal", () => {
 		});
 		render(<MetricaModal metrica={AVANCE} onClose={() => {}} />);
 		expect(
-			await screen.findByText("Carrera: Licenciatura (P)"),
+			await screen.findByText(fullText("Carrera: Licenciatura (P)")),
 		).toBeInTheDocument();
 
 		sessionStorage.clear();
@@ -195,7 +195,7 @@ describe("MetricaModal", () => {
 			}),
 		);
 		expect(
-			await screen.findByText("Estado académico: No Regular"),
+			await screen.findByText(fullText("Estado académico: No Regular")),
 		).toBeInTheDocument();
 	});
 
