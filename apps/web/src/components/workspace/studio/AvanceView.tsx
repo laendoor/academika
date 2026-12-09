@@ -101,6 +101,9 @@ function sortGroups(tree: AvanceGroup[], groupBy: string): AvanceGroup[] {
 
 const groupLabel = (group: string) => GROUP_LABELS[group] ?? group;
 const span = (lo: number, hi: number) => (lo === hi ? `${lo}` : `${lo}–${hi}`);
+// The percent a count of materias stands for: "8–12" of 26 → "31–46%".
+const pctSpan = (lo: number, hi: number, n: number) =>
+	`${span(Math.round((lo / n) * 100), Math.round((hi / n) * 100))}%`;
 // "70-80" is a range of percent; "8-9/26" (or "12/26") counts of materias, the subrange of a group with a single
 // plan total; "all" the whole range, opened from its link.
 type ParsedRange =
@@ -118,15 +121,15 @@ const rangeLabel = (range: string) => {
 	if (range === "all") return "Todo el rango";
 	const r = parseRange(range);
 	if (r.kind === "pct") return `${r.a}–${r.b}%`;
-	const pct = (k: number) => Math.round((k / r.n) * 100);
-	return `${span(r.lo, r.hi)}/${r.n} (${span(pct(r.lo), pct(r.hi))}%)`;
+	return `${span(r.lo, r.hi)}/${r.n} (${pctSpan(r.lo, r.hi, r.n)})`;
 };
 
 // Red to green as the avance grows (gray at .3 vanished on the leaf bars); the label always says the range.
 const COLORS = ["red", "orange", "yellow", "primary", "lime", "green"];
 
-// Subranges get hues of their own, so level 1 never reads as level 0; counts of materias can make a dozen, so they cycle rather than run out (an undefined one paints black).
-const SUB_COLORS = [
+// Subranges and the leaf's núcleos or áreas get hues of their own, so level 1 never reads as level 0; counts of
+// materias can make a dozen, so they cycle rather than run out (an undefined one paints black).
+const CYCLE = [
 	"teal",
 	"indigo",
 	"grape",
@@ -148,19 +151,6 @@ export interface Carrera {
 	sigla: string;
 }
 
-// One color per núcleo or área in the leaf's stacked bars; each slice's tooltip carries the name.
-const STACK_COLORS = [
-	"blue",
-	"teal",
-	"grape",
-	"orange",
-	"cyan",
-	"pink",
-	"lime",
-	"indigo",
-	"red",
-];
-
 // The leaf: a bar per alumno on a fixed 0–100 % scale, split by what each núcleo (or área, the branch it came
 // from) adds to their total; the slices are aprobadas over the plan, so they add up to the avance.
 // Where an alumno sits inside the segment they were reached from, in materias of their own plan: the counts the
@@ -172,20 +162,14 @@ function segmentProgress(
 	total: number,
 ): { value: number; k: number; top: number; floor: number } {
 	const segment = parseRange(subrange && subrange !== "all" ? subrange : range);
-	let ks2: number[];
-	if (segment.kind === "count") {
-		ks2 = [segment.lo, segment.hi];
-	} else {
-		const { a, b } = segment;
-		// Half-open like analytika's ranges, except the top one: 100% belongs to 90-100.
-		const inside = (k: number) => {
-			const pct = (k / total) * 100;
-			return (a <= pct && pct < b) || (pct === b && b === 100);
-		};
-		ks2 = Array.from({ length: total + 1 }, (_, k) => k).filter(inside);
-	}
-	const floor = Math.min(...ks2);
-	const top = Math.max(...ks2);
+	// Half-open like analytika's ranges, except the top one: 100% belongs to 90-100.
+	const [floor, top] =
+		segment.kind === "count"
+			? [segment.lo, segment.hi]
+			: [
+					Math.ceil((segment.a * total) / 100),
+					segment.b === 100 ? total : Math.ceil((segment.b * total) / 100) - 1,
+				];
 	const k = Math.min(top, Math.max(0, hechas));
 	// Scaled 0..top, not floor..top: in a pair (4–5) floor..top only knew 0% and 100%, and 4 read as nothing.
 	// A segment that only holds 0 materias has nothing to fill: an empty bar, not a full one.
@@ -207,17 +191,11 @@ function bandColor(range: string, i: number): string {
 function materiasOf(
 	r: AvanceGroup["ranges"][number],
 ): { lo: number; hi: number; n: number } | undefined {
-	const counts = r.subranges.flatMap((s) => {
-		const p = parseRange(s.range);
-		return p.kind === "pct"
-			? []
-			: [
-					{ k: p.lo, n: p.n },
-					{ k: p.hi, n: p.n },
-				];
-	});
+	const counts = r.subranges
+		.map((s) => parseRange(s.range))
+		.filter((p) => p.kind === "count");
 	if (!counts.length) return undefined;
-	const ks = counts.map((c) => c.k);
+	const ks = counts.flatMap((p) => [p.lo, p.hi]);
 	return { lo: Math.min(...ks), hi: Math.max(...ks), n: counts[0].n };
 }
 
@@ -228,15 +206,14 @@ function describe(
 ): string {
 	const r = parseRange(range);
 	if (r.kind === "count") {
-		const pct = (k: number) => Math.round((k / r.n) * 100);
-		return `${span(r.lo, r.hi)} de ${r.n} materias (${span(pct(r.lo), pct(r.hi))}%)`;
+		return `${span(r.lo, r.hi)} de ${r.n} materias (${pctSpan(r.lo, r.hi, r.n)})`;
 	}
 	if (!materias) return rangeLabel(range);
 	return `${span(materias.lo, materias.hi)} de ${materias.n} materias (${rangeLabel(range)})`;
 }
 
-// A range that can only hold one count of materias (Introductorio's 50–70% is 2/3, nothing else) has nothing to
-// open: it goes straight to its alumnos.
+// A range with a single subrange has nothing to open: it goes straight to its alumnos (every range of a by-value
+// group, or Introductorio's 50–70%, which only holds 2/3).
 const onlySub = (r?: AvanceGroup["ranges"][number]) =>
 	r?.subranges.length === 1 ? r.subranges[0].range : "";
 
@@ -303,7 +280,7 @@ function segmentColor(
 	)
 		return `${bandColor(state.range, r)}.3`;
 	const sub = ranges[r].subranges.findIndex((x) => x.range === state.subrange);
-	return sub < 0 ? undefined : `${SUB_COLORS[sub % SUB_COLORS.length]}.3`;
+	return sub < 0 ? undefined : `${CYCLE[sub % CYCLE.length]}.3`;
 }
 
 // The segment bar's tooltip: the range and what the alumno has, "Rango 8–12 (30–50%): 10 aprobadas".
@@ -312,13 +289,8 @@ function segmentTip(
 	n: number,
 	group?: string,
 ): string {
-	const [lo, hi, k] = [seg.floor, seg.top, seg.k];
-	const pct = (x: number) => Math.round((x / n) * 100);
-	const [ks, pcts] =
-		lo === hi
-			? [`${lo}`, `${pct(lo)}%`]
-			: [`${lo}–${hi}`, `${pct(lo)}–${pct(hi)}%`];
-	const aprobadas = `${k} aprobada${k === 1 ? "" : "s"}`;
+	const [ks, pcts] = [span(seg.floor, seg.top), pctSpan(seg.floor, seg.top, n)];
+	const aprobadas = `${seg.k} aprobada${seg.k === 1 ? "" : "s"}`;
 	// Grouped, the range is of the group's materias: say whose, and of how many.
 	if (group) return `${group}, rango ${ks} de ${n} (${pcts}): ${aprobadas}`;
 	return `Rango ${ks} (${pcts}): ${aprobadas}`;
@@ -391,15 +363,18 @@ function Leaf({
 			</Text>
 		);
 	const prefix = `${field}: `;
-	const ofField = rows.filter((r) => String(r.corte).startsWith(prefix));
+	const ofField = rows
+		.filter((r) => String(r.corte).startsWith(prefix))
+		.map((r) => ({ r, group: String(r.corte).slice(prefix.length) }));
 	const groups = sortGroups(
-		[...new Set(ofField.map((r) => String(r.corte).slice(prefix.length)))].map(
-			(group) => ({ group, count: 0, ranges: [] }),
-		),
+		[...new Set(ofField.map((f) => f.group))].map((group) => ({
+			group,
+			count: 0,
+			ranges: [],
+		})),
 		field,
 	).map((g) => g.group);
-	const color = (group: string) =>
-		STACK_COLORS[groups.indexOf(group) % STACK_COLORS.length];
+	const color = (group: string) => CYCLE[groups.indexOf(group) % CYCLE.length];
 	// Grouped, the segment was measured on the group, not on the total: the middle bar and the last one read it.
 	const ofGroup = (t: MetricaRow) =>
 		state.group_by
@@ -408,91 +383,89 @@ function Leaf({
 				)
 			: undefined;
 	return (
-		<Stack gap="sm">
-			{/* No legend: each slice of the bars names itself in its tooltip. */}
-			<ScrollArea.Autosize mah="55vh">
-				<Stack gap="sm">
-					{totals.map((t) => {
-						const name = `${t.nombre} · DNI ${t.alu}`;
-						const plan = Number(t.total) || 1;
-						// Grouped, the segment was measured on the group: the middle bar shows it, the last one reads it.
-						const g = ofGroup(t);
-						const base = g ?? t;
-						const seg = segmentProgress(
-							state.range,
-							state.subrange,
-							Number(base.aprobadas),
-							Number(base.total) || 1,
-						);
-						return (
-							<Stack key={String(t.alu)} gap={4}>
-								<Text size="sm" truncate>
-									{name}
-								</Text>
-								<BarRow label={`${t.porcentaje}% (${t.aprobadas}/${t.total})`}>
-									<Progress.Root size="lg" aria-label={name}>
-										{ofField
-											.filter((r) => r.alu === t.alu && Number(r.aprobadas) > 0)
-											// Núcleos as the plan runs them, áreas by name.
-											.sort(
-												(a, b) =>
-													groups.indexOf(String(a.corte).slice(prefix.length)) -
-													groups.indexOf(String(b.corte).slice(prefix.length)),
-											)
-											.map((r) => {
-												const group = String(r.corte).slice(prefix.length);
-												return (
-													<Tooltip
-														key={group}
-														label={`${groupLabel(group)}: ${r.aprobadas} de ${r.total} aprobadas`}
-													>
-														<Progress.Section
-															value={(Number(r.aprobadas) / plan) * 100}
-															color={color(group)}
-															aria-label={`${name} · ${groupLabel(group)}`}
-														/>
-													</Tooltip>
-												);
-											})}
-										{/* The empty end gets a tooltip too: what is still to approve. */}
-										{Number(t.aprobadas) < plan && (
-											<Tooltip
-												label={`Faltan ${plan - Number(t.aprobadas)} de ${plan}`}
-											>
-												<Progress.Section
-													value={((plan - Number(t.aprobadas)) / plan) * 100}
-													color="gray.2"
-													aria-label={`${name} · faltan`}
-												/>
-											</Tooltip>
-										)}
-									</Progress.Root>
-								</BarRow>
-								{g && (
-									<BarRow
-										size="md"
-										label={`${g.porcentaje}% (${g.aprobadas}/${g.total})`}
-										value={Number(g.porcentaje)}
-										tooltip={`${groupLabel(state.group)}: ${g.aprobadas} de ${g.total} aprobadas`}
-									/>
-								)}
+		// No legend: each slice of the bars names itself in its tooltip.
+		<ScrollArea.Autosize mah="55vh">
+			<Stack gap="sm">
+				{totals.map((t) => {
+					const name = `${t.nombre} · DNI ${t.alu}`;
+					const plan = Number(t.total) || 1;
+					// Grouped, the segment was measured on the group: the middle bar shows it, the last one reads it.
+					const g = ofGroup(t);
+					const base = g ?? t;
+					const seg = segmentProgress(
+						state.range,
+						state.subrange,
+						Number(base.aprobadas),
+						Number(base.total) || 1,
+					);
+					return (
+						<Stack key={String(t.alu)} gap={4}>
+							<Text size="sm" truncate>
+								{name}
+							</Text>
+							<BarRow label={`${t.porcentaje}% (${t.aprobadas}/${t.total})`}>
+								<Progress.Root size="lg" aria-label={name}>
+									{ofField
+										.filter(
+											({ r }) => r.alu === t.alu && Number(r.aprobadas) > 0,
+										)
+										// Núcleos as the plan runs them, áreas by name.
+										.sort(
+											(a, b) =>
+												groups.indexOf(a.group) - groups.indexOf(b.group),
+										)
+										.map(({ r, group }) => {
+											return (
+												<Tooltip
+													key={group}
+													label={`${groupLabel(group)}: ${r.aprobadas} de ${r.total} aprobadas`}
+												>
+													<Progress.Section
+														value={(Number(r.aprobadas) / plan) * 100}
+														color={color(group)}
+														aria-label={`${name} · ${groupLabel(group)}`}
+													/>
+												</Tooltip>
+											);
+										})}
+									{/* The empty end gets a tooltip too: what is still to approve. */}
+									{Number(t.aprobadas) < plan && (
+										<Tooltip
+											label={`Faltan ${plan - Number(t.aprobadas)} de ${plan}`}
+										>
+											<Progress.Section
+												value={((plan - Number(t.aprobadas)) / plan) * 100}
+												color="gray.2"
+												aria-label={`${name} · faltan`}
+											/>
+										</Tooltip>
+									)}
+								</Progress.Root>
+							</BarRow>
+							{g && (
 								<BarRow
 									size="md"
-									label={`${Math.round(seg.value)}% (${seg.k}/${seg.top})`}
-									value={seg.value}
-									color={segmentColor}
-									tooltip={segmentTip(
-										seg,
-										Number(base.total) || 1,
-										g ? groupLabel(state.group) : undefined,
-									)}
+									label={`${g.porcentaje}% (${g.aprobadas}/${g.total})`}
+									value={Number(g.porcentaje)}
+									tooltip={`${groupLabel(state.group)}: ${g.aprobadas} de ${g.total} aprobadas`}
 								/>
-							</Stack>
-						);
-					})}
-				</Stack>
-			</ScrollArea.Autosize>
-		</Stack>
+							)}
+							<BarRow
+								size="md"
+								label={`${Math.round(seg.value)}% (${seg.k}/${seg.top})`}
+								value={seg.value}
+								color={segmentColor}
+								tooltip={segmentTip(
+									seg,
+									Number(base.total) || 1,
+									g ? groupLabel(state.group) : undefined,
+								)}
+							/>
+						</Stack>
+					);
+				})}
+			</Stack>
+		</ScrollArea.Autosize>
 	);
 }
 
@@ -519,7 +492,7 @@ function chartGroups(
 					key: s.range,
 					label: rangeLabel(s.range),
 					count: s.count,
-					color: SUB_COLORS[i % SUB_COLORS.length],
+					color: CYCLE[i % CYCLE.length],
 					detail: describe(s.range),
 					onSelect: () => onChange({ ...state, subrange: s.range }),
 				})),
