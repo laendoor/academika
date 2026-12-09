@@ -1,6 +1,7 @@
 "use client";
 import { BarChart, FunnelChart, WaffleChart } from "@mantine/charts";
 import {
+	Box,
 	Center,
 	ColorSwatch,
 	Group,
@@ -24,6 +25,8 @@ export interface Slice {
 	label: string;
 	count: number;
 	color: string;
+	/** The tooltip's title when it says more than the label: "13–18 de 26 materias (50–70%)". */
+	detail?: string;
 	onSelect: () => void;
 }
 
@@ -31,6 +34,8 @@ export interface ChartGroup {
 	key: string;
 	label: string;
 	slices: Slice[];
+	/** Under the group's name when there are several: what its percent is of, "7 materias". */
+	caption?: string;
 }
 
 export type ChartView = "piramide" | "mosaico" | "barras";
@@ -39,7 +44,12 @@ const total = (slices: Slice[]) => slices.reduce((n, s) => n + s.count, 0);
 
 // One horizontal bar per group, stacked to 100%: each range reads as its share of the group.
 function Bars({ groups }: { groups: ChartGroup[] }) {
-	const slices = groups[0]?.slices ?? [];
+	// Few-materia groups have their own values ("1/2"): one series per label across every bar, not the first's.
+	const slices = [
+		...new Map(
+			groups.flatMap((g) => g.slices).map((s) => [s.label, s]),
+		).values(),
+	];
 	return (
 		<BarChart
 			h={80 + 48 * groups.length}
@@ -55,9 +65,11 @@ function Bars({ groups }: { groups: ChartGroup[] }) {
 			// One segment per tooltip, like the pyramid's: the default listed every range of the bar.
 			tooltipProps={{
 				shared: false,
+				wrapperStyle: { zIndex: 1000 },
 				content: ({ payload }) => (
 					<SegmentTooltip
 						payload={payload}
+						slices={groups.flatMap((g) => g.slices)}
 						sum={(row) =>
 							total(
 								groups.find(
@@ -93,8 +105,10 @@ function Pyramid({ group, size }: { group: ChartGroup; size: number }) {
 			}))}
 			tooltipProps={{
 				content: ({ payload }) => (
-					<SegmentTooltip payload={payload} sum={sum} />
+					<SegmentTooltip payload={payload} sum={sum} slices={slices} />
 				),
+				// Over the pyramid beside it: it escapes this chart's box, and later charts paint on top otherwise.
+				wrapperStyle: { zIndex: 1000 },
 				// Beside the pyramid, never over it: x is fixed past its right edge, y follows the segment.
 				position: { x: size + 8 },
 				allowEscapeViewBox: { x: true, y: false },
@@ -156,25 +170,33 @@ function SegmentLabel({
 const percent = (n: number, sum: number) =>
 	`${sum ? Math.round((n / sum) * 100) : 0}%`;
 
-// One line, "0–30% - 464 (63%)": Mantine's tooltip puts name and value on separate rows.
+// "13–18 de 26 materias (50–70%)" over "249 alumnos (34%)": what the segment spans, and its share.
 function SegmentLine({
 	color,
 	name,
 	n,
 	sum,
+	detail,
 }: {
 	color: string;
 	name: string;
 	n: number;
 	sum: number;
+	detail?: string;
 }) {
 	return (
-		<Group gap={6} wrap="nowrap">
-			<ColorSwatch size={10} color={color} withShadow={false} />
-			<Text size="sm" inherit>
-				{name} - {n} ({percent(n, sum)})
+		<Stack gap={0}>
+			<Group gap={6} wrap="nowrap">
+				<ColorSwatch size={10} color={color} withShadow={false} />
+				{/* One line each: "70–90% (19–23 materias)" wrapped at sm. */}
+				<Text size="xs" fw={600} style={{ whiteSpace: "nowrap" }}>
+					{detail ?? name}
+				</Text>
+			</Group>
+			<Text size="xs" style={{ whiteSpace: "nowrap" }}>
+				{n} alumnos ({percent(n, sum)})
 			</Text>
-		</Group>
+		</Stack>
 	);
 }
 
@@ -182,6 +204,7 @@ function SegmentLine({
 function SegmentTooltip({
 	payload,
 	sum,
+	slices,
 }: {
 	payload?: readonly {
 		name?: unknown;
@@ -190,6 +213,7 @@ function SegmentTooltip({
 		payload?: { fill?: string };
 	}[];
 	sum: number | ((row: unknown) => number);
+	slices: Slice[];
 }) {
 	const item = payload?.[0];
 	if (!item) return null;
@@ -200,36 +224,24 @@ function SegmentTooltip({
 				name={String(item.name)}
 				n={Number(item.value)}
 				sum={typeof sum === "function" ? sum(item.payload) : sum}
+				detail={slices.find((s) => s.label === String(item.name))?.detail}
 			/>
 		</Paper>
 	);
 }
 
-// One legend for every chart and group: the ranges are the same everywhere, so it says them once.
-// The count only with a single group: summed over núcleos it would count the same alumno once per núcleo.
-function Legend({
-	slices,
-	withCount,
-}: {
-	slices: Slice[];
-	withCount: boolean;
-}) {
+function GroupTitle({ group }: { group: ChartGroup }) {
 	return (
-		<Group grow gap="xs" py="xs">
-			{slices.map((s) => (
-				<Group key={s.key} gap={6} justify="center" wrap="nowrap">
-					<ColorSwatch
-						size={12}
-						color={`var(--mantine-color-${s.color}-3)`}
-						withShadow={false}
-					/>
-					<Text size="sm">
-						{s.label}
-						{withCount && `: ${s.count}`}
-					</Text>
-				</Group>
-			))}
-		</Group>
+		<Stack gap={0} align="center">
+			<Text size="sm" fw={600}>
+				{group.label}
+			</Text>
+			{group.caption && (
+				<Text size="xs" c="dimmed">
+					{group.caption}
+				</Text>
+			)}
+		</Stack>
 	);
 }
 
@@ -250,9 +262,7 @@ function Pyramids({ groups }: { groups: ChartGroup[] }) {
 		>
 			{groups.map((g) => (
 				<Stack key={g.key} gap={4} align="center">
-					<Text size="sm" fw={600}>
-						{g.label}: {total(g.slices)}
-					</Text>
+					<GroupTitle group={g} />
 					<Pyramid group={g} size={200} />
 				</Stack>
 			))}
@@ -286,6 +296,7 @@ function ClickableWaffle({ group }: { group: ChartGroup }) {
 						name={cell.name}
 						n={cell.value}
 						sum={sum}
+						detail={group.slices.find((s) => s.key === cell.key)?.detail}
 					/>
 				);
 			}}
@@ -304,11 +315,7 @@ function Mosaic({ groups }: { groups: ChartGroup[] }) {
 		<SimpleGrid cols={{ base: 1, sm: Math.min(groups.length, 3) }}>
 			{groups.map((g) => (
 				<Stack key={g.key} gap={4}>
-					{groups.length > 1 && (
-						<Text size="sm" fw={600}>
-							{g.label}: {total(g.slices)}
-						</Text>
-					)}
+					{groups.length > 1 && <GroupTitle group={g} />}
 					<ClickableWaffle group={g} />
 				</Stack>
 			))}
@@ -353,11 +360,7 @@ export function AvanceCharts({
 					</Tabs.Tab>
 				))}
 			</Tabs.List>
-			<Legend
-				slices={groups[0]?.slices ?? []}
-				withCount={groups.length === 1}
-			/>
-			{toolbar}
+			<Box pt="sm">{toolbar}</Box>
 			<Tabs.Panel value="piramide" pt="md">
 				<Pyramids groups={groups} />
 			</Tabs.Panel>

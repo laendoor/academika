@@ -2,8 +2,6 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import {
-	AvanceChart,
-	avanceSeries,
 	formatFecha,
 	MetricaResult,
 } from "@/components/workspace/studio/MetricaResult";
@@ -149,55 +147,6 @@ describe("MetricaResult · promedios", () => {
 		expect(
 			screen.getByRole("row", { name: /^Promedio reciente/ }),
 		).toHaveTextContent("-");
-	});
-});
-
-describe("AvanceChart", () => {
-	const rows = [
-		{
-			alu: "12001",
-			carrera: "W",
-			corte: "total",
-			aprobadas: 10,
-			total: 40,
-			porcentaje: 25,
-		},
-		{
-			alu: "12001",
-			carrera: "W",
-			corte: "area: Programación",
-			aprobadas: 4,
-			total: 8,
-			porcentaje: 50,
-		},
-		{
-			alu: "12002",
-			carrera: "W",
-			corte: "total",
-			aprobadas: 20,
-			total: 40,
-			porcentaje: 50,
-		},
-	];
-	const series = avanceSeries(
-		rows,
-		{ "12001": "Snow, Jon · DNI 12001", "12002": "Stark, Arya · DNI 12002" },
-		{ W: "TPI (W)" },
-	);
-
-	it("agrupa por corte con una barra por alumno, en escala fija 0–100", () => {
-		render(<AvanceChart series={series} />);
-		expect(
-			screen.getByRole("heading", { name: "Total del plan" }),
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("heading", { name: "Área: Programación" }),
-		).toBeInTheDocument();
-		const [jon] = screen.getAllByRole("progressbar", {
-			name: "Snow, Jon · DNI 12001 — TPI (W)",
-		});
-		// Fixed 0–100 scale: 25% fills a quarter, not the whole bar.
-		expect(jon).toHaveAttribute("aria-valuenow", "25");
 	});
 });
 

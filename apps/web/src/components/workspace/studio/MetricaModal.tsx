@@ -158,7 +158,9 @@ export function MetricaModal({
 		<Modal
 			opened
 			onClose={close}
-			fullScreen
+			// The same 3vh margin on every side, Studio still behind it: full screen read as leaving the workspace.
+			size="calc(100vw - 6vh)"
+			yOffset="3vh"
 			// A stray click outside must not throw away a drill-down (D7): Esc and the X still close.
 			closeOnClickOutside={false}
 			title={

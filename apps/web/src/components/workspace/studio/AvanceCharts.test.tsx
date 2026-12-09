@@ -152,20 +152,39 @@ describe("AvanceCharts · pirámide", () => {
 		expect(tpi.slices[0].onSelect).not.toHaveBeenCalled();
 	});
 
-	it("el tooltip es una línea: rango, cantidad y su parte del total", () => {
+	it("el tooltip dice el rango y, debajo, sus alumnos y su parte del total", () => {
 		charts([group("TPI (P)", [3, 4, 0, 0])], "piramide");
-		expect(screen.getByRole("tooltip")).toHaveTextContent("0–30% - 3 (43%)");
+		expect(screen.getByRole("tooltip")).toHaveTextContent(
+			"0–30%3 alumnos (43%)",
+		);
 	});
 
-	it("comparando, una pirámide por grupo con su total, y la leyenda sin cantidades", () => {
+	it("el tooltip dice las materias del rango", () => {
+		const tpi = group("TPI (P)", [3, 4, 0, 0]);
+		tpi.slices.forEach((s, i) => {
+			s.detail = `${i}–${i} de 26 materias (${s.label})`;
+		});
+		charts([tpi], "piramide");
+		expect(screen.getByRole("tooltip")).toHaveTextContent(
+			"0–0 de 26 materias (0–30%)3 alumnos (43%)",
+		);
+	});
+
+	it("agrupado, cada pirámide dice su total de materias", () => {
+		const basico = { ...group("Básico", [3, 4, 0, 0]), caption: "7 materias" };
+		const taller = { ...group("Taller", [1, 0, 0, 2]), caption: "1 materia" };
+		charts([basico, taller], "piramide");
+		expect(screen.getByText("7 materias")).toBeInTheDocument();
+		expect(screen.getByText("1 materia")).toBeInTheDocument();
+	});
+
+	it("comparando, una pirámide por grupo con su nombre", () => {
 		charts(
 			[group("TPI (P)", [3, 4, 0, 0]), group("LI (W)", [1, 1, 1, 1])],
 			"piramide",
 		);
-		expect(screen.getByText("TPI (P): 7")).toBeInTheDocument();
-		expect(screen.getByText("LI (W): 4")).toBeInTheDocument();
-		// Summed over groups the count would mean nothing: the legend keeps only the ranges.
-		expect(screen.queryByText("0–30%: 3")).toBeNull();
+		expect(screen.getByText("TPI (P)")).toBeInTheDocument();
+		expect(screen.getByText("LI (W)")).toBeInTheDocument();
 	});
 });
 
@@ -180,13 +199,33 @@ describe("AvanceCharts · barras", () => {
 		expect(tpi.slices[3].onSelect).not.toHaveBeenCalled();
 	});
 
+	it("un grupo de pocas materias suma sus valores como tramos propios", () => {
+		const basico = group("Básico", [3, 4, 0, 0]);
+		const taller: ChartGroup = {
+			key: "Taller",
+			label: "Taller",
+			slices: ["0/1", "1/1"].map((label, i) => ({
+				key: label,
+				label,
+				count: i + 1,
+				color: "gray",
+				onSelect: vi.fn(),
+			})),
+		};
+		charts([basico, taller], "barras");
+		fireEvent.click(screen.getByRole("button", { name: "bar Taller 1/1" }));
+		expect(taller.slices[1].onSelect).toHaveBeenCalledOnce();
+	});
+
 	it("el tooltip mide el tramo contra el total de su propia barra", () => {
 		charts(
 			[group("TPI (P)", [3, 4, 0, 0]), group("LI (W)", [1, 1, 1, 1])],
 			"barras",
 		);
 		// LI's first range: 1 of LI's 4, not of the 11 across both bars.
-		expect(screen.getByRole("tooltip")).toHaveTextContent("0–30% - 1 (25%)");
+		expect(screen.getByRole("tooltip")).toHaveTextContent(
+			"0–30%1 alumnos (25%)",
+		);
 	});
 });
 
@@ -197,17 +236,14 @@ describe("AvanceCharts · mosaico", () => {
 		const waffle = screen.getByTestId("waffle");
 
 		fireEvent.mouseEnter(screen.getByText("cell 30–50%"));
-		expect(screen.getByRole("tooltip")).toHaveTextContent("30–50% - 4 (57%)");
+		expect(screen.getByRole("tooltip")).toHaveTextContent(
+			"30–50%4 alumnos (57%)",
+		);
 		fireEvent.click(waffle);
 		expect(tpi.slices[1].onSelect).toHaveBeenCalledOnce();
 
 		fireEvent.mouseLeave(waffle);
 		fireEvent.click(waffle);
 		expect(tpi.slices[1].onSelect).toHaveBeenCalledOnce();
-	});
-
-	it("la leyenda de un solo grupo lleva la cantidad de cada rango", () => {
-		charts([group("TPI (P)", [3, 4, 0, 0])], "mosaico");
-		expect(screen.getByText("0–30%: 3")).toBeInTheDocument();
 	});
 });

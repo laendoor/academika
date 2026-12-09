@@ -115,8 +115,13 @@ async def test_avance(db_session: AsyncSession) -> None:
     assert sum(r["count"] for r in total["ranges"]) == total["count"]
 
     # 35120001: TPI 2015 at 20/26 (22 obligatorias + 3 optativas + 1 taller, D11 de #186) = 76.9%.
-    hoja = await _run(db_session, "avance", carrera="P", range="70-100", subrange="70-80")
-    filas = [f for f in hoja["alumnos"] if f["alu"] == "35120001"]
+    hoja = await _run(db_session, "avance", carrera="P", range="70-90", subrange="20-21/26")
+    suyas = [f for f in hoja["alumnos"] if f["alu"] == "35120001"]
+    # Ungrouped, the leaf splits each alumno by núcleo: the slices add up to the total, Inglés included.
+    nucleos = [f for f in suyas if f["corte"].startswith("nucleo: ")]
+    assert "nucleo: sin nucleo" in {f["corte"] for f in nucleos}
+    assert sum(f["aprobadas"] for f in nucleos) == 20
+    filas = [f for f in suyas if f["corte"] == "total"]
     assert filas == [
         {
             "alu": "35120001",
@@ -128,10 +133,12 @@ async def test_avance(db_session: AsyncSession) -> None:
             "porcentaje": 76.9,
         }
     ]
-    assert _segment(hoja, "total", "70-100")["subranges"][0]["count"] == len(hoja["alumnos"])
+    # One plan, one total: the subranges are counts of materias, and 20-21/26 holds exactly the leaf's alumnos.
+    [veinte] = [s for s in _segment(hoja, "total", "70-90")["subranges"] if s["range"] == "20-21/26"]
+    assert veinte["count"] == len({f["alu"] for f in hoja["alumnos"]})
 
     por_area = await _run(
-        db_session, "avance", carrera="P", group_by="area", group="optativas", range="0-30", subrange="0-10"
+        db_session, "avance", carrera="P", group_by="area", group="optativas", range="0-15", subrange="0-10"
     )
     assert {g["group"] for g in por_area["tree"]} >= {"optativas", "talleres"}
     # The leaf carries the total and every área, the shape the per-alumno chart reads.
@@ -143,10 +150,10 @@ async def test_avance(db_session: AsyncSession) -> None:
     with pytest.raises(MetricaParamError, match="group_by"):
         await _run(db_session, "avance", carrera="P", group_by="plan")
     with pytest.raises(MetricaParamError, match="subrange"):
-        await _run(db_session, "avance", carrera="P", range="0-30", subrange="50-60")
+        await _run(db_session, "avance", carrera="P", range="0-15", subrange="50-60")
     # Grouped, the leaf needs to know whose segment it is: the range alone matches every group.
     with pytest.raises(MetricaParamError, match="group"):
-        await _run(db_session, "avance", carrera="P", group_by="nucleo", range="0-30", subrange="0-10")
+        await _run(db_session, "avance", carrera="P", group_by="nucleo", range="0-15", subrange="0-10")
     with pytest.raises(MetricaNotFoundError):
         await _run(db_session, "avance", carrera="ZZ")
 
@@ -169,5 +176,7 @@ async def test_avance_usa_plan_vigente(db_session: AsyncSession) -> None:
     db_session.add(AlumnoCarrera(alumno_id=alumno.id, plan_id=plan_viejo.id, estado_academico="alumno_regular"))
     await db_session.commit()
 
-    hoja = await _run(db_session, "avance", carrera="P", range="70-100", subrange="70-80")
-    assert [(f["corte"], f["total"]) for f in hoja["alumnos"] if f["alu"] == "35120001"] == [("total", 26)]
+    hoja = await _run(db_session, "avance", carrera="P", range="70-90", subrange="70-80")
+    assert [(f["corte"], f["total"]) for f in hoja["alumnos"] if f["alu"] == "35120001" and f["corte"] == "total"] == [
+        ("total", 26)
+    ]

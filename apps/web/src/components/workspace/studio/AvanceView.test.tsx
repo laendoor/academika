@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -46,16 +46,22 @@ const ARBOL = {
 	],
 };
 
+const fila = (corte: string, aprobadas: number, total: number) => ({
+	alu: "12001",
+	nombre: "Snow, Jon",
+	carrera: "W",
+	corte,
+	aprobadas,
+	total,
+	porcentaje: Math.round((aprobadas / total) * 1000) / 10,
+});
+
+// The leaf comes with the total and the cortes of the branch it came from (núcleo when ungrouped).
 const HOJA = [
-	{
-		alu: "12001",
-		nombre: "Snow, Jon",
-		carrera: "W",
-		corte: "total",
-		aprobadas: 34,
-		total: 40,
-		porcentaje: 85,
-	},
+	fila("total", 34, 40),
+	fila("nucleo: basico", 20, 20),
+	fila("nucleo: introductorio", 8, 8),
+	fila("nucleo: avanzado", 6, 12),
 ];
 
 // Hovers the first filled cell of the n-th waffle and clicks it, the way a user opens that segment.
@@ -105,24 +111,56 @@ describe("AvanceView", () => {
 		fireEvent.click(screen.getByRole("tab", { name: "Mosaico" }));
 		// The top cells hold the last non-empty range: 70–100% here, then 80–90% one level down.
 		await clickTopCell(0);
-		await screen.findByText("80–90%: 4");
+		await screen.findByText("70–100% de materias aprobadas");
 		await clickTopCell(0);
 		await waitFor(() =>
 			expect(runAvance).toHaveBeenLastCalledWith(
 				expect.objectContaining({ range: "70-100", subrange: "80-90" }),
 			),
 		);
-		// Only the chart at the leaf: the percentage carries the materias behind it.
+		// A bar per alumno, split by núcleo: each slice is its aprobadas over the plan, so they add up to 85%.
+		expect(await screen.findByText("85% (34/40)")).toBeInTheDocument();
 		expect(
-			await screen.findByRole("progressbar", { name: "Total del plan" }),
-		).toHaveAttribute("aria-valuenow", "85");
-		expect(screen.getByText("85% (34/40)")).toBeInTheDocument();
+			screen.getByRole("progressbar", {
+				name: "Snow, Jon · DNI 12001 · Básico",
+			}),
+		).toHaveAttribute("aria-valuenow", "50");
+		expect(
+			screen.getByRole("progressbar", {
+				name: "Snow, Jon · DNI 12001 · Avanzado",
+			}),
+		).toHaveAttribute("aria-valuenow", "15");
+		// Slices go in plan order whatever order the rows came in: introductorio, básico, avanzado.
+		expect(
+			screen
+				.getAllByRole("progressbar", { name: /^Snow, Jon/ })
+				.map((b) => b.getAttribute("aria-label")?.split(" · ").pop()),
+		).toEqual(["Introductorio", "Básico", "Avanzado", "faltan"]);
+		// The rest of the bar says what is left: 6 of 40.
+		expect(
+			screen.getByRole("progressbar", {
+				name: "Snow, Jon · DNI 12001 · faltan",
+			}),
+		).toHaveAttribute("aria-valuenow", "15");
+		// Ungrouped, one more bar: where 34/40 sits in 80–90%, in materias (32..35 fit there): 2 of 3 above the floor.
+		// On a 0..top scale: 34 of the 32–35 range's top 35.
+		const segmento = screen.getByRole("progressbar", { name: "97% (34/35)" });
+		expect(segmento).toHaveAttribute("aria-valuenow", "97");
+		// Painted like the 80–90% slice it was picked from: the second subrange's hue.
+		expect(segmento.getAttribute("style")).toContain("indigo-3");
+		// Its tooltip says the range and what the alumno has in it.
+		fireEvent.mouseEnter(segmento.parentElement?.parentElement as Element);
+		expect(
+			await screen.findByText("Rango 32–35 (80–88%): 34 aprobadas"),
+		).toBeInTheDocument();
 		expect(screen.queryByRole("table")).not.toBeInTheDocument();
 
 		fireEvent.click(screen.getByRole("button", { name: "Volver" }));
-		expect(await screen.findByText("80–90%: 4")).toBeInTheDocument();
+		expect(
+			await screen.findByText("70–100% de materias aprobadas"),
+		).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "TPI (W)" }));
-		expect(await screen.findByText("0–30%: 3")).toBeInTheDocument();
+		expect(await screen.findByText("Total de alumnos:")).toBeInTheDocument();
 	});
 
 	it("cada nivel es un chip quitable que vuelve al anterior", async () => {
@@ -139,8 +177,9 @@ describe("AvanceView", () => {
 		fireEvent.click(
 			await screen.findByRole("button", { name: "Quitar 80–90%" }),
 		);
-		fireEvent.click(await screen.findByRole("tab", { name: "Mosaico" }));
-		expect(await screen.findByText("80–90%: 4")).toBeInTheDocument();
+		expect(
+			await screen.findByText("70–100% de materias aprobadas"),
+		).toBeInTheDocument();
 		expect(
 			screen.queryByRole("button", { name: "Quitar 80–90%" }),
 		).not.toBeInTheDocument();
@@ -238,7 +277,7 @@ describe("AvanceView", () => {
 				expect.objectContaining({ group: "", range: "" }),
 			),
 		);
-		expect(await screen.findByText("Básico: 10")).toBeInTheDocument();
+		expect(await screen.findByText("Básico")).toBeInTheDocument();
 	});
 
 	it("un error de la API se muestra en lugar del gráfico", async () => {
@@ -286,7 +325,7 @@ describe("AvanceView", () => {
 				initial={{ ...AVANCE_INITIAL, carrera: "W", group_by: "area" }}
 			/>,
 		);
-		expect(await screen.findByText("Agrupado por: área")).toBeInTheDocument();
+		expect(await screen.findByRole("radio", { name: "Área" })).toBeChecked();
 		// The radio is also labelled "Área": the group control is the text input.
 		fireEvent.click(
 			screen
@@ -316,6 +355,8 @@ describe("AvanceView", () => {
 		fireEvent.click(
 			await screen.findByLabelText("Carreras", { selector: "input" }),
 		);
+		// The picked carrera is not offered again: a second click on it used to unpick it and leave a stale pill.
+		expect(screen.queryByRole("option", { name: "TPI (W)" })).toBeNull();
 		fireEvent.click(await screen.findByRole("option", { name: "LI (P)" }));
 		await waitFor(() =>
 			expect(runAvance).toHaveBeenCalledWith(
@@ -323,6 +364,10 @@ describe("AvanceView", () => {
 			),
 		);
 		expect(screen.getByRole("radio", { name: "Sin agrupar" })).toBeChecked();
+		// The list closes on the pick, so it does not cover the controls below.
+		await waitFor(() =>
+			expect(screen.queryByRole("option", { name: "LI (P)" })).toBeNull(),
+		);
 	});
 
 	it("un estado recuperado no tiene historial: la flecha sube una miga", async () => {
@@ -340,5 +385,175 @@ describe("AvanceView", () => {
 				expect.objectContaining({ carrera: "W", range: "" }),
 			),
 		);
+	});
+	it("con un solo valor posible en el rango, va directo a los alumnos; los subrangos dicen materias", async () => {
+		const r = (range: string, subs: [string, number][]) => ({
+			range,
+			count: subs.reduce((n, [, c]) => n + c, 0),
+			subranges: subs.map(([range, count]) => ({ range, count })),
+		});
+		runAvance.mockResolvedValue({
+			ok: true,
+			data: {
+				...ARBOL,
+				tree: [
+					{
+						group: "total",
+						count: 6,
+						ranges: [
+							r("0-30", [["0/3", 1]]),
+							r("30-50", [["1/3", 0]]),
+							r("50-70", [["2/3", 4]]),
+							r("70-100", [["3/3", 1]]),
+						],
+					},
+				],
+			},
+		});
+		render(<Harness initial={{ ...AVANCE_INITIAL, carrera: "W" }} />);
+		fireEvent.click(
+			await screen.findByLabelText("Rango de avance", { selector: "input" }),
+		);
+		fireEvent.click(await screen.findByRole("option", { name: "50–70% (4)" }));
+		await waitFor(() =>
+			expect(runAvance).toHaveBeenLastCalledWith(
+				expect.objectContaining({ range: "50-70", subrange: "2/3" }),
+			),
+		);
+		expect(await screen.findAllByText(/2\/3 \(67%\)/)).not.toHaveLength(0);
+	});
+	it("un segmento de 0 materias deja la barra vacía y su miga sube saltando el rango", async () => {
+		const tree = [
+			{
+				group: "total",
+				count: 1,
+				ranges: [
+					{ range: "0/3", count: 1, subranges: [{ range: "0/3", count: 1 }] },
+					{ range: "3/3", count: 0, subranges: [{ range: "3/3", count: 0 }] },
+				],
+			},
+		];
+		runAvance.mockImplementation(async (values) => ({
+			ok: true,
+			data: {
+				...ARBOL,
+				tree,
+				...(values.subrange && {
+					alumnos: [fila("total", 0, 3), fila("nucleo: introductorio", 0, 3)],
+				}),
+			},
+		}));
+		render(
+			<Harness
+				initial={{
+					...AVANCE_INITIAL,
+					carrera: "W",
+					range: "0/3",
+					subrange: "0/3",
+				}}
+			/>,
+		);
+		expect(
+			await screen.findByRole("progressbar", { name: "0% (0/0)" }),
+		).toHaveAttribute("aria-valuenow", "0");
+		// The range had a single value (D3): its crumb goes back to level 0, not to a level of one bar.
+		fireEvent.click(screen.getByRole("button", { name: /^0\/3/ }));
+		await waitFor(() =>
+			expect(runAvance).toHaveBeenLastCalledWith(
+				expect.not.objectContaining({ range: "0/3" }),
+			),
+		);
+	});
+	it("desde un rango, un link abre a todos sus alumnos; los pares de materias se leen como tales", async () => {
+		const r = (range: string, subs: [string, number][]) => ({
+			range,
+			count: subs.reduce((n, [, c]) => n + c, 0),
+			subranges: subs.map(([range, count]) => ({ range, count })),
+		});
+		const tree = [
+			{
+				group: "total",
+				count: 10,
+				ranges: [
+					r("0-30", [["0-1/26", 1]]),
+					r("30-50", [
+						["8-9/26", 4],
+						["12/26", 1],
+					]),
+					r("50-70", [["14-15/26", 2]]),
+					r("70-100", [["20-21/26", 2]]),
+				],
+			},
+		];
+		runAvance.mockImplementation(async (values) => ({
+			ok: true,
+			data: { ...ARBOL, tree, ...(values.subrange && { alumnos: HOJA }) },
+		}));
+		render(
+			<Harness initial={{ ...AVANCE_INITIAL, carrera: "W", range: "30-50" }} />,
+		);
+		// Only the last crumb says what is measured.
+		expect(
+			await screen.findByText("30–50% de materias aprobadas"),
+		).toBeInTheDocument();
+		fireEvent.click(
+			screen.getByRole("button", { name: "Ver los 5 alumnos del rango" }),
+		);
+		await waitFor(() =>
+			expect(runAvance).toHaveBeenLastCalledWith(
+				expect.objectContaining({ range: "30-50", subrange: "all" }),
+			),
+		);
+		expect(await screen.findByText("85% (34/40)")).toBeInTheDocument();
+	});
+	it("la hoja suma la barra del grupo y mide el segmento sobre el grupo o en materias", async () => {
+		runAvance.mockResolvedValue({
+			ok: true,
+			data: { ...ARBOL, group_by: "nucleo", alumnos: HOJA },
+		});
+		render(
+			<Harness
+				initial={{
+					...AVANCE_INITIAL,
+					carrera: "W",
+					group_by: "nucleo",
+					group: "avanzado",
+					range: "30-50",
+					subrange: "all",
+				}}
+			/>,
+		);
+		// Avanzado 6/12 = 50%: the group bar, and 30–50% measured on the group (4..5 of 12), not on the 85% total.
+		expect(
+			await screen.findByRole("progressbar", { name: "50% (6/12)" }),
+		).toHaveAttribute("aria-valuenow", "50");
+		expect(
+			screen.getByRole("progressbar", { name: "100% (5/5)" }),
+		).toBeInTheDocument();
+		// Grouped, the segment's tooltip says whose range it is; no stacked legend over the three bars.
+		fireEvent.mouseEnter(
+			screen.getByRole("progressbar", { name: "100% (5/5)" }).parentElement
+				?.parentElement as Element,
+		);
+		expect(
+			await screen.findByText(
+				"Avanzado, rango 4–5 de 12 (33–42%): 5 aprobadas",
+			),
+		).toBeInTheDocument();
+		cleanup();
+		render(
+			<Harness
+				initial={{
+					...AVANCE_INITIAL,
+					carrera: "W",
+					range: "70-100",
+					subrange: "34-35/40",
+				}}
+			/>,
+		);
+		// A pair of materias is measured in materias: 34 is the floor of 34–35.
+		expect(
+			await screen.findByRole("progressbar", { name: "97% (34/35)" }),
+		).toBeInTheDocument();
 	});
 });
