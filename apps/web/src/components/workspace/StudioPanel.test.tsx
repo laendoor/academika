@@ -24,36 +24,38 @@ function metrica(key: string, name: string): analytics.MetricaInfo {
 describe("StudioPanel", () => {
 	beforeEach(() => listMetricas.mockReset());
 
-	it("muestra una card por métrica, sin smoke, y abre su modal", async () => {
+	it("muestra una card por métrica, sin smoke ni historia, y abre su modal", async () => {
 		listMetricas.mockResolvedValue({
 			ok: true,
 			data: [
 				metrica("smoke", "Smoke"),
 				metrica("historia", "Historia académica"),
+				metrica("avance", "Avance de carrera"),
 			],
 		});
 		render(<StudioPanel />);
 
 		const card = await screen.findByRole("button", {
-			name: /Historia académica/,
+			name: /Avance de carrera/,
 		});
 		expect(screen.queryByText("Smoke")).not.toBeInTheDocument();
+		expect(screen.queryByText("Historia académica")).not.toBeInTheDocument();
 		fireEvent.click(card);
-		expect(screen.getByText("modal historia")).toBeInTheDocument();
+		expect(screen.getByText("modal avance")).toBeInTheDocument();
 	});
 
 	it("el tooltip repite el nombre y suma la descripción", async () => {
 		listMetricas.mockResolvedValue({
 			ok: true,
-			data: [metrica("historia", "Historia académica")],
+			data: [metrica("promedios", "Promedios")],
 		});
 		render(<StudioPanel />);
 
 		fireEvent.mouseEnter(
-			await screen.findByRole("button", { name: "Historia académica" }),
+			await screen.findByRole("button", { name: "Promedios" }),
 		);
-		expect(await screen.findByText("desc historia")).toBeInTheDocument();
-		expect(screen.getAllByText("Historia académica")).toHaveLength(2);
+		expect(await screen.findByText("desc promedios")).toBeInTheDocument();
+		expect(screen.getAllByText("Promedios")).toHaveLength(2);
 	});
 
 	it("muestra el error del listado", async () => {

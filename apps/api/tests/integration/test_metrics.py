@@ -55,19 +55,32 @@ async def _run(session: AsyncSession, key: str, **params: str) -> list[dict]:
 async def test_historia(db_session: AsyncSession) -> None:
     await _seed(db_session)
 
-    rows = await _run(db_session, "historia", alu="35120001")
+    todas = await _run(db_session, "historia", alu="35120001")
+    rows = [row for row in todas if row["estado"] != "por_aprobar"]
+    pendientes = [row for row in todas if row["estado"] == "por_aprobar"]
     assert len(rows) == 21
+    # The pendientes go last, without nota or periodo, and none was already approved.
+    assert todas[-len(pendientes) :] == pendientes
+    assert pendientes and all(row["periodo"] is None and row["nota"] is None for row in pendientes)
+    aprobadas = {row["cod_mat"] for row in rows if row["estado"] in {"aprobado", "promocionado", "equivalencia"}}
+    assert not aprobadas & {row["cod_mat"] for row in pendientes}
+    # Electives carry how many of their núcleo are still missing; a met requirement lists none.
+    electivas = [row for row in pendientes if "faltan" in row]
+    assert all(0 < row["faltan"] <= row["requeridas"] for row in electivas)
+    assert {(row["nucleo"], row["faltan"]) for row in electivas} == {("complementario", 2), ("taller", 1)}
     assert all(set(row) == {"carrera", "cod_mat", "materia", "nota", "estado", "fecha", "periodo"} for row in rows)
     assert all(re.fullmatch(r"\d{4}-S[12]", row["periodo"]) for row in rows)
     assert [row["fecha"] for row in rows] == sorted(row["fecha"] for row in rows)
     aplazos = [(row["cod_mat"], row["nota"]) for row in rows if row["estado"] == "desaprobado"]
     assert aplazos == [("1042", "2")]
 
-    dos_carreras = await _run(db_session, "historia", alu="37450023")
+    dos_carreras = [r for r in await _run(db_session, "historia", alu="37450023") if r["estado"] != "por_aprobar"]
     assert len(dos_carreras) == 46
     assert [row["carrera"] for row in dos_carreras] == sorted(row["carrera"] for row in dos_carreras)
 
-    assert await _run(db_session, "historia", alu="45999011") == []
+    # No cursadas: the whole plan is still to approve.
+    sin_cursadas = await _run(db_session, "historia", alu="45999011")
+    assert sin_cursadas and all(row["estado"] == "por_aprobar" for row in sin_cursadas)
 
     with pytest.raises(MetricaNotFoundError, match="no encontrado"):
         await _run(db_session, "historia", alu="00000000")

@@ -81,7 +81,9 @@ async def test_metricas_por_clika(session_factory) -> None:
 
     historia = await execute(parse("metrica historia alu=90000001"), session_factory)
     assert historia.splitlines()[0].startswith("| carrera")
-    assert len(historia.splitlines()) == 4  # cabecera + regla + dos cursadas
+    # cabecera + regla + dos cursadas + la materia del plan que le falta aprobar
+    assert len(historia.splitlines()) == 5
+    assert "por_aprobar" in historia.splitlines()[-1]
     assert "2021-07-01" in historia
     assert "| -" in historia  # nota y fecha nulas se muestran como guion
 

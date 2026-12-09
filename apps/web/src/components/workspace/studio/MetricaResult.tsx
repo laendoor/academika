@@ -9,9 +9,22 @@ import {
 	ThemeIcon,
 	Title,
 } from "@mantine/core";
-import { Check, Clock, type LucideIcon, Repeat, Star, X } from "lucide-react";
+import {
+	Check,
+	Circle,
+	Clock,
+	type LucideIcon,
+	Repeat,
+	Star,
+	X,
+} from "lucide-react";
 import type { ReactNode } from "react";
 
+import {
+	HistoriaCharts,
+	periodoIndex,
+	periodoName,
+} from "@/components/workspace/studio/HistoriaCharts";
 import type { MetricaRow } from "@/lib/api/analytics";
 
 interface MetricaResultProps {
@@ -37,6 +50,7 @@ export function MetricaResult({
 						<Cronologia key="c" rows={rows} carreraLabels={carreraLabels} />,
 					],
 					["Tabla", <HistoriaTable key="t" rows={rows} inHeader={inHeader} />],
+					["Gráfico", <HistoriaCharts key="g" rows={rows} />],
 				]
 			: metricaKey === "promedios"
 				? [
@@ -76,7 +90,12 @@ export function MetricaResult({
 			</Tabs.List>
 			{views.map(([name, view]) => (
 				<Tabs.Panel key={name} value={name} pt="sm">
-					{view}
+					{metricaKey === "historia" ? (
+						// One frame of one height for every tab: the panel scrolls as a whole, the tab bar stays.
+						<ScrollArea h="60vh">{view}</ScrollArea>
+					) : (
+						view
+					)}
 				</Tabs.Panel>
 			))}
 		</Tabs>
@@ -89,12 +108,21 @@ function columns(rows: MetricaRow[], inHeader: string[]): string[] {
 	);
 }
 
-function DataTable({ rows, head }: { rows: MetricaRow[]; head: string[] }) {
+function DataTable({
+	rows,
+	head,
+	maxHeight = "55vh",
+}: {
+	rows: MetricaRow[];
+	head: string[];
+	/** Inside historia's single frame the frame scrolls, not the table. */
+	maxHeight?: string;
+}) {
 	// Nulls print as "-", like clika.
 	const body = rows.map((r) => head.map((c) => String(r[c] ?? "-")));
 	return (
 		// The table scrolls inside its box so the tabs and the summary above stay in view.
-		<Table.ScrollContainer minWidth={480} maxHeight="55vh" type="native">
+		<Table.ScrollContainer minWidth={480} maxHeight={maxHeight} type="native">
 			<Table highlightOnHover stickyHeader data={{ head, body }} />
 		</Table.ScrollContainer>
 	);
@@ -115,12 +143,39 @@ function HistoriaTable({
 	rows: MetricaRow[];
 	inHeader: string[];
 }) {
-	const head = ["fecha", ...columns(rows, [...inHeader, "fecha", "periodo"])];
+	// As in the Cronología: an elective owed is one row per slot, its options listed below the table.
+	// ponytail: one carrera at a time (the avance drill-down); several would mix their options under one title.
+	const electivas = electivasOf(rows.filter((r) => r.estado === "por_aprobar"));
+	const shown: MetricaRow[] = [
+		...rows.filter((r) => r.faltan == null),
+		...electivas.flatMap((e) =>
+			e.slots.map((slot) => ({
+				...e.rows[0],
+				cod_mat: null,
+				materia: slot,
+			})),
+		),
+	];
+	const head = [
+		"fecha",
+		...columns(shown, [
+			...inHeader,
+			"fecha",
+			"periodo",
+			"nucleo",
+			"faltan",
+			"requeridas",
+		]),
+	];
 	return (
-		<DataTable
-			rows={rows.map((r) => ({ ...r, fecha: formatFecha(r.fecha) }))}
-			head={head}
-		/>
+		<Stack gap="sm">
+			<DataTable
+				rows={shown.map((r) => ({ ...r, fecha: formatFecha(r.fecha) }))}
+				head={head}
+				maxHeight="none"
+			/>
+			<ElectivaOpciones electivas={electivas} />
+		</Stack>
 	);
 }
 
@@ -135,6 +190,7 @@ const ESTADOS: Record<
 	equivalencia: { icon: Repeat, color: "gray", label: "Equivalencia" },
 	desaprobado: { icon: X, color: "red", label: "Desaprobado" },
 	pendiente: { icon: Clock, color: "yellow", label: "Pendiente" },
+	por_aprobar: { icon: Circle, color: "gray", label: "Por aprobar" },
 };
 
 function EstadoIcon({ estado }: { estado: string }) {
@@ -253,16 +309,6 @@ function PromediosTabla({
 	);
 }
 
-/** "2021-S1" → linear index, so the gaps between the first and last periodo can be listed. */
-function periodoIndex(periodo: string): number {
-	const [anio, s] = periodo.split("-S");
-	return Number(anio) * 2 + Number(s) - 1;
-}
-
-function periodoName(index: number): string {
-	return `${Math.floor(index / 2)} S${(index % 2) + 1}`;
-}
-
 // One block per cuatrimestre from the first to the last, empty ones included: a gap is data too.
 function Cronologia({
 	rows,
@@ -273,21 +319,76 @@ function Cronologia({
 }) {
 	const carreras = [...new Set(rows.map((r) => String(r.carrera)))];
 	return (
-		<ScrollArea.Autosize mah="55vh">
-			<Stack gap="lg">
-				{carreras.map((carrera) => (
-					<CronologiaCarrera
-						key={carrera}
-						title={
-							carreraLabels[carrera] ??
-							(carrera === "null" ? "Sin carrera" : carrera)
-						}
-						rows={rows.filter((r) => String(r.carrera) === carrera)}
-					/>
-				))}
-			</Stack>
-		</ScrollArea.Autosize>
+		<Stack gap="lg">
+			{carreras.map((carrera) => (
+				<CronologiaCarrera
+					key={carrera}
+					title={
+						carreraLabels[carrera] ??
+						(carrera === "null" ? "Sin carrera" : carrera)
+					}
+					rows={rows.filter((r) => String(r.carrera) === carrera)}
+				/>
+			))}
+		</Stack>
 	);
+}
+
+// Talleres first: they are few options, so they read before the long list of complementarias.
+const ELECTIVAS: [nucleo: string, one: string, many: string][] = [
+	["taller", "Taller", "Talleres"],
+	["complementario", "Complementaria", "Complementarias"],
+];
+
+function PendienteItem({ children }: { children: ReactNode }) {
+	return (
+		<List.Item icon={<EstadoIcon estado="por_aprobar" />}>{children}</List.Item>
+	);
+}
+
+// An elective núcleo stands as one slot per materia still owed ("Complementaria 2", "Complementaria 3", or "Taller"
+// when the plan asks for one); its options go in a smaller list below.
+function slots(rows: MetricaRow[], one: string): string[] {
+	if (!rows.length) return [];
+	const faltan = Number(rows[0].faltan);
+	const requeridas = Number(rows[0].requeridas);
+	if (requeridas === 1) return [one];
+	return Array.from(
+		{ length: faltan },
+		(_, k) => `${one} ${requeridas - faltan + k + 1}`,
+	);
+}
+
+// Electives come with how many of their núcleo are missing: a slot per one owed, the options apart.
+function electivasOf(pendientes: MetricaRow[]) {
+	return ELECTIVAS.map(([nucleo, one, many]) => {
+		const rows = pendientes.filter(
+			(r) => r.faltan != null && r.nucleo === nucleo,
+		);
+		return { nucleo, many, rows, slots: slots(rows, one) };
+	}).filter((e) => e.rows.length);
+}
+
+// The options of each elective núcleo, smaller and apart from what is owed.
+function ElectivaOpciones({
+	electivas,
+}: {
+	electivas: ReturnType<typeof electivasOf>;
+}) {
+	return electivas.map((e) => (
+		<Stack key={e.nucleo} gap={2} mt="sm">
+			<Text size="xs" fw={600} c="dimmed">
+				{e.many}
+			</Text>
+			<List listStyleType="none" spacing={0} size="xs" c="dimmed">
+				{e.rows.map((r) => (
+					<List.Item key={String(r.cod_mat)}>
+						{r.materia} ({r.cod_mat})
+					</List.Item>
+				))}
+			</List>
+		</Stack>
+	));
 }
 
 function CronologiaCarrera({
@@ -297,8 +398,15 @@ function CronologiaCarrera({
 	title: string;
 	rows: MetricaRow[];
 }) {
+	// The plan's materias still to approve come without periodo: their own block after the cuatrimestres.
+	const pendientes = rows.filter((r) => r.estado === "por_aprobar");
+	const electivas = electivasOf(pendientes);
+	const obligatorias = pendientes.filter((r) => r.faltan == null);
+	// Materias still owed: an elective counts once per slot, not once per option.
+	const owed =
+		obligatorias.length + electivas.reduce((n, e) => n + e.slots.length, 0);
 	const byPeriodo = new Map<number, MetricaRow[]>();
-	for (const r of rows) {
+	for (const r of rows.filter((r) => r.estado !== "por_aprobar")) {
 		const i = periodoIndex(String(r.periodo));
 		byPeriodo.set(i, [...(byPeriodo.get(i) ?? []), r]);
 	}
@@ -317,7 +425,7 @@ function CronologiaCarrera({
 			{periodos.map((i) => (
 				<Stack key={i} gap={4}>
 					<Title order={4} size="h6">
-						{periodoName(i)}
+						{periodoName(i)} ({byPeriodo.get(i)?.length ?? 0})
 					</Title>
 					{byPeriodo.has(i) ? (
 						<List listStyleType="none" spacing={2} size="sm">
@@ -341,6 +449,26 @@ function CronologiaCarrera({
 					)}
 				</Stack>
 			))}
+			{pendientes.length > 0 && (
+				<Stack gap={4}>
+					<Title order={4} size="h6">
+						Pendientes ({owed})
+					</Title>
+					<List listStyleType="none" spacing={2} size="sm" c="dimmed">
+						{obligatorias.map((r) => (
+							<PendienteItem key={String(r.cod_mat)}>
+								{r.materia} ({r.cod_mat})
+							</PendienteItem>
+						))}
+						{electivas.flatMap((e) =>
+							e.slots.map((slot) => (
+								<PendienteItem key={slot}>{slot}</PendienteItem>
+							)),
+						)}
+					</List>
+					<ElectivaOpciones electivas={electivas} />
+				</Stack>
+			)}
 		</Stack>
 	);
 }

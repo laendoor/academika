@@ -11,9 +11,17 @@ class PlanDeEstudioService:
         self.session = session
 
     async def materias(self, plan_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[Row]]:
-        """Materias por plan como filas `(id, area, nucleo)`: el núcleo es el del plan, no el de la materia."""
+        """Materias por plan como filas `(id, codigo, nombre, area, nucleo)`: el núcleo es el del plan."""
         stmt = (
-            select(planes_materias.c.plan_id, Materia.id, Materia.area, planes_materias.c.nucleo)
+            select(
+                planes_materias.c.plan_id,
+                Materia.id,
+                Materia.codigo,
+                Materia.nombre,
+                Materia.area,
+                planes_materias.c.nucleo,
+            )
+            .order_by(Materia.codigo)
             .join(planes_materias, planes_materias.c.materia_id == Materia.id)
             .where(planes_materias.c.plan_id.in_(plan_ids))
         )

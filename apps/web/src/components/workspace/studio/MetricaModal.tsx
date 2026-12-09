@@ -20,7 +20,6 @@ import {
 } from "@/components/workspace/studio/AvanceView";
 import { MetricaResult } from "@/components/workspace/studio/MetricaResult";
 import {
-	type Alumno,
 	carreraLabel,
 	carreraSigla,
 	ParamInput,
@@ -49,13 +48,9 @@ type Outcome =
 			inHeader: string[];
 	  };
 
-// The empty state names what is missing: in practice the alumno, the only required param today.
+// The empty state names what is missing.
 function emptyHint(params: MetricaInfo["params"]): string {
 	const required = params.find((p) => p.required);
-	if (required?.source === "alumnos")
-		return required.multiple
-			? "Seleccioná al menos un alumno para ver los resultados."
-			: "Seleccioná un alumno para ver los resultados.";
 	return `Completá ${paramLabel(required?.name ?? "").toLowerCase()} para ver los resultados.`;
 }
 
@@ -75,7 +70,6 @@ export function MetricaModal({
 }) {
 	const [values, setValues] = useState<ParamValues>({});
 	const [displays, setDisplays] = useState<Record<string, string>>({});
-	const [alumnos, setAlumnos] = useState<Alumno[]>([]);
 	const [outcome, setOutcome] = useState<Outcome>({ state: "idle" });
 	const [loading, setLoading] = useState(false);
 	const request = useRef(0);
@@ -94,15 +88,6 @@ export function MetricaModal({
 	function change(name: string, value: string | string[], display: string) {
 		setValues((prev) => ({ ...prev, [name]: value }));
 		setDisplays((prev) => ({ ...prev, [name]: display }));
-	}
-
-	// New alumnos drop the carrera: it may not be one they are enrolled in, and the picker would hide it.
-	// ponytail: clears even when the carrera still applies; keep the enrolled ones if that gets annoying.
-	function pickAlumnos(next: Alumno[]) {
-		setAlumnos(next);
-		for (const p of metrica.params)
-			if (p.source === "carreras" && filled(values[p.name]))
-				change(p.name, p.multiple ? [] : "", "");
 	}
 
 	// No Aplicar: the result follows the params, on open and on every change once the required ones
@@ -124,13 +109,9 @@ export function MetricaModal({
 	async function run(values: ParamValues) {
 		// Frozen at apply time: it labels the rows on screen, not the form being edited.
 		const applied = metrica.params.filter((p) => filled(values[p.name]));
-		const summary = applied.map((p) => {
-			const display =
-				p.source === "alumnos" && alumnos.length
-					? alumnos.map((a) => a.label).join("; ")
-					: displays[p.name];
-			return `${paramLabel(p.name)}: ${display || values[p.name]}`;
-		});
+		const summary = applied.map(
+			(p) => `${paramLabel(p.name)}: ${displays[p.name] || values[p.name]}`,
+		);
 		// A filtered carrera is the same in every row: the header says it once.
 		const inHeader = applied.some((p) => p.source === "carreras")
 			? ["carrera"]
@@ -255,8 +236,6 @@ export function MetricaModal({
 									value={values[p.name] ?? (p.multiple ? [] : "")}
 									onChange={(v, display) => change(p.name, v, display)}
 									context={{
-										alumnos,
-										onAlumnos: pickAlumnos,
 										carreras,
 										carreraCodigos: [values[carreraParam ?? ""] ?? []]
 											.flat()

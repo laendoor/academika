@@ -14,7 +14,6 @@ import {
 import {
 	ChartNoAxesColumn,
 	type LucideIcon,
-	ScrollText,
 	Sigma,
 	TrendingUp,
 } from "lucide-react";
@@ -25,14 +24,13 @@ import { listMetricas, type MetricaInfo } from "@/lib/api/analytics";
 
 // One color per card, like NotebookLM's Studio; only theme colors, and never red (it means error).
 const CARDS: Record<string, { icon: LucideIcon; color: string }> = {
-	historia: { icon: ScrollText, color: "primary" },
 	promedios: { icon: Sigma, color: "green" },
 	avance: { icon: TrendingUp, color: "yellow" },
 };
 const DEFAULT_CARD = { icon: ChartNoAxesColumn, color: "gray" };
 
-// Engine-internal metrics that make no sense to a director.
-const HIDDEN = new Set(["smoke"]);
+// smoke is engine-internal; historia is reached from avance's alumnos, never asked by DNI (#201).
+const HIDDEN = new Set(["smoke", "historia"]);
 
 export function StudioPanel() {
 	const [metricas, setMetricas] = useState<MetricaInfo[] | null>(null);

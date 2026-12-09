@@ -39,18 +39,77 @@ describe("MetricaResult · historia", () => {
 			/>,
 		);
 		expect(screen.getByRole("tab", { name: "Cronología" })).toBeInTheDocument();
-		expect(
-			screen.queryByRole("tab", { name: "Gráfico" }),
-		).not.toBeInTheDocument();
+		expect(screen.getByRole("tab", { name: "Gráfico" })).toBeInTheDocument();
 		// One carrera still gets its title: unfiltered, nothing else says which one it is.
 		expect(screen.getByRole("heading", { name: "W" })).toBeInTheDocument();
-		expect(screen.getByText("2021 S1")).toBeInTheDocument();
-		expect(screen.getByText("2021 S2")).toBeInTheDocument();
+		expect(screen.getByText("2021 S1 (1)")).toBeInTheDocument();
+		expect(screen.getByText("2021 S2 (0)")).toBeInTheDocument();
 		expect(screen.getByText("No tiene cursadas")).toBeInTheDocument();
 		expect(
 			screen.getByText("Matemática I (1033) - Promocionado (9)"),
 		).toBeInTheDocument();
 		expect(screen.getByText("Inglés (1040) - Pendiente")).toBeInTheDocument();
+	});
+
+	it("las materias por aprobar van al final, bajo Pendientes y en gris", () => {
+		render(
+			<MetricaResult
+				metricaKey="historia"
+				rows={[
+					...HISTORIA,
+					{
+						carrera: "W",
+						cod_mat: "1042",
+						materia: "Programación con Objetos I",
+						nota: null,
+						estado: "por_aprobar",
+						fecha: null,
+						periodo: null,
+						nucleo: "basico",
+					},
+					...["Seguridad", "Videojuegos"].map((materia, i) => ({
+						carrera: "W",
+						cod_mat: `20${i}`,
+						materia,
+						nota: null,
+						estado: "por_aprobar",
+						fecha: null,
+						periodo: null,
+						nucleo: "complementario",
+						faltan: 2,
+						requeridas: 3,
+					})),
+				]}
+				inHeader={[]}
+				carreraLabels={{}}
+			/>,
+		);
+		const titulos = screen
+			.getAllByRole("heading", { level: 4 })
+			.map((h) => h.textContent);
+		// 1 obligatoria + 2 complementarias owed; the options do not count.
+		expect(titulos.at(-1)).toBe("Pendientes (3)");
+		expect(titulos).toContain("2022 S1 (1)");
+		const item = screen.getByText("Programación con Objetos I (1042)");
+		expect(item.closest("ul")).toHaveAttribute(
+			"style",
+			expect.stringContaining("dimmed"),
+		);
+		// Electives: a slot per one owed (1 of 3 done → 2 and 3), then their options in a smaller list.
+		expect(screen.getByText("Complementaria 2")).toBeInTheDocument();
+		expect(screen.getByText("Complementaria 3")).toBeInTheDocument();
+		expect(screen.queryByText("Complementaria 1")).not.toBeInTheDocument();
+		expect(screen.getByText("Complementarias")).toBeInTheDocument();
+		expect(screen.getByText("Seguridad (200)")).toBeInTheDocument();
+		expect(screen.getByText("Videojuegos (201)")).toBeInTheDocument();
+
+		// The table does the same: a row per slot, the options under it, no núcleo columns.
+		fireEvent.click(screen.getByRole("tab", { name: "Tabla" }));
+		const tabla = screen.getByRole("table");
+		expect(within(tabla).getByText("Complementaria 2")).toBeInTheDocument();
+		expect(within(tabla).queryByText("Seguridad")).not.toBeInTheDocument();
+		expect(within(tabla).queryByText("faltan")).not.toBeInTheDocument();
+		expect(screen.getAllByText("Seguridad (200)").length).toBeGreaterThan(0);
 	});
 
 	it("la tabla arranca por la fecha dd/mm/yyyy y saca la carrera si está en la cabecera", () => {

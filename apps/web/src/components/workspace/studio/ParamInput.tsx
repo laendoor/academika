@@ -1,6 +1,5 @@
 "use client";
 import {
-	Autocomplete,
 	Input,
 	MultiSelect,
 	SegmentedControl,
@@ -8,26 +7,13 @@ import {
 	TextInput,
 } from "@mantine/core";
 import { YearPickerInput } from "@mantine/dates";
-import { type ReactNode, useEffect, useState } from "react";
-
-import { suggestionProps } from "@/components/workspace/searchSuggestions";
+import { type ReactNode, useEffect } from "react";
 import { useEstadosAcademicos } from "@/hooks/lookups";
-import {
-	useEstudiantes,
-	usePlanes,
-	useSearchSuggestions,
-} from "@/hooks/workspace";
+import { usePlanes } from "@/hooks/workspace";
 import type { MetricaParam, ParamSource } from "@/lib/api/analytics";
-import type { SearchHit } from "@/lib/api/search";
-import { searchAlumnos } from "@/lib/api/search";
-import {
-	type CarreraOption,
-	type EstudianteRow,
-	getEstudianteDetalle,
-} from "@/lib/api/workspace";
+import type { CarreraOption } from "@/lib/api/workspace";
 
 const LABELS: Record<string, string> = {
-	alu: "Alumno",
 	carrera: "Carrera",
 	ingreso: "Año de ingreso",
 	estado: "Estado académico",
@@ -44,19 +30,9 @@ export function paramLabel(name: string): string {
 	return LABELS[name] ?? name;
 }
 
-export interface Alumno {
-	id: string;
-	label: string;
-	code: string;
-}
-
-/** What one param's input needs from the others: an alumno scopes the carreras, a carrera the alumnos. */
+/** What one param's input needs from the others: the carreras chosen scope the plan years. */
 export interface FormContext {
-	/** The alumnos picked in the form: one in historia, up to `max_values` in avance. */
-	alumnos: Alumno[];
-	onAlumnos: (alumnos: Alumno[]) => void;
 	carreras: CarreraOption[];
-	/** The carreras chosen in the form: they scope the alumnos and the plan years. */
 	carreraCodigos: string[];
 }
 
@@ -106,27 +82,10 @@ const asList = (value: string | string[]) =>
 	Array.isArray(value) ? value : [];
 
 // One input per data source; a param with a source ignores its type.
-const SOURCE_INPUTS: Record<
-	ParamSource,
-	(props: ParamInputProps) => ReactNode
+// No alumnos input: an alumno is reached from avance's drill-down, never picked by DNI (#201).
+const SOURCE_INPUTS: Partial<
+	Record<ParamSource, (props: ParamInputProps) => ReactNode>
 > = {
-	alumnos: ({ param, value, onChange, context }) =>
-		param.multiple ? (
-			<AlumnosInput
-				{...commonProps(param)}
-				value={asList(value)}
-				onChange={onChange}
-				context={context}
-				maxValues={param.max_values ?? undefined}
-			/>
-		) : (
-			<AlumnoInput
-				{...commonProps(param)}
-				value={asText(value)}
-				onChange={onChange}
-				context={context}
-			/>
-		),
 	carreras: ({ param, value, onChange, context }) => (
 		<CarreraInput
 			{...commonProps(param)}
@@ -135,7 +94,6 @@ const SOURCE_INPUTS: Record<
 			maxValues={param.max_values ?? undefined}
 			onChange={onChange}
 			carreras={context.carreras}
-			alumnoIds={context.alumnos.map((a) => a.id)}
 		/>
 	),
 	estado_academico: ({ param, value, onChange }) => (
@@ -160,7 +118,8 @@ const SOURCE_INPUTS: Record<
 /** The input for one metric param, chosen from its metadata: source first, then type. */
 export function ParamInput(props: ParamInputProps) {
 	const { param, value, onChange } = props;
-	if (param.source) return SOURCE_INPUTS[param.source](props);
+	const SourceInput = param.source && SOURCE_INPUTS[param.source];
+	if (SourceInput) return SourceInput(props);
 	if (param.type === "enum") return <EnumInput {...props} />;
 	// Nothing past the current year: no cohorte has entered yet.
 	if (param.type === "year")
@@ -214,107 +173,6 @@ interface SourceInputProps {
 	onChange: (value: string, display: string) => void;
 }
 
-// Same shape the search endpoint returns, so the list on focus and the search share one renderer.
-function toHit(e: EstudianteRow): SearchHit {
-	return {
-		id: e.id,
-		label: `${e.apellido}, ${e.nombre} · DNI ${e.dni}`,
-		term: `${e.apellido} ${e.nombre}`,
-		code: e.dni,
-	};
-}
-
-// With nothing typed the list shows the first alumnos (of the chosen carrera, if any); typing
-// switches to the cursadas search, which knows no carrera.
-// ponytail: the list on focus is the first page (20), not all alumnos; typing is the way past it.
-function useAlumnoOptions(term: string, context: FormContext): SearchHit[] {
-	const hits = useSearchSuggestions(searchAlumnos, term);
-	const { carreras, carreraCodigos } = context;
-	const carreraId =
-		carreraCodigos.length === 1
-			? carreras.find((c) => c.codigo === carreraCodigos[0])?.id
-			: undefined;
-	const { items } = useEstudiantes({ limit: 20, carrera_id: carreraId });
-	return term.trim().length < 2 ? items.map(toHit) : hits;
-}
-
-// Picking a hit writes its DNI, which is what the metrics take, and the full label goes below.
-function AlumnoInput({
-	value,
-	onChange,
-	context,
-	...common
-}: SourceInputProps & { context: FormContext }) {
-	const options = useAlumnoOptions(value, context);
-	const alumno = context.alumnos[0] ?? null;
-	const onAlumno = (next: Alumno | null) =>
-		context.onAlumnos(next ? [next] : []);
-	return (
-		<Autocomplete
-			{...common}
-			placeholder="DNI o nombre"
-			value={value}
-			description={alumno?.code === value ? alumno.label : undefined}
-			// The pick is resolved here from the hit: Mantine fires onChange after onOptionSubmit, so
-			// comparing against `alumno` would see the previous pick and clear the new one.
-			onChange={(v) => {
-				const hit = options.find((o) => o.code === v);
-				if (hit?.code) {
-					onChange(v, hit.label);
-					onAlumno({ id: hit.id, label: hit.label, code: hit.code });
-					return;
-				}
-				onChange(v, alumno?.code === v ? alumno.label : v);
-				if (alumno && alumno.code !== v) onAlumno(null);
-			}}
-			{...suggestionProps(options, (hit) => hit.code)}
-		/>
-	);
-}
-
-// Several alumnos to compare: chips of picked ones, searching like the single input.
-function AlumnosInput({
-	value,
-	onChange,
-	context,
-	maxValues,
-	...common
-}: Omit<SourceInputProps, "value" | "onChange"> & {
-	value: string[];
-	onChange: (value: string[], display: string) => void;
-	context: FormContext;
-	maxValues?: number;
-}) {
-	const [search, setSearch] = useState("");
-	const options = useAlumnoOptions(search, context);
-	// Picked alumnos stay in the data, or their chips lose the label once the search moves on.
-	const known = new Map<string, Alumno>();
-	for (const a of context.alumnos) known.set(a.code, a);
-	for (const o of options)
-		if (o.code && !known.has(o.code))
-			known.set(o.code, { id: o.id, label: o.label, code: o.code });
-	return (
-		<MultiSelect
-			{...common}
-			searchable
-			clearable
-			placeholder={value.length ? undefined : "DNI o nombre"}
-			description={maxValues ? `Hasta ${maxValues} para comparar` : undefined}
-			maxValues={maxValues}
-			searchValue={search}
-			onSearchChange={setSearch}
-			filter={({ options: all }) => all}
-			data={[...known.values()].map((a) => ({ value: a.code, label: a.label }))}
-			value={value}
-			onChange={(codes) => {
-				const picked = codes.flatMap((c) => known.get(c) ?? []);
-				context.onAlumnos(picked);
-				onChange(codes, picked.map((a) => a.label).join("; "));
-			}}
-		/>
-	);
-}
-
 // Short lists: a searchable Select opens on focus with every option, no minimum characters.
 function LookupSelect({
 	data,
@@ -334,11 +192,9 @@ function LookupSelect({
 	);
 }
 
-// With an alumno picked, only the carreras it is enrolled in: any other gives an empty result.
 // `multiple` (promedios) picks several, one result block per carrera.
 function CarreraInput({
-	carreras: items,
-	alumnoIds,
+	carreras,
 	multiple,
 	maxValues,
 	value,
@@ -350,35 +206,7 @@ function CarreraInput({
 	maxValues?: number;
 	onChange: (value: string | string[], display: string) => void;
 	carreras: CarreraOption[];
-	alumnoIds: string[];
 }) {
-	const [enrolled, setEnrolled] = useState<Set<string> | null>(null);
-	const ids = alumnoIds.join(",");
-
-	// The carreras any picked alumno is enrolled in.
-	useEffect(() => {
-		setEnrolled(null);
-		if (!ids) return;
-		let active = true;
-		Promise.all(ids.split(",").map((id) => getEstudianteDetalle(id))).then(
-			(results) => {
-				// A failed lookup leaves the list unfiltered rather than empty.
-				if (!active || results.some((r) => !r.ok)) return;
-				setEnrolled(
-					new Set(
-						results.flatMap((r) =>
-							r.ok ? r.data.carreras.map((c) => c.carrera_id) : [],
-						),
-					),
-				);
-			},
-		);
-		return () => {
-			active = false;
-		};
-	}, [ids]);
-
-	const carreras = enrolled ? items.filter((c) => enrolled.has(c.id)) : items;
 	const data = carreras.map((c) => ({
 		value: c.codigo,
 		label: carreraLabel(c),

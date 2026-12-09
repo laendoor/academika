@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MetricaModal } from "@/components/workspace/studio/MetricaModal";
 import * as analytics from "@/lib/api/analytics";
-import * as workspace from "@/lib/api/workspace";
 import { saveSessionState } from "@/lib/sessionState";
 import { render } from "@/test-utils";
 
@@ -11,32 +10,11 @@ vi.mock("@/lib/api/analytics", () => ({
 	runMetrica: vi.fn(),
 	runAvance: vi.fn(),
 }));
-vi.mock("@/lib/api/workspace", () => ({ getEstudianteDetalle: vi.fn() }));
 vi.mock("@/hooks/workspace", () => ({
 	useCarreras: () => ({
 		items: [
 			{ id: "c1", codigo: "W", nombre: "TPI" },
 			{ id: "c2", codigo: "P", nombre: "Licenciatura" },
-		],
-	}),
-	useEstudiantes: () => ({
-		items: [
-			{
-				id: "a1",
-				nombre: "Jon",
-				apellido: "Snow",
-				dni: "12001",
-				legajo: null,
-				carreras: [],
-			},
-			{
-				id: "a2",
-				nombre: "Arya",
-				apellido: "Stark",
-				dni: "12002",
-				legajo: null,
-				carreras: [],
-			},
 		],
 	}),
 	usePlanes: () => ({ items: [{ anio: 2015 }, { anio: 2019 }] }),
@@ -53,7 +31,6 @@ vi.mock("@/hooks/lookups", () => ({
 
 const runMetrica = vi.mocked(analytics.runMetrica);
 const runAvance = vi.mocked(analytics.runAvance);
-const getEstudianteDetalle = vi.mocked(workspace.getEstudianteDetalle);
 
 const param = (
 	name: string,
@@ -71,14 +48,12 @@ const param = (
 	...extra,
 });
 
-const HISTORIA: analytics.MetricaInfo = {
-	key: "historia",
-	name: "Historia académica",
-	description: "Materias cursadas",
-	params: [
-		param("alu", "text", "alumnos", { required: true }),
-		param("carrera", "text", "carreras"),
-	],
+// A metric with a required free-text param: what the empty state and the live run hang on.
+const COHORTE: analytics.MetricaInfo = {
+	key: "cohorte",
+	name: "Cohorte",
+	description: "Alumnos de una cohorte",
+	params: [param("cohorte", "text", null, { required: true })],
 };
 
 const AVANCE: analytics.MetricaInfo = {
@@ -113,61 +88,32 @@ function fill(label: RegExp, value: string) {
 describe("MetricaModal", () => {
 	beforeEach(() => {
 		runMetrica.mockReset();
-		getEstudianteDetalle.mockReset();
-		// Typing a listed DNI picks that alumno, which looks up its carreras.
-		getEstudianteDetalle.mockResolvedValue({
-			ok: true,
-			data: { carreras: [] } as unknown as workspace.EstudianteDetalle,
-		});
+		// A metric without required params runs on open: it must get an answer, not undefined.
+		runMetrica.mockResolvedValue({ ok: true, data: [] });
 	});
 
 	it("arma el form desde la metadata", () => {
-		render(<MetricaModal metrica={HISTORIA} onClose={() => {}} />);
-		expect(input(/Alumno/)).toBeInTheDocument();
+		render(<MetricaModal metrica={PROMEDIOS} onClose={() => {}} />);
 		expect(input(/Carrera/)).toBeInTheDocument();
+		expect(screen.getByText("Año de ingreso")).toBeInTheDocument();
 	});
 
 	it("sin el obligatorio no consulta; al completarlo consulta sola, sin botón Aplicar", async () => {
 		runMetrica.mockResolvedValue({ ok: true, data: [] });
-		render(<MetricaModal metrica={HISTORIA} onClose={() => {}} />);
+		render(<MetricaModal metrica={COHORTE} onClose={() => {}} />);
 		expect(
-			screen.getByText("Seleccioná un alumno para ver los resultados."),
+			screen.getByText("Completá cohorte para ver los resultados."),
 		).toBeInTheDocument();
 		expect(
 			screen.queryByRole("button", { name: "Aplicar" }),
 		).not.toBeInTheDocument();
 		expect(runMetrica).not.toHaveBeenCalled();
 
-		fill(/Alumno/, "12001");
+		fill(/cohorte/, "2020");
 		await waitFor(() =>
-			expect(runMetrica).toHaveBeenCalledWith("historia", { alu: "12001" }),
+			expect(runMetrica).toHaveBeenCalledWith("cohorte", { cohorte: "2020" }),
 		);
 		expect(runMetrica).toHaveBeenCalledTimes(1);
-	});
-
-	it("lista alumnos sin tipear; elegir uno escribe el DNI, muestra sus datos y acota las carreras", async () => {
-		getEstudianteDetalle.mockResolvedValue({
-			ok: true,
-			data: { carreras: [{ carrera_id: "c1" }] } as workspace.EstudianteDetalle,
-		});
-		render(<MetricaModal metrica={HISTORIA} onClose={() => {}} />);
-
-		fireEvent.focus(input(/Alumno/));
-		fireEvent.click(await screen.findByText("Snow, Jon · DNI 12001"));
-
-		expect(input(/Alumno/)).toHaveValue("12001");
-		expect(screen.getByText("Snow, Jon · DNI 12001")).toBeInTheDocument();
-		await waitFor(() =>
-			expect(getEstudianteDetalle).toHaveBeenCalledWith("a1"),
-		);
-
-		fireEvent.click(input(/Carrera/));
-		expect(
-			await screen.findByRole("option", { name: "TPI (W)" }),
-		).toBeInTheDocument();
-		expect(
-			screen.queryByRole("option", { name: "Licenciatura (P)" }),
-		).not.toBeInTheDocument();
 	});
 
 	it("avance abre la vista agregada pidiendo una carrera, no alumnos", () => {
@@ -203,7 +149,7 @@ describe("MetricaModal", () => {
 
 		sessionStorage.clear();
 		const onClose = vi.fn();
-		render(<MetricaModal metrica={HISTORIA} onClose={onClose} />);
+		render(<MetricaModal metrica={COHORTE} onClose={onClose} />);
 		fireEvent.click(
 			screen
 				.getAllByRole("button", { name: "Cerrar métrica" })
@@ -272,16 +218,16 @@ describe("MetricaModal", () => {
 	it("muestra el error y el resultado vacío sin romper el modal", async () => {
 		runMetrica.mockResolvedValueOnce({
 			ok: false,
-			error: "alumno no encontrado: 1",
+			error: "cohorte desconocida: 1",
 		});
-		render(<MetricaModal metrica={HISTORIA} onClose={() => {}} />);
-		fill(/Alumno/, "1");
+		render(<MetricaModal metrica={COHORTE} onClose={() => {}} />);
+		fill(/cohorte/, "1");
 		expect(
-			await screen.findByText("alumno no encontrado: 1"),
+			await screen.findByText("cohorte desconocida: 1"),
 		).toBeInTheDocument();
 
 		runMetrica.mockResolvedValueOnce({ ok: true, data: [] });
-		fill(/Alumno/, "2");
+		fill(/cohorte/, "2");
 		expect(
 			await screen.findByText(/no devolvió resultados/),
 		).toBeInTheDocument();
