@@ -57,7 +57,7 @@ export const DESERCION_INITIAL: DesercionState = {
 	rango: null,
 };
 
-// A cohorte is complete once N cuatrimestres went by since its first one (S1 of its year): younger ones
+// A cohorte is complete once it has N+1 cuatrimestres counting its S1: younger ones
 // cannot have desertores yet, and their low rate would read as retention (right censoring).
 export function cohorteCompleta(
 	cohorte: string,
@@ -265,6 +265,24 @@ function CountCell({ count, tasa }: { count: number; tasa: number | null }) {
 }
 
 // The right column: which carreras, N and which cohortes. Each change goes back to level 0.
+// Sigla for tight spots (crumbs, legends), full name where one carrera has the room.
+function carreraNames(carreras: Carrera[]) {
+	const find = (c: string) => carreras.find((x) => x.codigo === c);
+	return {
+		sigla: (c: string) => find(c)?.sigla ?? c,
+		nameOf: (c: string) => find(c)?.label ?? c,
+	};
+}
+
+// Back to the top level: no cohorte, carrera or alumno drilled into.
+const level0 = (state: DesercionState): DesercionState => ({
+	...state,
+	cohorte: "",
+	carrera: "",
+	alumno: "",
+	alumno_nombre: "",
+});
+
 function Controls({
 	state,
 	onChange,
@@ -284,17 +302,9 @@ function Controls({
 }) {
 	const codes = state.carreras;
 	const comparing = codes.length > 1;
-	const sigla = (c: string) => carreras.find((x) => x.codigo === c)?.sigla ?? c;
-	const level0 = {
-		...state,
-		cohorte: "",
-		carrera: "",
-		alumno: "",
-		alumno_nombre: "",
-	};
-	const [minAnio, maxAnio] = [Math.min(...anios), Math.max(...anios)];
-	const nameOf = (c: string) =>
-		carreras.find((x) => x.codigo === c)?.label ?? c;
+	const { sigla, nameOf } = carreraNames(carreras);
+	// anios comes sorted from the parent.
+	const [minAnio, maxAnio] = [anios[0], anios.at(-1)];
 	return (
 		<Stack gap="sm">
 			{codes.length > 0 && (
@@ -326,7 +336,9 @@ function Controls({
 			)}
 			<CarrerasSelect
 				value={codes}
-				onChange={(carreras) => onChange({ ...level0, carreras, rango: null })}
+				onChange={(carreras) =>
+					onChange({ ...level0(state), carreras, rango: null })
+				}
 				carreras={carreras}
 				disabled={Boolean(state.cohorte)}
 			/>
@@ -362,7 +374,7 @@ function Controls({
 						step={1}
 						minRange={0}
 						value={rango}
-						onChange={(v) => onChange({ ...level0, rango: v })}
+						onChange={(v) => onChange({ ...level0(state), rango: v })}
 						size="md"
 						px="md"
 						// A dot per year, like N's; only the ends are labeled or they overlap.
@@ -373,7 +385,6 @@ function Controls({
 						disabled={Boolean(state.cohorte)}
 						mb="lg"
 					/>
-					{/* Only what is on screen: a footnote for a * nobody can see reads as a dangling reference. */}
 				</Stack>
 			)}
 			<Text size="xs" c="dimmed">
@@ -400,23 +411,14 @@ export function DesercionView({
 }) {
 	const codes = state.carreras;
 	const comparing = codes.length > 1;
+	const { sigla, nameOf } = carreraNames(carreras);
 	const { results, error, loading } = useDesercion(codes, state.n);
-	const sigla = (c: string) => carreras.find((x) => x.codigo === c)?.sigla ?? c;
-	const nameOf = (c: string) =>
-		carreras.find((x) => x.codigo === c)?.label ?? c;
-	const level0 = {
-		...state,
-		cohorte: "",
-		carrera: "",
-		alumno: "",
-		alumno_nombre: "",
-	};
 
 	const crumbs: { label: string; to: DesercionState }[] = [
 		{
 			// One carrera reads by its full name; several by sigla, or the crumb would not fit.
 			label: comparing ? codes.map(sigla).join(" · ") : nameOf(codes[0]),
-			to: level0,
+			to: level0(state),
 		},
 	];
 	const drilled = state.carrera || codes[0];
