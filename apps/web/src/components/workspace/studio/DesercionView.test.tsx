@@ -97,6 +97,36 @@ describe("DesercionView", () => {
 		expect(await screen.findByText("LI · Cohorte 2023")).toBeInTheDocument();
 	});
 
+	it("comparando, el rango por defecto corta en la última cohorte completa en todas las carreras", async () => {
+		const cohorte = (anio: string) => ({
+			cohorte: anio,
+			total: 4,
+			desertores: 0,
+			riesgo: 0,
+			tasa_desercion: 0,
+			tasa_riesgo: 0,
+		});
+		runDesercion.mockImplementation(async (values) => ({
+			ok: true,
+			data: {
+				carrera: String(values.carrera),
+				n: Number(values.n),
+				// LI imported a year earlier: its 2024 cohorte has only 3 cuatrimestres.
+				referencia: values.carrera === "W" ? "2025-S1" : "2026-S1",
+				cohortes: [cohorte("2023"), cohorte("2024")],
+			},
+		}));
+		render(
+			<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P", "W"] }} />,
+		);
+		expect(
+			await screen.findByRole("row", { name: "Ver la cohorte 2023 de LI" }),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("row", { name: "Ver la cohorte 2024 de LI" }),
+		).not.toBeInTheDocument();
+	});
+
 	it("con N = 2 avisa que no hay franja de riesgo", async () => {
 		render(
 			<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"], n: 2 }} />,

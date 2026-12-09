@@ -473,8 +473,11 @@ export function DesercionView({
 	const referencia = results[codes[0]]?.referencia ?? null;
 	const anios = todas.map(Number).filter(Number.isInteger);
 	const [minAnio, maxAnio] = [Math.min(...anios), Math.max(...anios)];
+	// Complete in every carrera compared: each one has its own referencia, and a carrera imported earlier censors sooner.
 	const completas = anios.filter((a) =>
-		cohorteCompleta(String(a), state.n, referencia),
+		codes.every((c) =>
+			cohorteCompleta(String(a), state.n, results[c]?.referencia ?? null),
+		),
 	);
 	const rango: [number, number] = state.rango ?? [
 		minAnio,
