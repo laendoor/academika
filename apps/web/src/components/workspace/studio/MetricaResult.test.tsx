@@ -39,9 +39,7 @@ describe("MetricaResult · historia", () => {
 			/>,
 		);
 		expect(screen.getByRole("tab", { name: "Cronología" })).toBeInTheDocument();
-		expect(
-			screen.queryByRole("tab", { name: "Gráfico" }),
-		).not.toBeInTheDocument();
+		expect(screen.getByRole("tab", { name: "Gráfico" })).toBeInTheDocument();
 		// One carrera still gets its title: unfiltered, nothing else says which one it is.
 		expect(screen.getByRole("heading", { name: "W" })).toBeInTheDocument();
 		expect(screen.getByText("2021 S1 (1)")).toBeInTheDocument();

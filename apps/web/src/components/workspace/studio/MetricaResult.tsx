@@ -20,6 +20,11 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
+import {
+	HistoriaCharts,
+	periodoIndex,
+	periodoName,
+} from "@/components/workspace/studio/HistoriaCharts";
 import type { MetricaRow } from "@/lib/api/analytics";
 
 interface MetricaResultProps {
@@ -45,6 +50,7 @@ export function MetricaResult({
 						<Cronologia key="c" rows={rows} carreraLabels={carreraLabels} />,
 					],
 					["Tabla", <HistoriaTable key="t" rows={rows} inHeader={inHeader} />],
+					["Gráfico", <HistoriaCharts key="g" rows={rows} />],
 				]
 			: metricaKey === "promedios"
 				? [
@@ -84,7 +90,12 @@ export function MetricaResult({
 			</Tabs.List>
 			{views.map(([name, view]) => (
 				<Tabs.Panel key={name} value={name} pt="sm">
-					{view}
+					{metricaKey === "historia" ? (
+						// One frame of one height for every tab: the panel scrolls as a whole, the tab bar stays.
+						<ScrollArea h="60vh">{view}</ScrollArea>
+					) : (
+						view
+					)}
 				</Tabs.Panel>
 			))}
 		</Tabs>
@@ -97,12 +108,21 @@ function columns(rows: MetricaRow[], inHeader: string[]): string[] {
 	);
 }
 
-function DataTable({ rows, head }: { rows: MetricaRow[]; head: string[] }) {
+function DataTable({
+	rows,
+	head,
+	maxHeight = "55vh",
+}: {
+	rows: MetricaRow[];
+	head: string[];
+	/** Inside historia's single frame the frame scrolls, not the table. */
+	maxHeight?: string;
+}) {
 	// Nulls print as "-", like clika.
 	const body = rows.map((r) => head.map((c) => String(r[c] ?? "-")));
 	return (
 		// The table scrolls inside its box so the tabs and the summary above stay in view.
-		<Table.ScrollContainer minWidth={480} maxHeight="55vh" type="native">
+		<Table.ScrollContainer minWidth={480} maxHeight={maxHeight} type="native">
 			<Table highlightOnHover stickyHeader data={{ head, body }} />
 		</Table.ScrollContainer>
 	);
@@ -152,6 +172,7 @@ function HistoriaTable({
 			<DataTable
 				rows={shown.map((r) => ({ ...r, fecha: formatFecha(r.fecha) }))}
 				head={head}
+				maxHeight="none"
 			/>
 			<ElectivaOpciones electivas={electivas} />
 		</Stack>
@@ -288,16 +309,6 @@ function PromediosTabla({
 	);
 }
 
-/** "2021-S1" → linear index, so the gaps between the first and last periodo can be listed. */
-function periodoIndex(periodo: string): number {
-	const [anio, s] = periodo.split("-S");
-	return Number(anio) * 2 + Number(s) - 1;
-}
-
-function periodoName(index: number): string {
-	return `${Math.floor(index / 2)} S${(index % 2) + 1}`;
-}
-
 // One block per cuatrimestre from the first to the last, empty ones included: a gap is data too.
 function Cronologia({
 	rows,
@@ -308,20 +319,18 @@ function Cronologia({
 }) {
 	const carreras = [...new Set(rows.map((r) => String(r.carrera)))];
 	return (
-		<ScrollArea.Autosize mah="55vh">
-			<Stack gap="lg">
-				{carreras.map((carrera) => (
-					<CronologiaCarrera
-						key={carrera}
-						title={
-							carreraLabels[carrera] ??
-							(carrera === "null" ? "Sin carrera" : carrera)
-						}
-						rows={rows.filter((r) => String(r.carrera) === carrera)}
-					/>
-				))}
-			</Stack>
-		</ScrollArea.Autosize>
+		<Stack gap="lg">
+			{carreras.map((carrera) => (
+				<CronologiaCarrera
+					key={carrera}
+					title={
+						carreraLabels[carrera] ??
+						(carrera === "null" ? "Sin carrera" : carrera)
+					}
+					rows={rows.filter((r) => String(r.carrera) === carrera)}
+				/>
+			))}
+		</Stack>
 	);
 }
 
