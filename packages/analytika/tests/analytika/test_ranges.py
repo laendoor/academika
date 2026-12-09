@@ -94,6 +94,9 @@ def test_grupos_de_pocas_materias_van_por_valor() -> None:
         {"range": "30-50", "subrange": "6-7/26"},
         {"range": "30-50", "subrange": "3/0"},
         {"range": "30-50", "subrange": "a/2"},
+        {"range": "0-15", "subrange": "²/26"},
+        {"range": "²/3"},
+        {"range": "0-15", "subrange": "0-1/30000000"},
     ],
 )
 def test_rechaza_segmentos_que_el_arbol_no_publica(params: dict[str, str]) -> None:

@@ -1,5 +1,6 @@
 """Fixed percentage ranges and the count tree a drill-down navigates: group → range → subrange."""
 
+import re
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -39,11 +40,11 @@ PAIR = 2
 ALL = "all"
 
 
-def _subs(r: Range, totals: set[int]) -> list[tuple[str, Matcher]]:
+def _subs(r: Range, n: int) -> list[tuple[str, Matcher]]:
     """A range's subranges. With a single total (one plan), counts of materias in pairs aligned to even numbers
     ("8-9/26", or "12/26" when the range holds one of the pair): a núcleo of 3 materias can only be at 0, 33, 67 or
-    100%, and fixed percent steps would split one value. With mixed totals k of n is not comparable: STEP points."""
-    if len(totals) == 1 and (n := next(iter(totals))):
+    100%, and fixed percent steps would split one value. Mixed totals (n=0): k of n is not comparable, STEP points."""
+    if n:
         ks = [k for k in range(n + 1) if within(k / n * 100, r)]
         pairs: dict[int, list[int]] = {}
         for k in ks:
@@ -62,11 +63,8 @@ FEW_MATERIAS = 3
 
 def _values(n: int, vs: list[Count]) -> list[dict[str, Any]]:
     """One range per possible count of materias ("0/2", "1/2", "2/2"), each its own only subrange."""
-    out = []
-    for k in range(n + 1):
-        name, count = f"{k}/{n}", sum(h == k for h, _ in vs)
-        out.append({"range": name, "count": count, "subranges": [{"range": name, "count": count}]})
-    return out
+    counts = {f"{k}/{n}": sum(h == k for h, _ in vs) for k in range(n + 1)}
+    return [{"range": name, "count": c, "subranges": [{"range": name, "count": c}]} for name, c in counts.items()]
 
 
 def count_tree(values: dict[str, list[Count]]) -> list[dict[str, Any]]:
@@ -83,7 +81,7 @@ def count_tree(values: dict[str, list[Count]]) -> list[dict[str, Any]]:
                     "range": label(r),
                     "count": sum(within(h / t * 100, r) for h, t in vs),
                     "subranges": [
-                        {"range": name, "count": sum(match(h, t) for h, t in vs)} for name, match in _subs(r, totals)
+                        {"range": name, "count": sum(match(h, t) for h, t in vs)} for name, match in _subs(r, n)
                     ],
                 }
                 for r in RANGES
@@ -102,14 +100,16 @@ def _parse(value: str | None, valid: Sequence[Range], name: str) -> Range | None
     return match
 
 
+# No plan comes near it; _subs walks range(n + 1), so an unbounded n from a request would hang the worker.
+MAX_MATERIAS = 200
+
+
 def _count(value: str) -> tuple[int, int, int] | None:
     """ "8-9/26" → (8, 9, 26); "12/26" → (12, 12, 26); anything else None."""
-    ks, slash, n = value.partition("/")
-    lo, _, hi = ks.partition("-")
-    hi = hi or lo
-    if slash and lo.isdigit() and hi.isdigit() and n.isdigit() and int(n):
-        return int(lo), int(hi), int(n)
-    return None
+    m = re.fullmatch(r"(\d+)(?:-(\d+))?/(\d+)", value, re.ASCII)
+    if m is None or not 0 < int(m[3]) <= MAX_MATERIAS:
+        return None
+    return int(m[1]), int(m[2] or m[1]), int(m[3])
 
 
 def parse_segment(params: dict[str, Any]) -> tuple[Range | None, Matcher | None]:
@@ -133,7 +133,7 @@ def parse_segment(params: dict[str, Any]) -> tuple[Range | None, Matcher | None]
     if (pair := _count(sub)) is not None:
         # Only the names count_tree publishes: "9-10/26" or "9-8/26" would match nobody, silently.
         n = pair[2]
-        match = dict(_subs(rng, {n})).get(sub)
+        match = dict(_subs(rng, n)).get(sub)
         if match is None:
             raise MetricaParamError(f"subrange desconocido: {sub}")
         return rng, lambda h, t: t == n and match(h, t)
