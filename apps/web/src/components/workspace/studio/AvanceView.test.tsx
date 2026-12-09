@@ -10,8 +10,12 @@ import {
 import * as analytics from "@/lib/api/analytics";
 import { render } from "@/test-utils";
 
-vi.mock("@/lib/api/analytics", () => ({ runAvance: vi.fn() }));
+vi.mock("@/lib/api/analytics", () => ({
+	runAvance: vi.fn(),
+	runMetrica: vi.fn(),
+}));
 const runAvance = vi.mocked(analytics.runAvance);
+const runMetrica = vi.mocked(analytics.runMetrica);
 
 const ranges = (counts: number[][]) =>
 	[
@@ -161,6 +165,74 @@ describe("AvanceView", () => {
 		).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "TPI (W)" }));
 		expect(await screen.findByText("Total de alumnos:")).toBeInTheDocument();
+	});
+
+	it("un clic en un alumno abre su historia: miga y chip con su nombre, sin volver a pedir el avance", async () => {
+		runMetrica.mockResolvedValue({
+			ok: true,
+			data: [
+				{
+					carrera: "W",
+					cod_mat: "80005",
+					materia: "Matemática I",
+					nota: 8,
+					estado: "aprobado",
+					fecha: "2024-03-01",
+					periodo: "2024-1",
+				},
+			],
+		});
+		render(
+			<Harness
+				initial={{
+					...AVANCE_INITIAL,
+					carrera: "W",
+					range: "70-100",
+					subrange: "80-90",
+				}}
+			/>,
+		);
+		fireEvent.click(
+			await screen.findByRole("button", {
+				name: "Ver la historia de Snow, Jon · DNI 12001",
+			}),
+		);
+		expect(runMetrica).toHaveBeenCalledWith("historia", {
+			alu: "12001",
+			carrera: "W",
+		});
+		fireEvent.click(await screen.findByRole("tab", { name: "Tabla" }));
+		expect(await screen.findByText("Matemática I")).toBeInTheDocument();
+		expect(screen.getAllByText("Snow, Jon").length).toBeGreaterThan(0);
+		expect(runAvance).toHaveBeenCalledTimes(1);
+		// Removing the alumno goes back to the segment's list.
+		fireEvent.click(screen.getByRole("button", { name: "Quitar Snow, Jon" }));
+		expect(await screen.findByText("85% (34/40)")).toBeInTheDocument();
+		expect(runAvance).toHaveBeenCalledTimes(1);
+	});
+
+	it("un estado recuperado con alumno vuelve a su historia, con su nombre en la miga", async () => {
+		runMetrica.mockResolvedValue({ ok: true, data: [] });
+		render(
+			<Harness
+				initial={{
+					...AVANCE_INITIAL,
+					carrera: "W",
+					range: "70-100",
+					subrange: "80-90",
+					alumno: "12001",
+					alumno_nombre: "Snow, Jon",
+				}}
+			/>,
+		);
+		expect(
+			await screen.findByText("No hay cursadas de este alumno en la carrera."),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Quitar Snow, Jon" }),
+		).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Volver" }));
+		expect(await screen.findByText("85% (34/40)")).toBeInTheDocument();
 	});
 
 	it("cada nivel es un chip quitable que vuelve al anterior", async () => {

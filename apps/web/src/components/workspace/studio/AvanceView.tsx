@@ -29,11 +29,13 @@ import {
 	type ChartGroup,
 	type ChartView,
 } from "@/components/workspace/studio/AvanceCharts";
+import { MetricaResult } from "@/components/workspace/studio/MetricaResult";
 import {
 	type AvanceGroup,
 	type AvanceResult,
 	type MetricaRow,
 	runAvance,
+	runMetrica,
 } from "@/lib/api/analytics";
 
 /** What the view is looking at: the controls and the drill-down level are the same state (D5). */
@@ -46,6 +48,10 @@ export interface AvanceState {
 	group: string;
 	range: string;
 	subrange: string;
+	/** The alumno whose historia is open, by DNI: the level below the segment's list. */
+	alumno: string;
+	/** Their name, kept with the state so a restored crumb still reads it (D1). */
+	alumno_nombre: string;
 }
 
 export const AVANCE_INITIAL: AvanceState = {
@@ -55,10 +61,19 @@ export const AVANCE_INITIAL: AvanceState = {
 	group: "",
 	range: "",
 	subrange: "",
+	alumno: "",
+	alumno_nombre: "",
 };
 
 // Each level resets the ones below it (D6): a subrange means nothing under another range.
-const LEVELS = ["carrera", "group_by", "group", "range", "subrange"] as const;
+const LEVELS = [
+	"carrera",
+	"group_by",
+	"group",
+	"range",
+	"subrange",
+	"alumno",
+] as const;
 
 function withLevel(
 	state: AvanceState,
@@ -68,6 +83,7 @@ function withLevel(
 	const next = { ...state, [level]: value };
 	for (const below of LEVELS.slice(LEVELS.indexOf(level) + 1))
 		next[below] = below === "group_by" ? state.group_by : "";
+	if (!next.alumno) next.alumno_nombre = "";
 	return next;
 }
 
@@ -241,7 +257,7 @@ function RangeAlumnosLink({
 
 // The last crumb, spelled out: "0–30% de materias aprobadas", "0–1 materias aprobadas", "2 materias aprobadas".
 function crumbOf(level: Level, value: string, short: string): string {
-	if (level === "group") return short;
+	if (level === "group" || level === "alumno") return short;
 	if (value === "all") return short;
 	const r = parseRange(value);
 	if (r.kind === "pct") return `${short} de materias aprobadas`;
@@ -346,12 +362,15 @@ function Leaf({
 	field,
 	state,
 	segmentColor,
+	onPick,
 }: {
 	rows: MetricaRow[] | undefined;
 	field: "nucleo" | "area";
 	state: AvanceState;
 	/** The color the segment had in the chart it was picked from, so the bar that measures it reads as it. */
 	segmentColor?: string;
+	/** Opens the alumno's historia, the level below this list. */
+	onPick: (alu: string, nombre: string) => void;
 }) {
 	// Until the leaf arrives the result on screen is the previous level's, with no alumnos yet.
 	if (!rows) return <Loading />;
@@ -400,9 +419,16 @@ function Leaf({
 					);
 					return (
 						<Stack key={String(t.alu)} gap={4}>
-							<Text size="sm" truncate>
+							<Anchor
+								component="button"
+								size="sm"
+								ta="left"
+								truncate
+								onClick={() => onPick(String(t.alu), String(t.nombre))}
+								aria-label={`Ver la historia de ${name}`}
+							>
 								{name}
-							</Text>
+							</Anchor>
 							<BarRow label={`${t.porcentaje}% (${t.aprobadas}/${t.total})`}>
 								<Progress.Root size="lg" aria-label={name}>
 									{ofField
@@ -571,7 +597,7 @@ function shownCodes(state: AvanceState): string[] {
 	return [state.carrera, ...state.compare].filter(Boolean);
 }
 
-type Level = "group" | "range" | "subrange";
+type Level = "group" | "range" | "subrange" | "alumno";
 
 // The drill-down levels chosen so far, in order: the breadcrumbs and the chips are this same list (D5).
 function chosenLevels(state: AvanceState): { level: Level; label: string }[] {
@@ -579,6 +605,7 @@ function chosenLevels(state: AvanceState): { level: Level; label: string }[] {
 		["group", state.group_by ? state.group : "", groupLabel],
 		["range", state.range, rangeLabel],
 		["subrange", state.subrange, rangeLabel],
+		["alumno", state.alumno, () => state.alumno_nombre],
 	];
 	return all
 		.filter(([, value]) => value)
@@ -586,7 +613,10 @@ function chosenLevels(state: AvanceState): { level: Level; label: string }[] {
 }
 
 // No Aplicar (D6): every change refetches; only the latest request may paint.
-function useAvanceResults(state: AvanceState) {
+function useAvanceResults(full: AvanceState) {
+	// The alumno level reads the historia, not the avance: opening one must not refetch the tree.
+	const { alumno: _a, alumno_nombre: _n, ...drill } = full;
+	const key = JSON.stringify(drill);
 	const [results, setResults] = useState<Record<string, AvanceResult> | null>(
 		null,
 	);
@@ -594,6 +624,7 @@ function useAvanceResults(state: AvanceState) {
 	const [loading, setLoading] = useState(false);
 	const request = useRef(0);
 	useEffect(() => {
+		const state = JSON.parse(key) as AvanceState;
 		const id = ++request.current;
 		if (!state.carrera) {
 			setResults(null);
@@ -623,9 +654,52 @@ function useAvanceResults(state: AvanceState) {
 				),
 			);
 		});
-	}, [state]);
+	}, [key]);
 
 	return { results, error, loading };
+}
+
+// The last level: one alumno's cursadas in the carrera of the drill-down, as the historia card showed them.
+function HistoriaAlumno({
+	dni,
+	carrera,
+	carreraLabel,
+}: {
+	dni: string;
+	carrera: string;
+	carreraLabel: string;
+}) {
+	const [rows, setRows] = useState<MetricaRow[] | null>(null);
+	const [error, setError] = useState<string>();
+	useEffect(() => {
+		let current = true;
+		setRows(null);
+		setError(undefined);
+		void runMetrica("historia", { alu: dni, carrera }).then((r) => {
+			if (!current) return;
+			if (r.ok) setRows(r.data);
+			else setError(r.error);
+		});
+		return () => {
+			current = false;
+		};
+	}, [dni, carrera]);
+	if (error) return <Alert color="red">{error}</Alert>;
+	if (!rows) return <Loading />;
+	if (!rows.length)
+		return (
+			<Text size="sm" c="dimmed">
+				No hay cursadas de este alumno en la carrera.
+			</Text>
+		);
+	return (
+		<MetricaResult
+			metricaKey="historia"
+			rows={rows}
+			inHeader={["carrera"]}
+			carreraLabels={{ [carrera]: carreraLabel }}
+		/>
+	);
 }
 
 const withCount = (label: string, n: number) => `${label} (${n})`;
@@ -922,6 +996,17 @@ export function AvanceView({
 			);
 		if (error) return <Alert color="red">{error}</Alert>;
 		if (!result) return <Loading />;
+		if (state.alumno)
+			return (
+				<Stack gap="md">
+					{nav}
+					<HistoriaAlumno
+						dni={state.alumno}
+						carrera={state.carrera}
+						carreraLabel={nameOf(state.carrera)}
+					/>
+				</Stack>
+			);
 		if (state.subrange)
 			return (
 				<Stack gap="md">
@@ -931,6 +1016,9 @@ export function AvanceView({
 						field={state.group_by || "nucleo"}
 						state={state}
 						segmentColor={segmentColor(ofGroup, state)}
+						onPick={(alumno, alumno_nombre) =>
+							go({ ...state, alumno, alumno_nombre })
+						}
 					/>
 				</Stack>
 			);
