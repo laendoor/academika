@@ -1,5 +1,6 @@
 "use client";
 import {
+	type ChartSeries,
 	ChartTooltip,
 	CompositeChart,
 	type CompositeChartSeries,
@@ -70,22 +71,40 @@ export function EficienciaChart({
 				xAxisProps={{ padding: { left: 12, right: 12 } }}
 				barProps={{ stackId: "cursadas" }}
 				tooltipProps={{
-					// One formatter serves every series: only eficiencia is a percentage.
 					content: ({ label, payload }) => (
-						<ChartTooltip
-							label={eje === "n" ? `Cuatrimestre ${label}` : label}
-							payload={(payload ?? []).map((p) =>
-								p.dataKey === "eficiencia" && p.value != null
-									? { ...p, value: `${p.value}%` }
-									: p,
-							)}
-							series={EFICIENCIA_SERIES}
-						/>
+						<EficienciaTooltip label={label} payload={payload} eje={eje} />
 					),
 				}}
 				series={EFICIENCIA_SERIES}
 			/>
 		</Stack>
+	);
+}
+
+// biome-ignore lint/suspicious/noExplicitAny: recharts' payload items, as ChartTooltip types them
+type Payload = readonly Record<string, any>[] | undefined;
+
+// One formatter serves every series of a chart: only eficiencia is a percentage.
+export function EficienciaTooltip({
+	label,
+	payload,
+	eje,
+}: {
+	label: ReactNode;
+	payload: Payload;
+	eje: Eje;
+}) {
+	return (
+		<ChartTooltip
+			label={eje === "n" ? `Cuatrimestre ${label}` : label}
+			// ChartTooltip prints payload[name], not value: the percent goes there.
+			payload={(payload ?? []).map((p) =>
+				p.dataKey === "eficiencia" && p.value != null
+					? { ...p, payload: { ...p.payload, eficiencia: `${p.value}%` } }
+					: p,
+			)}
+			series={EFICIENCIA_SERIES}
+		/>
 	);
 }
 
@@ -193,7 +212,7 @@ export function comparado(rows: MetricaRow[], eje: Eje): MetricaRow[] {
 const CHART_H = 420;
 
 // The hovered alumno, every other one drawn on the same dot (same x and value), and the plan.
-function sobreElPunto<T extends { dataKey?: unknown; value?: unknown }>(
+export function sobreElPunto<T extends { dataKey?: unknown; value?: unknown }>(
 	payload: readonly T[],
 	alu: string,
 ): T[] {
@@ -206,13 +225,78 @@ function sobreElPunto<T extends { dataKey?: unknown; value?: unknown }>(
 	);
 }
 
-interface Hovered {
+export interface Hovered {
 	alu: string;
 	x: number;
 	y: number;
 }
 
 // Several alumnos side by side, against the plan on the 1..N axis. `hidden` alumnos keep their color, not their line.
+/** A dot of the segment's chart; none where the alumno has no value at this x, or it lands on the top edge. */
+export function RitmoDot({
+	alu,
+	color,
+	cx,
+	cy,
+	active,
+	onHover,
+}: {
+	alu: string;
+	color?: string;
+	cx?: number | null;
+	cy?: number | null;
+	active: boolean;
+	onHover: (hovered: Hovered | null) => void;
+}) {
+	if (cx == null || cy == null) return <g />;
+	return (
+		// biome-ignore lint/a11y/noStaticElementInteractions: a hover aid; the alumno list beside it is the keyboard path
+		<g
+			onMouseEnter={() => onHover({ alu, x: cx, y: cy })}
+			onMouseLeave={() => onHover(null)}
+		>
+			{/* A wider invisible ring: a 3px dot is too small to hit. */}
+			<circle cx={cx} cy={cy} r={8} fill="transparent" />
+			<circle
+				cx={cx}
+				cy={cy}
+				r={active ? 5 : 3}
+				fill={`var(--mantine-color-${(color ?? "gray.6").replace(".", "-")})`}
+			/>
+		</g>
+	);
+}
+
+/** The hovered dot's tooltip, away from the dot toward the chart's center: near an edge it would be cut off. */
+export function RitmoTooltip({
+	label,
+	payload,
+	hover,
+	eje,
+	width,
+	series,
+}: {
+	label: ReactNode;
+	payload: Payload;
+	hover: Hovered | null;
+	eje: Eje;
+	width: number;
+	series: { name: string; label?: string; color?: string }[];
+}) {
+	if (!hover) return null;
+	const x = hover.x > width / 2 ? "calc(-100% - 12px)" : "12px";
+	const y = hover.y > CHART_H / 2 ? "calc(-100% - 12px)" : "12px";
+	return (
+		<Box style={{ transform: `translate(${x}, ${y})` }}>
+			<ChartTooltip
+				label={eje === "n" ? `Cuatrimestre ${label}` : label}
+				payload={sobreElPunto(payload ?? [], hover.alu)}
+				series={series as ChartSeries[]}
+			/>
+		</Box>
+	);
+}
+
 export function RitmoComparado({
 	rows,
 	eje,
@@ -277,53 +361,31 @@ export function RitmoComparado({
 							cx?: number | null;
 							cy?: number | null;
 							index?: number;
-						}) =>
+						}) => (
 							// An alumno with no value at this x (fewer cuatrimestres than others): no dot, or it lands on the top edge.
-							p.cx == null || p.cy == null ? (
-								<g key={`${s.name}-${p.index}`} />
-							) : (
-								// biome-ignore lint/a11y/noStaticElementInteractions: a hover aid; the alumno list beside it is the keyboard path
-								<g
-									key={`${s.name}-${p.index}`}
-									onMouseEnter={() =>
-										setHover({
-											alu: s.name,
-											x: p.cx as number,
-											y: p.cy as number,
-										})
-									}
-									onMouseLeave={() => setHover(null)}
-								>
-									{/* A wider invisible ring: a 3px dot is too small to hit. */}
-									<circle cx={p.cx} cy={p.cy} r={8} fill="transparent" />
-									<circle
-										cx={p.cx}
-										cy={p.cy}
-										r={hover?.alu === s.name ? 5 : 3}
-										fill={`var(--mantine-color-${(s.color ?? "gray.6").replace(".", "-")})`}
-									/>
-								</g>
-							),
+							<RitmoDot
+								key={`${s.name}-${p.index}`}
+								alu={s.name}
+								color={s.color}
+								cx={p.cx}
+								cy={p.cy}
+								active={hover?.alu === s.name}
+								onHover={setHover}
+							/>
+						),
 					})}
 					tooltipProps={{
 						position: hover ? { x: hover.x, y: hover.y } : undefined,
-						content: ({ label, payload }) =>
-							hover ? (
-								// Away from the dot, toward the chart's center: near an edge it would be cut off.
-								<Box
-									style={{
-										transform: `translate(${hover.x > width / 2 ? "calc(-100% - 12px)" : "12px"}, ${
-											hover.y > CHART_H / 2 ? "calc(-100% - 12px)" : "12px"
-										})`,
-									}}
-								>
-									<ChartTooltip
-										label={eje === "n" ? `Cuatrimestre ${label}` : label}
-										payload={sobreElPunto(payload ?? [], hover.alu)}
-										series={series}
-									/>
-								</Box>
-							) : null,
+						content: ({ label, payload }) => (
+							<RitmoTooltip
+								label={label}
+								payload={payload}
+								hover={hover}
+								eje={eje}
+								width={width}
+								series={series}
+							/>
+						),
 					}}
 				/>
 			</Box>
