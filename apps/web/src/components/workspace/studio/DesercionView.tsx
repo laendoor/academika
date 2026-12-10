@@ -18,14 +18,15 @@ import {
 	Text,
 } from "@mantine/core";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Loading } from "@/components/Loading";
 
-import {
-	type Carrera,
-	HistoriaAlumno,
-} from "@/components/workspace/studio/AvanceView";
+import type { Carrera } from "@/components/workspace/studio/AvanceView";
 import { CarrerasSelect } from "@/components/workspace/studio/CarrerasSelect";
+import {
+	FichaAlumno,
+	useFichaRitmo,
+} from "@/components/workspace/studio/FichaAlumno";
 import { FiltrosResumen } from "@/components/workspace/studio/FiltrosResumen";
 import { periodoIndex } from "@/components/workspace/studio/HistoriaCharts";
 import {
@@ -291,6 +292,7 @@ function Controls({
 	rango,
 	referencia,
 	loading,
+	override,
 }: {
 	state: DesercionState;
 	onChange: (state: DesercionState) => void;
@@ -299,6 +301,8 @@ function Controls({
 	rango: [number, number];
 	referencia: string | null;
 	loading: boolean;
+	/** Takes the place of the controls below the summary when the level on screen has its own (DESIGN.md). */
+	override?: ReactNode;
 }) {
 	const codes = state.carreras;
 	const comparing = codes.length > 1;
@@ -334,68 +338,72 @@ function Controls({
 					]}
 				/>
 			)}
-			<CarrerasSelect
-				value={codes}
-				onChange={(carreras) =>
-					onChange({ ...level0(state), carreras, rango: null })
-				}
-				carreras={carreras}
-				disabled={Boolean(state.cohorte)}
-			/>
-			<Stack gap={4}>
-				<Text size="sm" fw={500}>
-					Cuatrimestres sin cursar para desertor (N)
-				</Text>
-				<Slider
-					aria-label="Cuatrimestres sin cursar para desertor"
-					min={2}
-					max={N_MAX}
-					step={1}
-					value={state.n}
-					onChange={(n) => onChange({ ...state, n })}
-					size="md"
-					px="md"
-					marks={Array.from({ length: N_MAX - 1 }, (_, i) => ({
-						value: i + 2,
-						label: String(i + 2),
-					}))}
-					mb="md"
-				/>
-			</Stack>
-			{anios.length > 1 && (
-				<Stack gap={4}>
-					<Text size="sm" fw={500}>
-						Cohortes
-					</Text>
-					<RangeSlider
-						aria-label="Cohortes"
-						min={minAnio}
-						max={maxAnio}
-						step={1}
-						minRange={0}
-						value={rango}
-						onChange={(v) => onChange({ ...level0(state), rango: v })}
-						size="md"
-						px="md"
-						// A dot per year, like N's; only the ends are labeled or they overlap.
-						marks={anios.map((a) => ({
-							value: a,
-							label: a === minAnio || a === maxAnio ? String(a) : undefined,
-						}))}
+			{override ?? (
+				<>
+					<CarrerasSelect
+						value={codes}
+						onChange={(carreras) =>
+							onChange({ ...level0(state), carreras, rango: null })
+						}
+						carreras={carreras}
 						disabled={Boolean(state.cohorte)}
-						mb="lg"
 					/>
-				</Stack>
+					<Stack gap={4}>
+						<Text size="sm" fw={500}>
+							Cuatrimestres sin cursar para desertor (N)
+						</Text>
+						<Slider
+							aria-label="Cuatrimestres sin cursar para desertor"
+							min={2}
+							max={N_MAX}
+							step={1}
+							value={state.n}
+							onChange={(n) => onChange({ ...state, n })}
+							size="md"
+							px="md"
+							marks={Array.from({ length: N_MAX - 1 }, (_, i) => ({
+								value: i + 2,
+								label: String(i + 2),
+							}))}
+							mb="md"
+						/>
+					</Stack>
+					{anios.length > 1 && (
+						<Stack gap={4}>
+							<Text size="sm" fw={500}>
+								Cohortes
+							</Text>
+							<RangeSlider
+								aria-label="Cohortes"
+								min={minAnio}
+								max={maxAnio}
+								step={1}
+								minRange={0}
+								value={rango}
+								onChange={(v) => onChange({ ...level0(state), rango: v })}
+								size="md"
+								px="md"
+								// A dot per year, like N's; only the ends are labeled or they overlap.
+								marks={anios.map((a) => ({
+									value: a,
+									label: a === minAnio || a === maxAnio ? String(a) : undefined,
+								}))}
+								disabled={Boolean(state.cohorte)}
+								mb="lg"
+							/>
+						</Stack>
+					)}
+					<Text size="xs" c="dimmed">
+						{state.n === 2
+							? "Con N = 2 no hay franja de riesgo: 2 cuatrimestres sin cursar ya es deserción."
+							: state.n === 3
+								? "En riesgo: 2 cuatrimestres sin cursar."
+								: `En riesgo: entre 2 y ${state.n - 1} cuatrimestres sin cursar.`}{" "}
+						Un cuatrimestre solo no cuenta. Quien completó el plan no se cuenta.
+					</Text>
+					{loading && <Loader size="xs" />}
+				</>
 			)}
-			<Text size="xs" c="dimmed">
-				{state.n === 2
-					? "Con N = 2 no hay franja de riesgo: 2 cuatrimestres sin cursar ya es deserción."
-					: state.n === 3
-						? "En riesgo: 2 cuatrimestres sin cursar."
-						: `En riesgo: entre 2 y ${state.n - 1} cuatrimestres sin cursar.`}{" "}
-				Un cuatrimestre solo no cuenta. Quien completó el plan no se cuenta.
-			</Text>
-			{loading && <Loader size="xs" />}
 		</Stack>
 	);
 }
@@ -422,6 +430,7 @@ export function DesercionView({
 		},
 	];
 	const drilled = state.carrera || codes[0];
+	const ficha = useFichaRitmo(drilled ?? "", state.alumno);
 	if (state.cohorte)
 		crumbs.push({
 			label: [comparing ? sigla(drilled) : "", `Cohorte ${state.cohorte}`]
@@ -540,10 +549,12 @@ export function DesercionView({
 		if (codes.some((c) => !results[c])) return <Loading label="Calculando…" />;
 		if (state.alumno)
 			return (
-				<HistoriaAlumno
+				<FichaAlumno
 					dni={state.alumno}
 					carrera={drilled}
 					carreraLabel={nameOf(drilled)}
+					ritmo={ficha.ritmo}
+					onTabChange={ficha.onTabChange}
 				/>
 			);
 		if (state.cohorte)
@@ -652,6 +663,7 @@ export function DesercionView({
 					rango={rango}
 					referencia={referencia}
 					loading={loading}
+					override={ficha.controls}
 				/>
 			</Grid.Col>
 		</Grid>

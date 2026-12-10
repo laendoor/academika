@@ -7,6 +7,7 @@ import {
 	Breadcrumbs,
 	Button,
 	Center,
+	Checkbox,
 	Grid,
 	Group,
 	LoadingOverlay,
@@ -15,6 +16,7 @@ import {
 	SegmentedControl,
 	Select,
 	Stack,
+	Tabs,
 	Text,
 	Tooltip,
 } from "@mantine/core";
@@ -29,16 +31,27 @@ import {
 } from "@/components/workspace/studio/AvanceCharts";
 import { CarrerasSelect } from "@/components/workspace/studio/CarrerasSelect";
 import {
+	FichaAlumno,
+	useFichaRitmo,
+} from "@/components/workspace/studio/FichaAlumno";
+import {
 	type Filtro,
 	FiltrosResumen,
 } from "@/components/workspace/studio/FiltrosResumen";
-import { MetricaResult } from "@/components/workspace/studio/MetricaResult";
+import {
+	type Eje,
+	ejeValues,
+	MAX_RITMO,
+	RitmoControls,
+	RitmoPanel,
+	ritmoColor,
+	useRitmo,
+} from "@/components/workspace/studio/RitmoCharts";
 import {
 	type AvanceGroup,
 	type AvanceResult,
 	type MetricaRow,
 	runAvance,
-	runMetrica,
 } from "@/lib/api/analytics";
 
 /** What the view is looking at: the controls and the drill-down level are the same state (D5). */
@@ -651,47 +664,61 @@ function useAvanceResults(full: AvanceState) {
 	return { results, error, loading };
 }
 
-// The last level: one alumno's cursadas in the carrera of the drill-down, as the historia card showed them.
-export function HistoriaAlumno({
-	dni,
-	carrera,
-	carreraLabel,
+// Which alumnos of the segment the Ritmo chart draws, each with its line's color.
+function AlumnosRitmo({
+	alus,
+	nombres,
+	hidden,
+	onChange,
 }: {
-	dni: string;
-	carrera: string;
-	carreraLabel: string;
+	alus: string[];
+	nombres: Map<string, string>;
+	hidden: Set<string>;
+	onChange: (hidden: Set<string>) => void;
 }) {
-	const [rows, setRows] = useState<MetricaRow[] | null>(null);
-	const [error, setError] = useState<string>();
-	useEffect(() => {
-		let current = true;
-		setRows(null);
-		setError(undefined);
-		void runMetrica("historia", { alu: dni, carrera }).then((r) => {
-			if (!current) return;
-			if (r.ok) setRows(r.data);
-			else setError(r.error);
-		});
-		return () => {
-			current = false;
-		};
-	}, [dni, carrera]);
-	if (error) return <Alert color="red">{error}</Alert>;
-	if (!rows) return <Loading label="Calculando…" />;
-	if (!rows.length)
-		return (
-			<Text size="sm" c="dimmed">
-				Este alumno no tiene plan de estudios en la carrera.
-			</Text>
-		);
+	const toggle = (alu: string) => {
+		const next = new Set(hidden);
+		if (!next.delete(alu)) next.add(alu);
+		onChange(next);
+	};
 	return (
-		<MetricaResult
-			metricaKey="historia"
-			rows={rows}
-			inHeader={["carrera"]}
-			carreraLabels={{ [carrera]: carreraLabel }}
-			alu={dni}
-		/>
+		<Stack gap="xs">
+			<Group justify="space-between">
+				<Text size="sm" fw={500}>
+					Alumnos en el gráfico ({alus.length - hidden.size}/{alus.length})
+				</Text>
+				<Group gap={4}>
+					<Button
+						size="compact-xs"
+						variant="subtle"
+						onClick={() => onChange(new Set())}
+					>
+						Todos
+					</Button>
+					<Button
+						size="compact-xs"
+						variant="subtle"
+						onClick={() => onChange(new Set(alus))}
+					>
+						Ninguno
+					</Button>
+				</Group>
+			</Group>
+			<ScrollArea.Autosize mah="50vh">
+				<Stack gap={6}>
+					{alus.map((alu) => (
+						<Checkbox
+							key={alu}
+							size="xs"
+							checked={!hidden.has(alu)}
+							onChange={() => toggle(alu)}
+							color={ritmoColor(alus, alu)}
+							label={nombres.get(alu) ?? alu}
+						/>
+					))}
+				</Stack>
+			</ScrollArea.Autosize>
+		</Stack>
 	);
 }
 
@@ -705,6 +732,7 @@ function Controls({
 	carreras,
 	tree,
 	comparing,
+	override,
 }: {
 	filtros: Filtro[];
 	state: AvanceState;
@@ -712,6 +740,8 @@ function Controls({
 	carreras: Carrera[];
 	tree: AvanceGroup[];
 	comparing: boolean;
+	/** Takes the place of the cascade when the level on screen has its own controls. */
+	override?: ReactNode;
 }) {
 	const set = (level: (typeof LEVELS)[number], value: string) =>
 		onChange(withLevel(state, level, value));
@@ -724,87 +754,95 @@ function Controls({
 	return (
 		<Stack gap="sm">
 			{filtros.length > 0 && <FiltrosResumen filtros={filtros} />}
-			<CarrerasSelect
-				value={shownCodes(state)}
-				onChange={(codes) =>
-					onChange({
-						...AVANCE_INITIAL,
-						carrera: codes[0] ?? "",
-						compare: codes.slice(1),
-						// Comparing is level 0 without groups: three carreras by seven núcleos do not read.
-						group_by: codes.length > 1 ? "" : state.group_by,
-					})
-				}
-				carreras={carreras}
-				disabled={drilled}
-			/>
-			<Stack gap={4}>
-				<Text size="sm" fw={500}>
-					Agrupar por
-				</Text>
-				<SegmentedControl
-					aria-label="Agrupar por"
-					fullWidth
-					// "" is no option value for SegmentedControl: "none" stands for ungrouped.
-					value={state.group_by || "none"}
-					onChange={(v) => set("group_by", v === "none" ? "" : v)}
-					data={[
-						{ value: "none", label: "Sin agrupar", disabled: drilled },
-						{
-							value: "nucleo",
-							label: "Núcleo",
-							disabled: comparing || drilled,
-						},
-						{ value: "area", label: "Área", disabled: comparing || drilled },
-					]}
-				/>
-			</Stack>
-			{state.group_by && (
-				<Select
-					label={state.group_by === "nucleo" ? "Núcleo" : "Área"}
-					placeholder="Todos"
-					data={tree.map((g) => ({
-						value: g.group,
-						label: withCount(groupLabel(g.group), g.count),
-						disabled: !g.count,
-					}))}
-					value={state.group || null}
-					onChange={(v) => set("group", v ?? "")}
-					clearable
-					disabled={drilled}
-				/>
+			{override ?? (
+				<>
+					<CarrerasSelect
+						value={shownCodes(state)}
+						onChange={(codes) =>
+							onChange({
+								...AVANCE_INITIAL,
+								carrera: codes[0] ?? "",
+								compare: codes.slice(1),
+								// Comparing is level 0 without groups: three carreras by seven núcleos do not read.
+								group_by: codes.length > 1 ? "" : state.group_by,
+							})
+						}
+						carreras={carreras}
+						disabled={drilled}
+					/>
+					<Stack gap={4}>
+						<Text size="sm" fw={500}>
+							Agrupar por
+						</Text>
+						<SegmentedControl
+							aria-label="Agrupar por"
+							fullWidth
+							// "" is no option value for SegmentedControl: "none" stands for ungrouped.
+							value={state.group_by || "none"}
+							onChange={(v) => set("group_by", v === "none" ? "" : v)}
+							data={[
+								{ value: "none", label: "Sin agrupar", disabled: drilled },
+								{
+									value: "nucleo",
+									label: "Núcleo",
+									disabled: comparing || drilled,
+								},
+								{
+									value: "area",
+									label: "Área",
+									disabled: comparing || drilled,
+								},
+							]}
+						/>
+					</Stack>
+					{state.group_by && (
+						<Select
+							label={state.group_by === "nucleo" ? "Núcleo" : "Área"}
+							placeholder="Todos"
+							data={tree.map((g) => ({
+								value: g.group,
+								label: withCount(groupLabel(g.group), g.count),
+								disabled: !g.count,
+							}))}
+							value={state.group || null}
+							onChange={(v) => set("group", v ?? "")}
+							clearable
+							disabled={drilled}
+						/>
+					)}
+					<Select
+						label="Rango de avance"
+						placeholder="Todos"
+						disabled={comparing || !ofGroup || Boolean(state.subrange)}
+						data={(ofGroup?.ranges ?? []).map((r) => ({
+							value: r.range,
+							label: withCount(rangeLabel(r.range), r.count),
+							disabled: !r.count,
+						}))}
+						value={state.range || null}
+						onChange={(v) =>
+							onChange({
+								...withLevel(state, "range", v ?? ""),
+								subrange: onlySub(ofGroup?.ranges.find((r) => r.range === v)),
+							})
+						}
+						clearable
+					/>
+					<Select
+						label="Subrango"
+						placeholder="Todos"
+						disabled={!ofRange || Boolean(state.subrange)}
+						data={(ofRange?.subranges ?? []).map((s) => ({
+							value: s.range,
+							label: withCount(rangeLabel(s.range), s.count),
+							disabled: !s.count,
+						}))}
+						value={state.subrange || null}
+						onChange={(v) => set("subrange", v ?? "")}
+						clearable
+					/>
+				</>
 			)}
-			<Select
-				label="Rango de avance"
-				placeholder="Todos"
-				disabled={comparing || !ofGroup || Boolean(state.subrange)}
-				data={(ofGroup?.ranges ?? []).map((r) => ({
-					value: r.range,
-					label: withCount(rangeLabel(r.range), r.count),
-					disabled: !r.count,
-				}))}
-				value={state.range || null}
-				onChange={(v) =>
-					onChange({
-						...withLevel(state, "range", v ?? ""),
-						subrange: onlySub(ofGroup?.ranges.find((r) => r.range === v)),
-					})
-				}
-				clearable
-			/>
-			<Select
-				label="Subrango"
-				placeholder="Todos"
-				disabled={!ofRange || Boolean(state.subrange)}
-				data={(ofRange?.subranges ?? []).map((s) => ({
-					value: s.range,
-					label: withCount(rangeLabel(s.range), s.count),
-					disabled: !s.count,
-				}))}
-				value={state.subrange || null}
-				onChange={(v) => set("subrange", v ?? "")}
-				clearable
-			/>
 			{chosen.length > 0 && (
 				<Group gap="xs">
 					{/* Mantine's Pill hides its remove button from keyboard and screen readers: a Button keeps it reachable. */}
@@ -867,12 +905,33 @@ export function AvanceView({
 	// The states the user came through: a click on a grouped pyramid sets group and range at once, so the
 	// arrow goes back to where the user was, not one crumb up.
 	const [history, setHistory] = useState<AvanceState[]>([]);
+	// The segment leaf's tab and the alumnos its Ritmo chart leaves out: the list to pick them lives in the right column.
+	const [leafTab, setLeafTab] = useState<string | null>("alumnos");
+	const [hidden, setHidden] = useState<Set<string>>(new Set());
+	const [eje, setEje] = useState<Eje>("n");
+	// Indexes into the axis: "2..N-1" drops the first and last cuatrimestre.
+	const [ventana, setVentana] = useState<[number, number] | null>(null);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a new segment starts with every alumno and cuatrimestre shown
+	useEffect(() => {
+		setHidden(new Set());
+		setVentana(null);
+	}, [state.carrera, state.range, state.subrange]);
 	const go = (next: AvanceState) => {
 		setHistory((h) => [...h, state]);
 		onChange(next);
 	};
 
 	const result = results?.[state.carrera] ?? null;
+	const nombres = new Map(
+		(result?.alumnos ?? []).map((r) => [String(r.alu), String(r.nombre)]),
+	);
+	const alus = [...nombres.keys()];
+	const ritmoOn =
+		Boolean(state.subrange) && !state.alumno && leafTab === "ritmo";
+	// Fetched once the tab opens: the leaf alone does not pay for it.
+	const ritmo = useRitmo(state.carrera, alus, ritmoOn);
+	const ficha = useFichaRitmo(state.carrera, state.alumno);
+	const ejeXs = ritmo.rows ? ejeValues(ritmo.rows, eje) : [];
 	const codes = shownCodes(state);
 	const comparing = codes.length > 1;
 	const find = (codigo: string) => carreras.find((c) => c.codigo === codigo);
@@ -984,10 +1043,12 @@ export function AvanceView({
 			return (
 				<Stack gap="md">
 					{nav}
-					<HistoriaAlumno
+					<FichaAlumno
 						dni={state.alumno}
 						carrera={state.carrera}
 						carreraLabel={nameOf(state.carrera)}
+						onTabChange={ficha.onTabChange}
+						ritmo={ficha.ritmo}
 					/>
 				</Stack>
 			);
@@ -995,15 +1056,42 @@ export function AvanceView({
 			return (
 				<Stack gap="md">
 					{nav}
-					<Leaf
-						rows={result.alumnos}
-						field={state.group_by || "nucleo"}
-						state={state}
-						segmentColor={segmentColor(ofGroup, state)}
-						onPick={(alumno, alumno_nombre) =>
-							go({ ...state, alumno, alumno_nombre })
-						}
-					/>
+					<Tabs value={leafTab} onChange={setLeafTab} keepMounted={false}>
+						<Tabs.List>
+							<Tabs.Tab value="alumnos">Alumnos</Tabs.Tab>
+							<Tabs.Tab
+								value="ritmo"
+								disabled={!alus.length || alus.length > MAX_RITMO}
+								title={
+									alus.length > MAX_RITMO
+										? `Hasta ${MAX_RITMO} alumnos: elegí un segmento más chico`
+										: undefined
+								}
+							>
+								Ritmo
+							</Tabs.Tab>
+						</Tabs.List>
+						<Tabs.Panel value="alumnos" pt="sm">
+							<Leaf
+								rows={result.alumnos}
+								field={state.group_by || "nucleo"}
+								state={state}
+								segmentColor={segmentColor(ofGroup, state)}
+								onPick={(alumno, alumno_nombre) =>
+									go({ ...state, alumno, alumno_nombre })
+								}
+							/>
+						</Tabs.Panel>
+						<Tabs.Panel value="ritmo" pt="sm">
+							<RitmoPanel
+								{...ritmo}
+								eje={eje}
+								ventana={ventana}
+								order={alus}
+								hidden={hidden}
+							/>
+						</Tabs.Panel>
+					</Tabs>
 				</Stack>
 			);
 		return (
@@ -1042,6 +1130,29 @@ export function AvanceView({
 					carreras={carreras}
 					tree={tree}
 					comparing={comparing}
+					override={
+						ritmoOn ? (
+							<RitmoControls
+								eje={eje}
+								onEje={(e) => {
+									setEje(e);
+									setVentana(null);
+								}}
+								xs={ejeXs}
+								ventana={ventana}
+								onVentana={setVentana}
+							>
+								<AlumnosRitmo
+									alus={alus}
+									nombres={nombres}
+									hidden={hidden}
+									onChange={setHidden}
+								/>
+							</RitmoControls>
+						) : (
+							ficha.controls
+						)
+					}
 				/>
 			</Grid.Col>
 		</Grid>
