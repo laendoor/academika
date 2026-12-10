@@ -237,6 +237,41 @@ describe("DesercionView, niveles", () => {
 		).toBeInTheDocument();
 	});
 
+	it("la ficha del alumno tiene la tab Ritmo, con sus controles a la derecha", async () => {
+		runMetrica.mockImplementation(async (key) => ({
+			ok: true,
+			data:
+				key === "historia"
+					? [
+							{
+								carrera: "P",
+								cod_mat: "1033",
+								estado: "aprobado",
+								periodo: "2023-S1",
+							},
+						]
+					: [],
+		}));
+		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"] }} />);
+		fireEvent.keyDown(
+			await screen.findByRole("row", { name: "Ver la cohorte 2023" }),
+			{ key: "Enter" },
+		);
+		fireEvent.click(
+			await screen.findByRole("button", {
+				name: "Ver la historia de Stark, Arya",
+			}),
+		);
+		fireEvent.click(await screen.findByRole("tab", { name: "Ritmo" }));
+		await waitFor(() =>
+			expect(runMetrica).toHaveBeenCalledWith("ritmo", {
+				carrera: "P",
+				alu: "1",
+			}),
+		);
+		expect(screen.getByText("Cuatrimestre 1..N")).toBeInTheDocument();
+	});
+
 	it("una cohorte sin alumnos lo dice, y un error de la API se muestra", async () => {
 		runDesercion.mockImplementation(async (values) =>
 			values.cohorte
