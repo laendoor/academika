@@ -15,6 +15,7 @@ IMPORTED_TABLES = (
     "alumnos",
     "correlativas",
     "planes_materias",
+    "planes_cuatrimestres",
     "planes_de_estudio",
     "materias",
     "carreras",

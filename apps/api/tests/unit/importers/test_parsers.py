@@ -142,6 +142,16 @@ class TestParsePlanes:
         assert row.nucleo == "basico"
         assert row.area == "Programación"
         assert row.creditos == 8
+        assert row.cuatrimestre == 1
+
+    def test_cuatrimestre_empty_or_invalid_is_none(self) -> None:
+        content = (
+            "Codigo Carrera;Plan;Cuatrimestre;Nucleo;Area;Codigo;Creditos;Nombre\n"
+            "P;2015;;C;Programación;1305;8;Optativa\n"
+            "P;2015;x;B;Programación;487;18;Intro\n"
+            "P;2015;0;B;Programación;1033;10;Matemática I\n"
+        )
+        assert [row.cuatrimestre for row in parse_study_plan_courses(content)] == [None, None, None]
 
     def test_unknown_nucleo_and_empty_creditos_are_none(self) -> None:
         row = parse_study_plan_courses(_read("planes.csv"))[3]
