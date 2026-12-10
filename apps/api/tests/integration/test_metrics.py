@@ -8,9 +8,10 @@ from db.base import generate_uuid
 from db.models.alumno import Alumno
 from db.models.alumno_carrera import AlumnoCarrera
 from db.models.carrera import Carrera
+from db.models.cursada import Cursada
 from db.models.materia import Materia
 from db.models.plan_de_estudio import PlanDeEstudio
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.importers.guarani.parsers import parse_courses, parse_study_plan_courses
@@ -252,3 +253,13 @@ async def test_ritmo(db_session: AsyncSession) -> None:
         await _run(db_session, "ritmo", carrera="P", alu="00000000")
     with pytest.raises(MetricaParamError):
         await _run(db_session, "ritmo", carrera="P")
+    with pytest.raises(MetricaNotFoundError, match="carrera no encontrada"):
+        await _run(db_session, "ritmo", carrera="Winterfell", alu="35120001")
+
+
+async def test_ritmo_sin_cursadas_importadas(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+    # Alumnos and planes imported, cursadas not yet: an empty series, not an error.
+    await db_session.execute(delete(Cursada))
+    await db_session.commit()
+    assert await _run(db_session, "ritmo", carrera="P", alu="35120001") == []

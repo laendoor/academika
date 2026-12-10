@@ -270,6 +270,35 @@ describe("DesercionView, niveles", () => {
 			}),
 		);
 		expect(screen.getByText("Cuatrimestre 1..N")).toBeInTheDocument();
+		fireEvent.click(screen.getByText("Calendario"));
+		expect(screen.getByRole("radio", { name: "Calendario" })).toBeChecked();
+	});
+
+	it("un error al traer la historia se muestra en la ficha", async () => {
+		runMetrica.mockResolvedValue({ ok: false, error: "historia caída" });
+		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"] }} />);
+		fireEvent.keyDown(
+			await screen.findByRole("row", { name: "Ver la cohorte 2023" }),
+			{ key: "Enter" },
+		);
+		fireEvent.click(
+			await screen.findByRole("button", {
+				name: "Ver la historia de Stark, Arya",
+			}),
+		);
+		expect(await screen.findByText("historia caída")).toBeInTheDocument();
+	});
+
+	it("el slider de N cambia el umbral de desertor", async () => {
+		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"] }} />);
+		// The N slider comes first; Mantine names its root, not the thumb.
+		const [slider] = await screen.findAllByRole("slider");
+		fireEvent.keyDown(slider, { key: "ArrowRight" });
+		await waitFor(() =>
+			expect(runDesercion).toHaveBeenLastCalledWith(
+				expect.objectContaining({ n: String(DESERCION_INITIAL.n + 1) }),
+			),
+		);
 	});
 
 	it("una cohorte sin alumnos lo dice, y un error de la API se muestra", async () => {
