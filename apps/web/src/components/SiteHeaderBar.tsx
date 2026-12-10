@@ -1,9 +1,10 @@
 "use client";
-import { Anchor, Group, Stack, Tabs, Text } from "@mantine/core";
+import { Anchor, Box, Group, Stack, Tabs, Text } from "@mantine/core";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
-import { ADMIN_ROLE } from "@/lib/constants";
+import { LogoLockup } from "@/components/Logo";
+import { ADMIN_ROLE, SIDEBAR_WIDTH } from "@/lib/constants";
 
 // Client component: Anchor takes next/link as `component`, a function a server component cannot pass.
 export function SiteHeaderBar({
@@ -18,16 +19,13 @@ export function SiteHeaderBar({
 	const section = pathname.startsWith("/admin") ? "admin" : "workspace";
 
 	return (
-		<Group h="100%" px="lg" gap="xl" wrap="nowrap">
-			<Anchor
-				component={Link}
-				href="/workspace"
-				fw={700}
-				c="dark.9"
-				underline="never"
-			>
-				Académika
-			</Anchor>
+		<Group h="100%" pr="lg" gap={0} wrap="nowrap">
+			{/* Brand column as wide as the admin sidebar, so the first tab starts where the sidebar ends. */}
+			<Box w={SIDEBAR_WIDTH} pl="lg" style={{ flexShrink: 0 }}>
+				<Anchor component={Link} href="/workspace" display="flex">
+					<LogoLockup height={28} />
+				</Anchor>
+			</Box>
 
 			{email && role && (
 				<>

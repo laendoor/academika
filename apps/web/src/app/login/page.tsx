@@ -6,6 +6,7 @@ import { AuthHeader } from "@/components/auth/AuthHeader";
 import { FormButton } from "@/components/auth/FormButton";
 import { FormError } from "@/components/auth/FormError";
 import { FormField } from "@/components/auth/FormField";
+import { Wordmark } from "@/components/Logo";
 import { useLoginForm } from "@/hooks/auth";
 
 export default function LoginPage() {
@@ -13,10 +14,7 @@ export default function LoginPage() {
 
 	return (
 		<AuthCard>
-			<AuthHeader
-				title="Académika"
-				subtitle="Iniciá sesión con tu cuenta UNQ"
-			/>
+			<AuthHeader title={<Wordmark height={30} />} />
 			<form action={handleAction}>
 				<Stack gap="md">
 					<FormField
