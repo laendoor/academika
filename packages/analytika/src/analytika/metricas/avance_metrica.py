@@ -88,9 +88,8 @@ class AvanceMetrica(MetricaBase):
         for alumno in poblacion:
             plan_materias = materias[alumno.plan_id]
             plan_ids = {m.id for m in plan_materias}
-            requisitos = ELECTIVE_REQUIREMENTS.get((codigo, alumno.plan_anio), {})
             cortes = {
-                field: avance_por_corte(plan_materias, aprobadas[alumno.id] & plan_ids, requisitos, field)
+                field: avance_por_corte(plan_materias, aprobadas[alumno.id] & plan_ids, ELECTIVE_REQUIREMENTS, field)
                 # The leaf splits each alumno's bar by the branch it came from; ungrouped, by núcleo.
                 for field in dict.fromkeys([None, group_by, group_by or "nucleo"])
             }

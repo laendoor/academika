@@ -108,8 +108,7 @@ class DesercionMetrica(MetricaBase):
         filas = []
         for alumno in poblacion:
             plan_materias = materias[alumno.plan_id]
-            requisitos = ELECTIVE_REQUIREMENTS.get((codigo, alumno.plan_anio), {})
-            if plan_completo(plan_materias, aprobadas[alumno.id], requisitos):
+            if plan_completo(plan_materias, aprobadas[alumno.id], ELECTIVE_REQUIREMENTS):
                 continue
             anio_ingreso = str(alumno.fecha_ingreso.year) if alumno.fecha_ingreso else "sin ingreso"
             ingreso = indice_periodo(periodo_lectivo(alumno.fecha_ingreso)) if alumno.fecha_ingreso else None
