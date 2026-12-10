@@ -917,10 +917,11 @@ export function AvanceView({
 	const [eje, setEje] = useState<Eje>("n");
 	// Indexes into the axis: "2..N-1" drops the first and last cuatrimestre.
 	const [ventana, setVentana] = useState<[number, number] | null>(null);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a new segment starts with every alumno and cuatrimestre shown
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a new segment starts on its alumnos, every one and every cuatrimestre shown
 	useEffect(() => {
 		setHidden(new Set());
 		setVentana(null);
+		setLeafTab("alumnos");
 	}, [state.carrera, state.range, state.subrange]);
 	const go = (next: AvanceState) => {
 		setHistory((h) => [...h, state]);
