@@ -34,4 +34,15 @@ describe("comparado", () => {
 			{ periodo: "2023-S2", sansa: 4 },
 		]);
 	});
+
+	it("ordena el eje aunque las filas lleguen al revés y saltea un plan sin dato", () => {
+		const alReves = [
+			{ ...fila("arya", 2, "2022-S2", 5, 8), esperadas: null },
+			fila("arya", 1, "2022-S1", 3, 4),
+		];
+		expect(comparado(alReves, "n")).toEqual([
+			{ n: 1, arya: 3, esperadas: 4 },
+			{ n: 2, arya: 5, esperadas: null },
+		]);
+	});
 });

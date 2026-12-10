@@ -245,6 +245,8 @@ describe("AvanceView", () => {
 		).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("checkbox", { name: "Snow, Jon" }));
 		expect(screen.getByText("Alumnos en el gráfico (0/1)")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("checkbox", { name: "Snow, Jon" }));
+		expect(screen.getByText("Alumnos en el gráfico (1/1)")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Todos" }));
 		expect(screen.getByText("Alumnos en el gráfico (1/1)")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Ninguno" }));
