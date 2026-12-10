@@ -40,6 +40,24 @@ class CursadaService:
         )
         return list(rows.all())
 
+    async def periodos_importados(self, carrera_id: uuid.UUID) -> list[tuple[int, str]]:
+        """`(anio, cuatrimestre)` distintos con alguna cursada en la carrera."""
+        rows = await self.session.execute(
+            select(Cursada.anio, Cursada.cuatrimestre).where(Cursada.carrera_id == carrera_id).distinct()
+        )
+        return list(rows.all())
+
+    async def notas_por_periodo(
+        self, carrera_id: uuid.UUID, alumno_ids: list[uuid.UUID]
+    ) -> list[tuple[uuid.UUID, uuid.UUID, int, str, str | None]]:
+        """`(alumno_id, materia_id, anio, cuatrimestre, nota)` de las cursadas de esos alumnos en la carrera."""
+        rows = await self.session.execute(
+            select(Cursada.alumno_id, Cursada.materia_id, Cursada.anio, Cursada.cuatrimestre, Cursada.nota).where(
+                Cursada.carrera_id == carrera_id, Cursada.alumno_id.in_(alumno_ids)
+            )
+        )
+        return list(rows.all())
+
     async def notas_cohorte(
         self, pairs: Select[tuple[uuid.UUID, uuid.UUID]]
     ) -> list[tuple[uuid.UUID, int, str, str | None]]:
