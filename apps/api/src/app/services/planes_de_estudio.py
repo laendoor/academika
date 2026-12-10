@@ -1,7 +1,6 @@
 import uuid
 
 from db.base import generate_uuid
-from db.models.plan_cuatrimestre import PlanCuatrimestre
 from db.models.plan_de_estudio import PlanDeEstudio
 from db.models.planes_materias import planes_materias
 from sqlalchemy import delete, select
@@ -74,12 +73,6 @@ class PlanDeEstudioService(BaseService[PlanDeEstudio, PlanDeEstudioCreate, PlanD
             select(planes_materias.c.materia_id, planes_materias.c.nucleo).where(planes_materias.c.plan_id == plan_id)
         )
         return dict(result.all())
-
-    async def cuatrimestres(self, plan_id: uuid.UUID) -> list[PlanCuatrimestre]:
-        result = await self.session.execute(
-            select(PlanCuatrimestre).where(PlanCuatrimestre.plan_id == plan_id).order_by(PlanCuatrimestre.numero)
-        )
-        return list(result.scalars().all())
 
     async def _set_materias(self, plan_id: uuid.UUID, materia_ids: list[uuid.UUID]) -> None:
         # Kept links stay untouched so they keep the núcleo the import gave them.
