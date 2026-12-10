@@ -5,11 +5,9 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Loading } from "@/components/Loading";
 import { MetricaResult } from "@/components/workspace/studio/MetricaResult";
 import {
-	type Eje,
-	ejeValues,
-	RitmoControls,
 	RitmoPanel,
 	useRitmo,
+	useRitmoView,
 } from "@/components/workspace/studio/RitmoCharts";
 import { type MetricaRow, runMetrica } from "@/lib/api/analytics";
 
@@ -71,16 +69,14 @@ const NONE = new Set<string>();
  */
 export function useFichaRitmo(carrera: string, dni: string) {
 	const [tab, setTab] = useState<string>();
-	const [eje, setEje] = useState<Eje>("n");
-	const [ventana, setVentana] = useState<[number, number] | null>(null);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: another alumno opens on their first tab, whole axis
-	useEffect(() => {
-		setTab(undefined);
-		setVentana(null);
-	}, [carrera, dni]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: another alumno opens on their first tab
+	useEffect(() => setTab(undefined), [carrera, dni]);
 	const on = Boolean(dni) && tab === "Ritmo";
 	const ritmo = useRitmo(carrera, dni ? [dni] : [], on);
-	const xs = ritmo.rows ? ejeValues(ritmo.rows, eje) : [];
+	const { eje, ventana, controls } = useRitmoView(
+		ritmo.rows,
+		`${carrera}/${dni}`,
+	);
 	return {
 		onTabChange: setTab,
 		ritmo: (
@@ -93,17 +89,6 @@ export function useFichaRitmo(carrera: string, dni: string) {
 				hidden={NONE}
 			/>
 		),
-		controls: on ? (
-			<RitmoControls
-				eje={eje}
-				onEje={(e) => {
-					setEje(e);
-					setVentana(null);
-				}}
-				xs={xs}
-				ventana={ventana}
-				onVentana={setVentana}
-			/>
-		) : undefined,
+		controls: on ? controls() : undefined,
 	};
 }

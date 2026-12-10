@@ -418,6 +418,32 @@ export function RitmoPanel({
 	);
 }
 
+/**
+ * The Ritmo chart's axis and visible stretch, and their controls for the right column; a new `resetKey`
+ * (another alumno or segment) shows the whole axis again.
+ */
+export function useRitmoView(rows: MetricaRow[] | null, resetKey: string) {
+	const [eje, setEje] = useState<Eje>("n");
+	const [ventana, setVentana] = useState<[number, number] | null>(null);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: resetKey is the trigger, not an input
+	useEffect(() => setVentana(null), [resetKey]);
+	const controls = (children?: ReactNode) => (
+		<RitmoControls
+			eje={eje}
+			onEje={(e) => {
+				setEje(e);
+				setVentana(null);
+			}}
+			xs={rows ? ejeValues(rows, eje) : []}
+			ventana={ventana}
+			onVentana={setVentana}
+		>
+			{children}
+		</RitmoControls>
+	);
+	return { eje, ventana, controls };
+}
+
 /** The Ritmo chart's controls for the right column (DESIGN.md): axis, visible stretch, and whatever the caller adds. */
 export function RitmoControls({
 	eje,

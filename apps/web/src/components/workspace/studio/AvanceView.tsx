@@ -39,13 +39,11 @@ import {
 	FiltrosResumen,
 } from "@/components/workspace/studio/FiltrosResumen";
 import {
-	type Eje,
-	ejeValues,
 	MAX_RITMO,
-	RitmoControls,
 	RitmoPanel,
 	ritmoColor,
 	useRitmo,
+	useRitmoView,
 } from "@/components/workspace/studio/RitmoCharts";
 import {
 	type AvanceGroup,
@@ -914,13 +912,9 @@ export function AvanceView({
 	// The segment leaf's tab and the alumnos its Ritmo chart leaves out: the list to pick them lives in the right column.
 	const [leafTab, setLeafTab] = useState<string | null>("alumnos");
 	const [hidden, setHidden] = useState<Set<string>>(new Set());
-	const [eje, setEje] = useState<Eje>("n");
-	// Indexes into the axis: "2..N-1" drops the first and last cuatrimestre.
-	const [ventana, setVentana] = useState<[number, number] | null>(null);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a new segment starts on its alumnos, every one and every cuatrimestre shown
 	useEffect(() => {
 		setHidden(new Set());
-		setVentana(null);
 		setLeafTab("alumnos");
 	}, [state.carrera, state.range, state.subrange]);
 	const go = (next: AvanceState) => {
@@ -938,7 +932,10 @@ export function AvanceView({
 	// Fetched once the tab opens: the leaf alone does not pay for it.
 	const ritmo = useRitmo(state.carrera, alus, ritmoOn);
 	const ficha = useFichaRitmo(state.carrera, state.alumno);
-	const ejeXs = ritmo.rows ? ejeValues(ritmo.rows, eje) : [];
+	const { eje, ventana, controls } = useRitmoView(
+		ritmo.rows,
+		`${state.carrera}/${state.range}/${state.subrange}`,
+	);
 	const codes = shownCodes(state);
 	const comparing = codes.length > 1;
 	const find = (codigo: string) => carreras.find((c) => c.codigo === codigo);
@@ -1138,27 +1135,16 @@ export function AvanceView({
 					tree={tree}
 					comparing={comparing}
 					override={
-						ritmoOn ? (
-							<RitmoControls
-								eje={eje}
-								onEje={(e) => {
-									setEje(e);
-									setVentana(null);
-								}}
-								xs={ejeXs}
-								ventana={ventana}
-								onVentana={setVentana}
-							>
-								<AlumnosRitmo
-									alus={alus}
-									nombres={nombres}
-									hidden={hidden}
-									onChange={setHidden}
-								/>
-							</RitmoControls>
-						) : (
-							ficha.controls
-						)
+						ritmoOn
+							? controls(
+									<AlumnosRitmo
+										alus={alus}
+										nombres={nombres}
+										hidden={hidden}
+										onChange={setHidden}
+									/>,
+								)
+							: ficha.controls
 					}
 				/>
 			</Grid.Col>
