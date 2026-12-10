@@ -525,6 +525,20 @@ excepción lleva su motivo en la misma línea. `PLR2004` está apagada en tests:
 valor esperado. SonarQube Cloud informa en cada PR maintainability, complejidad y duplicación sin
 bloquear el merge.
 
+### Tipos con concepto
+
+En código de producción, todo lo que cruza una firma (parámetro, return, atributo) se tipa con el
+concepto que representa, no con su forma: `list[CuatrimestreCycle]` y no `list[tuple[int, str, int]]`,
+`dict[str, Requirement]` y no `dict[str, dict[str, int]]`. Con la forma, el lector tiene que leer el
+cuerpo para saber qué es cada posición o clave; con el concepto, la firma lo dice. Para valores
+inmutables alcanza un `NamedTuple` (sigue siendo tupla: se desempaqueta, compara y pasa a `dict` con
+`_asdict()`, y suma derivados como properties); para algo con más comportamiento, una `dataclass` o un
+modelo Pydantic. Ejemplo: `CuatrimestreCycle(numero, ciclo, orden)` en `analytika/planes.py`, con
+`label` como property.
+
+Quedan afuera los casos triviales, donde el tipo ya es el concepto (`list[uuid.UUID]`, `dict[str, int]`
+de conteos), las variables locales, y los tests y scripts de dev.
+
 ### Ramas positivas
 
 Preferir condiciones positivas sobre negaciones, especialmente en alternativas cortas donde se retorna

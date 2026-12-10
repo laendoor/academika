@@ -1,7 +1,9 @@
 import logging
 import uuid
+from collections import defaultdict
 from typing import Self
 
+from analytika.planes import PlanCourse, cuatrimestre_cycles
 from db.base import generate_uuid
 from db.models.alumno import Alumno
 from db.models.alumno_carrera import AlumnoCarrera
@@ -9,9 +11,10 @@ from db.models.carrera import Carrera
 from db.models.correlativa import Correlativa
 from db.models.cursada import Cursada
 from db.models.materia import Materia
+from db.models.plan_cuatrimestre import PlanCuatrimestre
 from db.models.plan_de_estudio import PlanDeEstudio
 from db.models.planes_materias import planes_materias
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -380,6 +383,7 @@ class GuaraniImporterService:
         planes = await self._fetch_planes()
         upserted = 0
         skipped = 0
+        courses_by_plan: dict[uuid.UUID, list[PlanCourse]] = defaultdict(list)
 
         for row in rows:
             carrera = carreras.get(row.degree_code)
@@ -401,17 +405,32 @@ class GuaraniImporterService:
                 )
                 skipped += 1
                 continue
-            link = insert(planes_materias).values(plan_id=plan.id, materia_id=materia.id, nucleo=row.nucleo)
-            # The plan's row is the only source of its núcleo, so a re-import overwrites it.
+            link = insert(planes_materias).values(
+                plan_id=plan.id, materia_id=materia.id, nucleo=row.nucleo, cuatrimestre=row.cuatrimestre
+            )
+            # The plan's row is the only source of its núcleo and cuatrimestre, so a re-import overwrites them.
             link = link.on_conflict_do_update(
-                index_elements=["plan_id", "materia_id"], set_={"nucleo": link.excluded.nucleo}
+                index_elements=["plan_id", "materia_id"],
+                set_={"nucleo": link.excluded.nucleo, "cuatrimestre": link.excluded.cuatrimestre},
             )
             await self.session.execute(link)
             await self._update_materia_from_plan(materia.id, row)
+            courses_by_plan[plan.id].append(PlanCourse(row.course_code, row.cuatrimestre, row.nucleo))
             upserted += 1
 
+        for plan_id, courses in courses_by_plan.items():
+            await self._replace_cuatrimestres(plan_id, courses)
         await self.session.commit()
         return upserted, skipped
+
+    async def _replace_cuatrimestres(self, plan_id: uuid.UUID, courses: list[PlanCourse]) -> None:
+        # Derived from the plan's rows as a whole, so a re-import rebuilds them instead of merging.
+        await self.session.execute(delete(PlanCuatrimestre).where(PlanCuatrimestre.plan_id == plan_id))
+        cuatrimestres = cuatrimestre_cycles(courses)
+        if cuatrimestres:
+            await self.session.execute(
+                insert(PlanCuatrimestre).values([{"plan_id": plan_id, **cycle._asdict()} for cycle in cuatrimestres])
+            )
 
     async def _update_materia_from_plan(self, materia_id: uuid.UUID, row: StudyPlanCourseRow) -> None:
         fields: dict[str, object] = {}

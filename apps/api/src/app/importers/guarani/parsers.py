@@ -40,7 +40,7 @@ def parse_courses(content: str) -> list[CourseRow]:
 
 def parse_study_plan_courses(content: str) -> list[StudyPlanCourseRow]:
     def _row(row: list[str]) -> StudyPlanCourseRow:
-        degree_code, plan_year_str, _cuatrimestre, nucleo_str, area_str, course_code, creditos_str, _nombre = row[:8]
+        degree_code, plan_year_str, cuatrimestre_str, nucleo_str, area_str, course_code, creditos_str, _nombre = row[:8]
         return StudyPlanCourseRow(
             degree_code=degree_code.strip(),
             plan_year=int(plan_year_str.strip()),
@@ -48,9 +48,20 @@ def parse_study_plan_courses(content: str) -> list[StudyPlanCourseRow]:
             nucleo=_normalize_nucleo(or_none(nucleo_str), or_none(area_str)),
             area=or_none(area_str),
             creditos=_parse_creditos(creditos_str),
+            cuatrimestre=_parse_cuatrimestre(cuatrimestre_str),
         )
 
     return parse_csv(content, _row)
+
+
+def _parse_cuatrimestre(value: str) -> int | None:
+    text = value.strip()
+    if not text:
+        return None
+    if is_integer(text) and (n := int(text)) > 0:
+        return n
+    logger.warning("cuatrimestre inválido '%s' — se ignora", text)
+    return None
 
 
 def _parse_creditos(value: str) -> int | None:

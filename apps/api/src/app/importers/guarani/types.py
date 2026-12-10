@@ -23,6 +23,7 @@ class StudyPlanCourseRow:
     nucleo: str | None
     area: str | None
     creditos: int | None
+    cuatrimestre: int | None = None
 
 
 @dataclass

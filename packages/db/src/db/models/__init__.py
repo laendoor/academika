@@ -13,6 +13,7 @@ from db.models.lkp_tipo_cursada import LkpTipoCursada
 from db.models.lkp_user_role import LkpUserRole
 from db.models.log_event import LogEvent
 from db.models.materia import Materia
+from db.models.plan_cuatrimestre import PlanCuatrimestre
 from db.models.plan_de_estudio import PlanDeEstudio
 from db.models.planes_materias import PlanMateria, planes_materias
 from db.models.setting import Setting
@@ -34,6 +35,7 @@ __all__ = [
     "LkpTipoCursada",
     "LkpUserRole",
     "Materia",
+    "PlanCuatrimestre",
     "PlanDeEstudio",
     "PlanMateria",
     "Setting",
