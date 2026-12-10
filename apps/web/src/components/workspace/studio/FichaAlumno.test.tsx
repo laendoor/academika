@@ -31,9 +31,23 @@ describe("FichaAlumno", () => {
 		runMetrica.mockReturnValueOnce(arya.promise);
 		runMetrica.mockResolvedValueOnce({ ok: true, data: [] });
 		const { rerender } = render(
-			<FichaAlumno dni="1" carrera="P" carreraLabel="TPI (P)" />,
+			<FichaAlumno
+				dni="1"
+				carrera="P"
+				carreraLabel="TPI (P)"
+				ritmo={null}
+				onTabChange={() => {}}
+			/>,
 		);
-		rerender(<FichaAlumno dni="2" carrera="P" carreraLabel="TPI (P)" />);
+		rerender(
+			<FichaAlumno
+				dni="2"
+				carrera="P"
+				carreraLabel="TPI (P)"
+				ritmo={null}
+				onTabChange={() => {}}
+			/>,
+		);
 		expect(
 			await screen.findByText(
 				"Este alumno no tiene plan de estudios en la carrera.",

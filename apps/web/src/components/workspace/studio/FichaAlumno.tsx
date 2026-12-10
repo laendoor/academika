@@ -23,8 +23,8 @@ export function FichaAlumno({
 	dni: string;
 	carrera: string;
 	carreraLabel: string;
-	ritmo?: ReactNode;
-	onTabChange?: (tab: string) => void;
+	ritmo: ReactNode;
+	onTabChange: (tab: string) => void;
 }) {
 	const [rows, setRows] = useState<MetricaRow[] | null>(null);
 	const [error, setError] = useState<string>();

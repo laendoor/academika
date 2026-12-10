@@ -178,13 +178,22 @@ describe("RitmoComparado y EficienciaChart", () => {
 				rows={ROWS}
 				eje="n"
 				ventana={[0, 0]}
+				order={["arya", "sansa"]}
 				hidden={new Set(["sansa"])}
 			/>,
 		);
 		expect(
 			screen.getByText("Aprobadas acumuladas contra el plan"),
 		).toBeInTheDocument();
-		rerender(<RitmoComparado rows={ROWS} eje="periodo" />);
+		rerender(
+			<RitmoComparado
+				rows={ROWS}
+				eje="periodo"
+				ventana={null}
+				order={[]}
+				hidden={new Set()}
+			/>,
+		);
 		expect(screen.getByText("Aprobadas acumuladas")).toBeInTheDocument();
 	});
 

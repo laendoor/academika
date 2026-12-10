@@ -43,6 +43,10 @@ export function EjeControl({
 	);
 }
 
+/** The rows between the window's first and last x, as indexes into the axis; all of them without one. */
+const recorte = <T,>(rows: T[], ventana: [number, number] | null) =>
+	ventana ? rows.slice(ventana[0], ventana[1] + 1) : rows;
+
 // One alumno's cursadas per cuatrimestre: aprobadas and desaprobadas stacked, eficiencia as a line over them.
 export function EficienciaChart({
 	rows,
@@ -51,7 +55,7 @@ export function EficienciaChart({
 }: {
 	rows: MetricaRow[];
 	eje: Eje;
-	ventana?: [number, number];
+	ventana: [number, number] | null;
 }) {
 	return (
 		<Stack gap="xs">
@@ -60,7 +64,7 @@ export function EficienciaChart({
 			</Text>
 			<CompositeChart
 				h={260}
-				data={ventana ? rows.slice(ventana[0], ventana[1] + 1) : rows}
+				data={recorte(rows, ventana)}
 				dataKey={eje}
 				curveType="linear"
 				gridAxis="xy"
@@ -130,7 +134,7 @@ const EFICIENCIA_SERIES: CompositeChartSeries[] = [
 ];
 
 /** Runs `ritmo` for the alumnos of one carrera; nothing while `enabled` is false. */
-export function useRitmo(carrera: string, alus: string[], enabled = true) {
+export function useRitmo(carrera: string, alus: string[], enabled: boolean) {
 	const [rows, setRows] = useState<MetricaRow[] | null>(null);
 	const [error, setError] = useState<string>();
 	const key = alus.join(",");
@@ -306,25 +310,24 @@ export function RitmoComparado({
 	rows: MetricaRow[];
 	/** The axis control lives beside the chart, in the segment's controls column. */
 	eje: Eje;
-	/** First and last x shown, as indexes into the axis; all of it by default. */
-	ventana?: [number, number];
-	/** The alumnos in the order their colors go; by default, as the rows come. */
-	order?: string[];
-	hidden?: Set<string>;
+	/** First and last x shown, as indexes into the axis; all of it when null. */
+	ventana: [number, number] | null;
+	/** The alumnos in the order their colors go. */
+	order: string[];
+	hidden: Set<string>;
 }) {
 	const { ref, width } = useElementSize();
 	const data = comparado(rows, eje);
 	// The dot under the cursor: the tooltip shows its alumno (and the plan) next to it, not the whole segment.
 	const [hover, setHover] = useState<Hovered | null>(null);
 	const nombres = new Map(rows.map((r) => [String(r.alu), String(r.nombre)]));
-	const colorOrder = order ?? [...nombres.keys()];
 	const series = [
 		...[...nombres]
-			.filter(([alu]) => !hidden?.has(alu))
+			.filter(([alu]) => !hidden.has(alu))
 			.map(([alu, nombre]) => ({
 				name: alu,
 				label: nombre,
-				color: ritmoColor(colorOrder, alu),
+				color: ritmoColor(order, alu),
 			})),
 		...(eje === "n"
 			? [
@@ -345,7 +348,7 @@ export function RitmoComparado({
 			<Box ref={ref} pr="md">
 				<LineChart
 					h={CHART_H}
-					data={ventana ? data.slice(ventana[0], ventana[1] + 1) : data}
+					data={recorte(data, ventana)}
 					dataKey={eje}
 					curveType="linear"
 					gridAxis="xy"
@@ -407,12 +410,11 @@ export function RitmoPanel({
 				Sin cursadas en esta carrera.
 			</Text>
 		);
-	const visible = ventana ?? undefined;
 	return (
 		<Stack gap="lg">
-			<RitmoComparado rows={rows} ventana={visible} {...chart} />
+			<RitmoComparado rows={rows} ventana={ventana} {...chart} />
 			{ficha && (
-				<EficienciaChart rows={rows} eje={chart.eje} ventana={visible} />
+				<EficienciaChart rows={rows} eje={chart.eje} ventana={ventana} />
 			)}
 		</Stack>
 	);
