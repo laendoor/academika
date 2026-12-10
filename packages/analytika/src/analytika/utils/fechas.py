@@ -27,6 +27,11 @@ def indice_periodo(periodo: str) -> int:
 _MES_FIN_S1_LECTIVO = 6
 
 
+def periodo_de_indice(indice: int) -> str:
+    """Inverso de `indice_periodo`."""
+    return f"{indice // 2}-S{indice % 2 + 1}"
+
+
 def periodo_lectivo(fecha: date) -> str:
     """Cuatrimestre del calendario lectivo de una fecha: ene-jun S1, jul-dic S2, del mismo año.
 

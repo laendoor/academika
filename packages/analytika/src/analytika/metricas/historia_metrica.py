@@ -11,8 +11,6 @@ from analytika.services import AlumnoService, CursadaService, PlanDeEstudioServi
 from analytika.utils.fechas import periodo_cursada
 from analytika.utils.params import param, require_param
 
-_ELECTIVE_NUCLEOS = frozenset(n for req in ELECTIVE_REQUIREMENTS.values() for n in req)
-
 
 class HistoriaMetrica(MetricaBase):
     """Historia académica de un alumno: una fila por cursada y, al final, una por materia que le falta aprobar."""
@@ -48,7 +46,6 @@ class HistoriaMetrica(MetricaBase):
         materias = await PlanDeEstudioService(session).materias([p.id for p in planes.values()])
         pendientes = []
         for codigo, plan in sorted(planes.items()):
-            requisitos = ELECTIVE_REQUIREMENTS.get((codigo, plan.anio), {})
             hechas = Counter(m.nucleo for m in materias[plan.id] if (codigo, m.codigo) in aprobadas)
             for m in materias[plan.id]:
                 if (codigo, m.codigo) in aprobadas:
@@ -64,13 +61,10 @@ class HistoriaMetrica(MetricaBase):
                     "nucleo": m.nucleo,
                 }
                 # An elective núcleo asks for N of its materias, not all: once met, its others are not pending.
-                if m.nucleo in _ELECTIVE_NUCLEOS and m.nucleo not in requisitos:
-                    # Plan outside ELECTIVE_REQUIREMENTS: its electives would read as obligatorias; skip until #190.
-                    continue
-                if m.nucleo in requisitos:
-                    faltan = requisitos[m.nucleo] - hechas[m.nucleo]
+                if m.nucleo in ELECTIVE_REQUIREMENTS:
+                    faltan = ELECTIVE_REQUIREMENTS[m.nucleo] - hechas[m.nucleo]
                     if faltan <= 0:
                         continue
-                    row |= {"faltan": faltan, "requeridas": requisitos[m.nucleo]}
+                    row |= {"faltan": faltan, "requeridas": ELECTIVE_REQUIREMENTS[m.nucleo]}
                 pendientes.append(row)
         return cursadas + pendientes

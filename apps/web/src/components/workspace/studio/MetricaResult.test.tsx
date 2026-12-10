@@ -29,6 +29,29 @@ const HISTORIA = [
 ];
 
 describe("MetricaResult · historia", () => {
+	it("la tab Ritmo aparece solo cuando quien la llama la dibuja", () => {
+		const { unmount } = render(
+			<MetricaResult
+				metricaKey="historia"
+				rows={HISTORIA}
+				inHeader={[]}
+				carreraLabels={{}}
+			/>,
+		);
+		expect(screen.queryByRole("tab", { name: "Ritmo" })).toBeNull();
+		unmount();
+		render(
+			<MetricaResult
+				metricaKey="historia"
+				rows={HISTORIA}
+				inHeader={[]}
+				carreraLabels={{}}
+				ritmo={<p>ritmo</p>}
+			/>,
+		);
+		expect(screen.getByRole("tab", { name: "Ritmo" })).toBeTruthy();
+	});
+
 	it("la cronología lista cada cuatrimestre, los vacíos incluidos, con ícono por estado", () => {
 		render(
 			<MetricaResult

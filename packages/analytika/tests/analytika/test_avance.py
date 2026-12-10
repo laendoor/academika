@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from analytika.metricas.avance_metrica import avance_por_corte
 from analytika.planes import ELECTIVE_REQUIREMENTS
 
-REQUISITOS = ELECTIVE_REQUIREMENTS[("P", 2015)]
+REQUISITOS = ELECTIVE_REQUIREMENTS
 
 
 def _materias(nucleo: str | None, area: str | None, n: int, start: int) -> list[SimpleNamespace]:

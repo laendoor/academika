@@ -18,14 +18,15 @@ import {
 	Text,
 } from "@mantine/core";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Loading } from "@/components/Loading";
 
-import {
-	type Carrera,
-	HistoriaAlumno,
-} from "@/components/workspace/studio/AvanceView";
+import type { Carrera } from "@/components/workspace/studio/AvanceView";
 import { CarrerasSelect } from "@/components/workspace/studio/CarrerasSelect";
+import {
+	FichaAlumno,
+	useFichaRitmo,
+} from "@/components/workspace/studio/FichaAlumno";
 import { FiltrosResumen } from "@/components/workspace/studio/FiltrosResumen";
 import { periodoIndex } from "@/components/workspace/studio/HistoriaCharts";
 import {
@@ -291,6 +292,7 @@ function Controls({
 	rango,
 	referencia,
 	loading,
+	override,
 }: {
 	state: DesercionState;
 	onChange: (state: DesercionState) => void;
@@ -299,41 +301,50 @@ function Controls({
 	rango: [number, number];
 	referencia: string | null;
 	loading: boolean;
+	/** Takes the place of the controls below the summary when the level on screen has its own (DESIGN.md). */
+	override?: ReactNode;
 }) {
 	const codes = state.carreras;
 	const comparing = codes.length > 1;
 	const { sigla, nameOf } = carreraNames(carreras);
 	// anios comes sorted from the parent.
 	const [minAnio, maxAnio] = [anios[0], anios.at(-1)];
+	const resumen = codes.length > 0 && (
+		<FiltrosResumen
+			filtros={[
+				{
+					label: comparing ? "Carreras" : "Carrera",
+					value: codes.map(nameOf).join("; "),
+				},
+				{
+					label: "Cohortes",
+					value: rango[0] === rango[1] ? rango[0] : `${rango[0]} a ${rango[1]}`,
+				},
+				{
+					label: "Desertor",
+					value: `${state.n} o más cuatrimestres sin cursar`,
+				},
+				...(referencia
+					? [
+							{
+								label: "Contado hasta",
+								value: `${referencia}${comparing ? ` (${sigla(codes[0])})` : ""}`,
+							},
+						]
+					: []),
+			]}
+		/>
+	);
+	if (override)
+		return (
+			<Stack gap="sm">
+				{resumen}
+				{override}
+			</Stack>
+		);
 	return (
 		<Stack gap="sm">
-			{codes.length > 0 && (
-				<FiltrosResumen
-					filtros={[
-						{
-							label: comparing ? "Carreras" : "Carrera",
-							value: codes.map(nameOf).join("; "),
-						},
-						{
-							label: "Cohortes",
-							value:
-								rango[0] === rango[1] ? rango[0] : `${rango[0]} a ${rango[1]}`,
-						},
-						{
-							label: "Desertor",
-							value: `${state.n} o más cuatrimestres sin cursar`,
-						},
-						...(referencia
-							? [
-									{
-										label: "Contado hasta",
-										value: `${referencia}${comparing ? ` (${sigla(codes[0])})` : ""}`,
-									},
-								]
-							: []),
-					]}
-				/>
-			)}
+			{resumen}
 			<CarrerasSelect
 				value={codes}
 				onChange={(carreras) =>
@@ -422,6 +433,7 @@ export function DesercionView({
 		},
 	];
 	const drilled = state.carrera || codes[0];
+	const ficha = useFichaRitmo(drilled ?? "", state.alumno);
 	if (state.cohorte)
 		crumbs.push({
 			label: [comparing ? sigla(drilled) : "", `Cohorte ${state.cohorte}`]
@@ -540,10 +552,12 @@ export function DesercionView({
 		if (codes.some((c) => !results[c])) return <Loading label="Calculando…" />;
 		if (state.alumno)
 			return (
-				<HistoriaAlumno
+				<FichaAlumno
 					dni={state.alumno}
 					carrera={drilled}
 					carreraLabel={nameOf(drilled)}
+					ritmo={ficha.ritmo}
+					onTabChange={ficha.onTabChange}
 				/>
 			);
 		if (state.cohorte)
@@ -652,6 +666,7 @@ export function DesercionView({
 					rango={rango}
 					referencia={referencia}
 					loading={loading}
+					override={ficha.controls}
 				/>
 			</Grid.Col>
 		</Grid>

@@ -9,7 +9,7 @@ from analytika.metricas.avance_metrica import avance_por_corte
 from analytika.notas import APROBADAS, clasificar_nota
 from analytika.planes import ELECTIVE_REQUIREMENTS
 from analytika.services import AlumnoService, CarreraService, CursadaService, PlanDeEstudioService
-from analytika.utils.fechas import indice_periodo, periodo_cursada, periodo_lectivo
+from analytika.utils.fechas import indice_periodo, periodo_cursada, periodo_de_indice, periodo_lectivo
 from analytika.utils.numeros import porcentaje
 from analytika.utils.params import param, require_param
 
@@ -19,10 +19,6 @@ MIN_INACTIVOS = 2
 # Past five cuatrimestres (2.5 years) the risk band swallows almost every slow alumno.
 N_MAX = 5
 _ESTADOS = ("desertor", "riesgo")
-
-
-def periodo_de_indice(indice: int) -> str:
-    return f"{indice // 2}-S{indice % 2 + 1}"
 
 
 def inactividad(activos: set[int], referencia: int, ingreso: int | None) -> int | None:
@@ -108,8 +104,7 @@ class DesercionMetrica(MetricaBase):
         filas = []
         for alumno in poblacion:
             plan_materias = materias[alumno.plan_id]
-            requisitos = ELECTIVE_REQUIREMENTS.get((codigo, alumno.plan_anio), {})
-            if plan_completo(plan_materias, aprobadas[alumno.id], requisitos):
+            if plan_completo(plan_materias, aprobadas[alumno.id], ELECTIVE_REQUIREMENTS):
                 continue
             anio_ingreso = str(alumno.fecha_ingreso.year) if alumno.fecha_ingreso else "sin ingreso"
             ingreso = indice_periodo(periodo_lectivo(alumno.fecha_ingreso)) if alumno.fecha_ingreso else None

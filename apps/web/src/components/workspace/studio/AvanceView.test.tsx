@@ -211,6 +211,55 @@ describe("AvanceView", () => {
 		expect(runAvance).toHaveBeenCalledTimes(1);
 	});
 
+	it("la tab Ritmo del segmento pone eje, rango y alumnos en la columna de controles", async () => {
+		runMetrica.mockResolvedValue({
+			ok: true,
+			data: [1, 2].map((n) => ({
+				alu: "12001",
+				nombre: "Snow, Jon",
+				n,
+				periodo: `2023-S${n}`,
+				acumuladas: n * 3,
+				esperadas: n * 4,
+			})),
+		});
+		render(
+			<Harness
+				initial={{
+					...AVANCE_INITIAL,
+					carrera: "W",
+					range: "70-100",
+					subrange: "80-90",
+				}}
+			/>,
+		);
+		fireEvent.click(await screen.findByRole("tab", { name: "Ritmo" }));
+		await waitFor(() =>
+			expect(runMetrica).toHaveBeenCalledWith("ritmo", {
+				carrera: "W",
+				alu: "12001",
+			}),
+		);
+		expect(
+			await screen.findByText("Alumnos en el gráfico (1/1)"),
+		).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("checkbox", { name: "Snow, Jon" }));
+		expect(screen.getByText("Alumnos en el gráfico (0/1)")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("checkbox", { name: "Snow, Jon" }));
+		expect(screen.getByText("Alumnos en el gráfico (1/1)")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Todos" }));
+		expect(screen.getByText("Alumnos en el gráfico (1/1)")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Ninguno" }));
+		expect(screen.getByText("Alumnos en el gráfico (0/1)")).toBeInTheDocument();
+		expect(screen.getByText("Cuatrimestres: 1–2")).toBeInTheDocument();
+		fireEvent.click(screen.getByText("Calendario"));
+		expect(
+			await screen.findByText("Cuatrimestres: 2023-S1–2023-S2"),
+		).toBeInTheDocument();
+		// The cascade's controls give way to the chart's: no carrera select on this tab.
+		expect(screen.queryByText("Subrango")).not.toBeInTheDocument();
+	});
+
 	it("un estado recuperado con alumno vuelve a su historia, con su nombre en la miga", async () => {
 		runMetrica.mockResolvedValue({ ok: true, data: [] });
 		render(

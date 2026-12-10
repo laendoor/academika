@@ -126,6 +126,12 @@ texto (carreras con su nombre completo, rangos, parámetros). Ese resumen dice d
 números, así que el resultado no repite un título: las migas aparecen recién cuando hay un nivel
 al que volver. Mientras algo carga, el lugar del resultado lo ocupa `Loading`, centrado.
 
+Los controles de un chart (eje, rango visible, qué series mostrar) también van en la columna de
+la derecha, nunca arriba del chart: cuando un nivel tiene los suyos, reemplazan a los de la
+cascada que ahí estarían deshabilitados. El chart queda con todo el ancho, y el lector encuentra
+qué puede cambiar siempre en el mismo lugar. Así lo hacen la tab Ritmo del segmento de Avance y
+la de la ficha del alumno.
+
 ## Logo
 
 El isotipo es un histograma de 5 barras en `red.7` (Pantone 187). Las barras suben en

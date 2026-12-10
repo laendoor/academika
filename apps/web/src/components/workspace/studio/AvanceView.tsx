@@ -7,6 +7,7 @@ import {
 	Breadcrumbs,
 	Button,
 	Center,
+	Checkbox,
 	Grid,
 	Group,
 	LoadingOverlay,
@@ -15,6 +16,7 @@ import {
 	SegmentedControl,
 	Select,
 	Stack,
+	Tabs,
 	Text,
 	Tooltip,
 } from "@mantine/core";
@@ -29,16 +31,25 @@ import {
 } from "@/components/workspace/studio/AvanceCharts";
 import { CarrerasSelect } from "@/components/workspace/studio/CarrerasSelect";
 import {
+	FichaAlumno,
+	useFichaRitmo,
+} from "@/components/workspace/studio/FichaAlumno";
+import {
 	type Filtro,
 	FiltrosResumen,
 } from "@/components/workspace/studio/FiltrosResumen";
-import { MetricaResult } from "@/components/workspace/studio/MetricaResult";
+import {
+	MAX_RITMO,
+	RitmoPanel,
+	ritmoColor,
+	useRitmo,
+	useRitmoView,
+} from "@/components/workspace/studio/RitmoCharts";
 import {
 	type AvanceGroup,
 	type AvanceResult,
 	type MetricaRow,
 	runAvance,
-	runMetrica,
 } from "@/lib/api/analytics";
 
 /** What the view is looking at: the controls and the drill-down level are the same state (D5). */
@@ -651,46 +662,61 @@ function useAvanceResults(full: AvanceState) {
 	return { results, error, loading };
 }
 
-// The last level: one alumno's cursadas in the carrera of the drill-down, as the historia card showed them.
-export function HistoriaAlumno({
-	dni,
-	carrera,
-	carreraLabel,
+// Which alumnos of the segment the Ritmo chart draws, each with its line's color.
+function AlumnosRitmo({
+	alus,
+	nombres,
+	hidden,
+	onChange,
 }: {
-	dni: string;
-	carrera: string;
-	carreraLabel: string;
+	alus: string[];
+	nombres: Map<string, string>;
+	hidden: Set<string>;
+	onChange: (hidden: Set<string>) => void;
 }) {
-	const [rows, setRows] = useState<MetricaRow[] | null>(null);
-	const [error, setError] = useState<string>();
-	useEffect(() => {
-		let current = true;
-		setRows(null);
-		setError(undefined);
-		void runMetrica("historia", { alu: dni, carrera }).then((r) => {
-			if (!current) return;
-			if (r.ok) setRows(r.data);
-			else setError(r.error);
-		});
-		return () => {
-			current = false;
-		};
-	}, [dni, carrera]);
-	if (error) return <Alert color="red">{error}</Alert>;
-	if (!rows) return <Loading label="Calculando…" />;
-	if (!rows.length)
-		return (
-			<Text size="sm" c="dimmed">
-				Este alumno no tiene plan de estudios en la carrera.
-			</Text>
-		);
+	const toggle = (alu: string) => {
+		const next = new Set(hidden);
+		if (!next.delete(alu)) next.add(alu);
+		onChange(next);
+	};
 	return (
-		<MetricaResult
-			metricaKey="historia"
-			rows={rows}
-			inHeader={["carrera"]}
-			carreraLabels={{ [carrera]: carreraLabel }}
-		/>
+		<Stack gap="xs">
+			<Group justify="space-between">
+				<Text size="sm" fw={500}>
+					Alumnos en el gráfico ({alus.length - hidden.size}/{alus.length})
+				</Text>
+				<Group gap={4}>
+					<Button
+						size="compact-xs"
+						variant="subtle"
+						onClick={() => onChange(new Set())}
+					>
+						Todos
+					</Button>
+					<Button
+						size="compact-xs"
+						variant="subtle"
+						onClick={() => onChange(new Set(alus))}
+					>
+						Ninguno
+					</Button>
+				</Group>
+			</Group>
+			<ScrollArea.Autosize mah="50vh">
+				<Stack gap={6}>
+					{alus.map((alu) => (
+						<Checkbox
+							key={alu}
+							size="xs"
+							checked={!hidden.has(alu)}
+							onChange={() => toggle(alu)}
+							color={ritmoColor(alus, alu)}
+							label={nombres.get(alu) ?? alu}
+						/>
+					))}
+				</Stack>
+			</ScrollArea.Autosize>
+		</Stack>
 	);
 }
 
@@ -704,6 +730,7 @@ function Controls({
 	carreras,
 	tree,
 	comparing,
+	override,
 }: {
 	filtros: Filtro[];
 	state: AvanceState;
@@ -711,6 +738,8 @@ function Controls({
 	carreras: Carrera[];
 	tree: AvanceGroup[];
 	comparing: boolean;
+	/** Takes the place of the cascade when the level on screen has its own controls. */
+	override?: ReactNode;
 }) {
 	const set = (level: (typeof LEVELS)[number], value: string) =>
 		onChange(withLevel(state, level, value));
@@ -720,6 +749,32 @@ function Controls({
 	const ofRange = ofGroup?.ranges.find((r) => r.range === state.range);
 	const chosen = chosenLevels(state);
 	const drilled = Boolean(state.range);
+	const chips = chosen.length > 0 && (
+		<Group gap="xs">
+			{/* Mantine's Pill hides its remove button from keyboard and screen readers: a Button keeps it reachable. */}
+			{chosen.map((c) => (
+				<Button
+					key={c.level}
+					size="compact-sm"
+					variant="light"
+					rightSection={<X size={14} />}
+					onClick={() => set(c.level, "")}
+					aria-label={`Quitar ${c.label}`}
+				>
+					{c.label}
+				</Button>
+			))}
+		</Group>
+	);
+	// An override only exists down a drill-down, where a carrera is always chosen: filtros is never empty.
+	if (override)
+		return (
+			<Stack gap="sm">
+				<FiltrosResumen filtros={filtros} />
+				{override}
+				{chips}
+			</Stack>
+		);
 	return (
 		<Stack gap="sm">
 			{filtros.length > 0 && <FiltrosResumen filtros={filtros} />}
@@ -754,7 +809,11 @@ function Controls({
 							label: "Núcleo",
 							disabled: comparing || drilled,
 						},
-						{ value: "area", label: "Área", disabled: comparing || drilled },
+						{
+							value: "area",
+							label: "Área",
+							disabled: comparing || drilled,
+						},
 					]}
 				/>
 			</Stack>
@@ -804,23 +863,7 @@ function Controls({
 				onChange={(v) => set("subrange", v ?? "")}
 				clearable
 			/>
-			{chosen.length > 0 && (
-				<Group gap="xs">
-					{/* Mantine's Pill hides its remove button from keyboard and screen readers: a Button keeps it reachable. */}
-					{chosen.map((c) => (
-						<Button
-							key={c.level}
-							size="compact-sm"
-							variant="light"
-							rightSection={<X size={14} />}
-							onClick={() => set(c.level, "")}
-							aria-label={`Quitar ${c.label}`}
-						>
-							{c.label}
-						</Button>
-					))}
-				</Group>
-			)}
+			{chips}
 		</Stack>
 	);
 }
@@ -866,12 +909,33 @@ export function AvanceView({
 	// The states the user came through: a click on a grouped pyramid sets group and range at once, so the
 	// arrow goes back to where the user was, not one crumb up.
 	const [history, setHistory] = useState<AvanceState[]>([]);
+	// The segment leaf's tab and the alumnos its Ritmo chart leaves out: the list to pick them lives in the right column.
+	const [leafTab, setLeafTab] = useState<string | null>("alumnos");
+	const [hidden, setHidden] = useState<Set<string>>(new Set());
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a new segment starts on its alumnos, every one and every cuatrimestre shown
+	useEffect(() => {
+		setHidden(new Set());
+		setLeafTab("alumnos");
+	}, [state.carrera, state.range, state.subrange]);
 	const go = (next: AvanceState) => {
 		setHistory((h) => [...h, state]);
 		onChange(next);
 	};
 
 	const result = results?.[state.carrera] ?? null;
+	const nombres = new Map(
+		(result?.alumnos ?? []).map((r) => [String(r.alu), String(r.nombre)]),
+	);
+	const alus = [...nombres.keys()];
+	const ritmoOn =
+		Boolean(state.subrange) && !state.alumno && leafTab === "ritmo";
+	// Fetched once the tab opens: the leaf alone does not pay for it.
+	const ritmo = useRitmo(state.carrera, alus, ritmoOn);
+	const ficha = useFichaRitmo(state.carrera, state.alumno);
+	const { eje, ventana, controls } = useRitmoView(
+		ritmo.rows,
+		`${state.carrera}/${state.range}/${state.subrange}`,
+	);
 	const codes = shownCodes(state);
 	const comparing = codes.length > 1;
 	const find = (codigo: string) => carreras.find((c) => c.codigo === codigo);
@@ -983,10 +1047,12 @@ export function AvanceView({
 			return (
 				<Stack gap="md">
 					{nav}
-					<HistoriaAlumno
+					<FichaAlumno
 						dni={state.alumno}
 						carrera={state.carrera}
 						carreraLabel={nameOf(state.carrera)}
+						onTabChange={ficha.onTabChange}
+						ritmo={ficha.ritmo}
 					/>
 				</Stack>
 			);
@@ -994,15 +1060,42 @@ export function AvanceView({
 			return (
 				<Stack gap="md">
 					{nav}
-					<Leaf
-						rows={result.alumnos}
-						field={state.group_by || "nucleo"}
-						state={state}
-						segmentColor={segmentColor(ofGroup, state)}
-						onPick={(alumno, alumno_nombre) =>
-							go({ ...state, alumno, alumno_nombre })
-						}
-					/>
+					<Tabs value={leafTab} onChange={setLeafTab} keepMounted={false}>
+						<Tabs.List>
+							<Tabs.Tab value="alumnos">Alumnos</Tabs.Tab>
+							<Tabs.Tab
+								value="ritmo"
+								disabled={!alus.length || alus.length > MAX_RITMO}
+								title={
+									alus.length > MAX_RITMO
+										? `Hasta ${MAX_RITMO} alumnos: elegí un segmento más chico`
+										: undefined
+								}
+							>
+								Ritmo
+							</Tabs.Tab>
+						</Tabs.List>
+						<Tabs.Panel value="alumnos" pt="sm">
+							<Leaf
+								rows={result.alumnos}
+								field={state.group_by || "nucleo"}
+								state={state}
+								segmentColor={segmentColor(ofGroup, state)}
+								onPick={(alumno, alumno_nombre) =>
+									go({ ...state, alumno, alumno_nombre })
+								}
+							/>
+						</Tabs.Panel>
+						<Tabs.Panel value="ritmo" pt="sm">
+							<RitmoPanel
+								{...ritmo}
+								eje={eje}
+								ventana={ventana}
+								order={alus}
+								hidden={hidden}
+							/>
+						</Tabs.Panel>
+					</Tabs>
 				</Stack>
 			);
 		return (
@@ -1041,6 +1134,18 @@ export function AvanceView({
 					carreras={carreras}
 					tree={tree}
 					comparing={comparing}
+					override={
+						ritmoOn
+							? controls(
+									<AlumnosRitmo
+										alus={alus}
+										nombres={nombres}
+										hidden={hidden}
+										onChange={setHidden}
+									/>,
+								)
+							: ficha.controls
+					}
 				/>
 			</Grid.Col>
 		</Grid>

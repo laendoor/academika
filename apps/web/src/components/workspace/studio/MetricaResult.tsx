@@ -25,6 +25,7 @@ import {
 	periodoIndex,
 	periodoName,
 } from "@/components/workspace/studio/HistoriaCharts";
+
 import type { MetricaRow } from "@/lib/api/analytics";
 
 interface MetricaResultProps {
@@ -34,6 +35,10 @@ interface MetricaResultProps {
 	inHeader: string[];
 	/** Carrera codigo → "Nombre (codigo)", for the views that title by carrera. */
 	carreraLabels: Record<string, string>;
+	/** A historia's "Ritmo" tab, drawn by whoever knows the alumno and owns its controls. */
+	ritmo?: ReactNode;
+	/** The tab on screen, for a caller whose controls depend on it. */
+	onTabChange?: (tab: string) => void;
 }
 
 export function MetricaResult({
@@ -41,6 +46,8 @@ export function MetricaResult({
 	rows,
 	inHeader,
 	carreraLabels,
+	ritmo,
+	onTabChange,
 }: MetricaResultProps) {
 	const views: [string, ReactNode][] =
 		metricaKey === "historia"
@@ -77,10 +84,15 @@ export function MetricaResult({
 							<DataTable key="t" rows={rows} head={columns(rows, inHeader)} />,
 						],
 					];
+	if (metricaKey === "historia" && ritmo) views.push(["Ritmo", ritmo]);
 	// A single view needs no tab bar.
 	if (views.length === 1) return views[0][1];
 	return (
-		<Tabs defaultValue={views[0][0]} keepMounted={false}>
+		<Tabs
+			defaultValue={views[0][0]}
+			keepMounted={false}
+			onChange={(tab) => tab && onTabChange?.(tab)}
+		>
 			<Tabs.List>
 				{views.map(([name]) => (
 					<Tabs.Tab key={name} value={name}>

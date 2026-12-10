@@ -8,9 +8,10 @@ from db.base import generate_uuid
 from db.models.alumno import Alumno
 from db.models.alumno_carrera import AlumnoCarrera
 from db.models.carrera import Carrera
+from db.models.cursada import Cursada
 from db.models.materia import Materia
 from db.models.plan_de_estudio import PlanDeEstudio
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.importers.guarani.parsers import parse_courses, parse_study_plan_courses
@@ -229,3 +230,36 @@ async def test_desercion_n_invalido(db_session: AsyncSession) -> None:
         await _run(db_session, "desercion", carrera="P", estado="egresado")
     with pytest.raises(MetricaNotFoundError):
         await _run(db_session, "desercion", carrera="Winterfell")
+
+
+async def test_ritmo(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+
+    serie = await _run(db_session, "ritmo", carrera="P", alu="35120001")
+    historia = [r for r in await _run(db_session, "historia", alu="35120001", carrera="P") if r["periodo"]]
+    # Contiguous from the first cuatrimestre to the carrera's last imported one, gaps included.
+    assert [r["n"] for r in serie] == list(range(1, len(serie) + 1))
+    assert serie[0]["periodo"] == min(r["periodo"] for r in historia)
+    assert serie[-1]["periodo"] == (await _run(db_session, "desercion", carrera="P"))["referencia"]
+    # Every aprobada of the historia is in the series once, and acumuladas adds them up.
+    aprobadas = sum(r["estado"] in {"aprobado", "promocionado", "equivalencia"} for r in historia)
+    assert sum(r["aprobadas"] for r in serie) == serie[-1]["acumuladas"] == aprobadas
+    esperadas = [r["esperadas"] for r in serie]
+    assert all(e is not None for e in esperadas) and esperadas == sorted(esperadas)
+
+    todas = await _run(db_session, "ritmo", carrera="P", alu="35120001,37450023")
+    assert {r["alu"] for r in todas} == {"35120001", "37450023"}
+    with pytest.raises(MetricaNotFoundError, match="no encontrado"):
+        await _run(db_session, "ritmo", carrera="P", alu="00000000")
+    with pytest.raises(MetricaParamError):
+        await _run(db_session, "ritmo", carrera="P")
+    with pytest.raises(MetricaNotFoundError, match="carrera no encontrada"):
+        await _run(db_session, "ritmo", carrera="Winterfell", alu="35120001")
+
+
+async def test_ritmo_sin_cursadas_importadas(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+    # Alumnos and planes imported, cursadas not yet: an empty series, not an error.
+    await db_session.execute(delete(Cursada))
+    await db_session.commit()
+    assert await _run(db_session, "ritmo", carrera="P", alu="35120001") == []

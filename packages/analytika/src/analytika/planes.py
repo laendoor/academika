@@ -1,13 +1,9 @@
 from collections import Counter, defaultdict
 from typing import NamedTuple
 
-# Electives each plan asks for, by núcleo (D11 de #186). Guaraní does not export it: fixed here until #190.
-_TPI_LI_ELECTIVES = {"complementario": 3, "taller": 1}
-ELECTIVE_REQUIREMENTS: dict[tuple[str, int], dict[str, int]] = {
-    ("P", 2015): _TPI_LI_ELECTIVES,
-    ("W", 2015): _TPI_LI_ELECTIVES,
-    ("W", 2019): _TPI_LI_ELECTIVES,
-}
+# Electives a plan asks for, by núcleo (D11 de #186). Guaraní does not export it: one rule for every plan
+# until a plan shows otherwise (D1 de #97), editable once #190 lands.
+ELECTIVE_REQUIREMENTS: dict[str, int] = {"complementario": 3, "taller": 1}
 
 # Cycles a cuatrimestre can be labelled with, in curriculum order: ties go to the earlier one.
 _CYCLES = ("introductorio", "basico", "avanzado")

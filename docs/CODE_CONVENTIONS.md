@@ -87,14 +87,15 @@ por `register_metricas()` al importar `analytika`. `clika` las lista y ejecuta s
   `carreras`, `estado_academico`, `planes`) y cada cliente lo mapea a su búsqueda; un test falla si una métrica
   registrada no declara su metadata o usa un `source` desconocido.
 - Un param `multiple` llega unido por comas (`carrera=P,W`); `max_values` lo topea, y la
-  métrica lo valida con `param_list`. Las que comparan alumnos o carreras usan `MAX_COMPARADOS` (5).
+  métrica lo valida con `param_list`. Las que comparan alumnos o carreras usan `MAX_COMPARADOS` (5);
+  `ritmo` topea en `MAX_ALUMNOS` (500) porque recibe todos los alumnos de un segmento de Avance.
 
 - Las queries que tocan la DB viven en `analytika/services/` (una clase con la sesión en el
   constructor, igual que los services de la API); las métricas solo orquestan.
 - La clasificación de notas vive en `analytika/notas.py`: `clasificar_nota()` (6-10 promocionado, 4-5
   aprobado, `A` equivalencia, `D` y 1-3 desaprobado, `PA` y sin nota pendiente).
-- Lo que cada plan pide y Guaraní no exporta (optativas y talleres requeridos) vive en
-  `analytika/planes.py` hasta #190.
+- Lo que los planes piden y Guaraní no exporta (optativas y talleres requeridos) vive en
+  `analytika/planes.py` hasta #190: una sola regla para todos los planes mientras ninguno muestre otra.
 - Los períodos (`"2016-S1"`) salen de `analytika/utils/fechas.py`: `periodo_cursada()` toma el año y el
   cuatrimestre de Guaraní, nunca `fecha_inscripcion`, que cae antes de que la cursada empiece;
   `periodo_lectivo()` convierte fechas de trámites como el ingreso (ene-jun S1, jul-dic S2).

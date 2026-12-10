@@ -98,7 +98,7 @@ class Plan:
 
     @property
     def electivas(self) -> dict[str, int]:
-        return ELECTIVE_REQUIREMENTS.get((self.carrera, self.anio), {})
+        return ELECTIVE_REQUIREMENTS
 
 
 def load_planes() -> dict[tuple[str, int], Plan]:
