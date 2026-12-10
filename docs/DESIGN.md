@@ -126,9 +126,35 @@ texto (carreras con su nombre completo, rangos, parámetros). Ese resumen dice d
 números, así que el resultado no repite un título: las migas aparecen recién cuando hay un nivel
 al que volver. Mientras algo carga, el lugar del resultado lo ocupa `Loading`, centrado.
 
+## Logo
+
+El isotipo es un histograma de 5 barras en `red.7` (Pantone 187). Las barras suben en
+escalones hacia el centro y la central está cortada a media altura, así que la silueta se
+lee como una A.
+
+- `LogoLockup` (`apps/web/src/components/Logo.tsx`) junta las barras con la palabra
+  "Académika" en una serif dibujada como contornos, en `dark.5`. Va en `SiteHeaderBar`.
+  Tiene `role="img"` y el nombre como `aria-label`, porque reemplaza al texto.
+- `Logo` es solo el isotipo, decorativo. Va en `AuthHeader`, arriba del título, así que
+  aparece en el login y en el resto de las pantallas de auth. En el login, el título es
+  `Wordmark`: la palabra sola, con la tipografía y el color del lockup.
+- `apps/web/src/app/icon.svg` es el favicon: las 5 barras con más separación y un corte
+  central más ancho que en el isotipo, para que las rendijas se vean a 16 px. Usa el mismo
+  color que el resto del logo, el 187, pero escrito como hex (`#B01C2E`) y no por nombre:
+  el browser carga el favicon por fuera de la app y no tiene acceso al `theme`. Si cambia
+  `red.7`, hay que cambiar el hex a mano. El nombre del archivo lo exige Next: App Router
+  toma `src/app/icon.svg` como favicon.
+- Los originales para usar fuera de la app (documentos, presentaciones) están en
+  `proyecto-finisterre/assets/logo/` (`academika-lockup.svg` y `academika-isotipo.svg`). La
+  misma geometría vive ahí, en `Logo.tsx` y, simplificada, en el favicon, así que un cambio
+  de diseño o de color se propaga a mano.
+- El research de herramientas y de conceptos está en
+  `proyecto-finisterre/investigacion/logo-herramientas.md`.
+
 ## Reglas
 
 - Ningún color con hex fuera del `theme`: en una pantalla se usa por nombre
   (`c="red"`, `bg="gray.1"`).
 - El logo ([#82](https://github.com/laendoor/academika/issues/82)) hereda esta paleta:
-  no se agrega un color fuera de acá.
+  no se agrega un color fuera de acá. El favicon escribe el 187 como hex porque no ve el
+  `theme` (ver [Logo](#logo)).
