@@ -118,6 +118,6 @@ function withRefreshedToken(
 export const config = {
 	matcher: [
 		// Public auth endpoints stay out: they run without a session by design.
-		"/((?!api/auth/login|api/auth/register|api/auth/forgot-password|api/auth/reset-password|api/auth/signout|_next/static|_next/image|.*\\.png$|.*\\.svg$|favicon\\.ico).*)",
+		"/((?!api/auth/login|api/auth/register|api/auth/forgot-password|api/auth/reset-password|api/auth/signout|_next/static|_next/image|.*\\.png$|.*\\.svg$).*)",
 	],
 };
