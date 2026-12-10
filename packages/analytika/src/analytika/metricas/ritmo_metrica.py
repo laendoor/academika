@@ -57,7 +57,7 @@ def serie_ritmo(cursadas: list[tuple[int, str]], fin: int, esperadas: list[int])
 def egreso(aprobadas: list[tuple[int, Any]], materias: list[Any]) -> int | None:
     """Index of the cuatrimestre whose `aprobadas`, `(periodo index, materia_id)`, complete the plan; None if none."""
     hechas: set[Any] = set()
-    for indice, materia_id in sorted(aprobadas, key=lambda a: a[0]):
+    for indice, materia_id in sorted(aprobadas):
         hechas.add(materia_id)
         if plan_completo(materias, hechas, ELECTIVE_REQUIREMENTS):
             return indice
@@ -88,7 +88,8 @@ class RitmoMetrica(MetricaBase):
         # ponytail: loads the whole carrera's population to pick a few; a dni filter in the query if it gets slow.
         alumnos = [a for a in await AlumnoService(session).poblacion(carrera.id) if a.dni in dnis]
         if not alumnos:
-            raise MetricaNotFoundError(f"alumno no encontrado en {codigo}: {', '.join(sorted(dnis))}")
+            pedidos = next(iter(dnis)) if len(dnis) == 1 else f"ninguno de los {len(dnis)} DNI pedidos"
+            raise MetricaNotFoundError(f"alumno no encontrado en {codigo}: {pedidos}")
 
         cursadas = CursadaService(session)
         # Per carrera, like Deserción (D1 of #52): the series ends at the carrera's last imported cuatrimestre.
