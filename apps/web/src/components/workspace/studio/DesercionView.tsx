@@ -309,101 +309,104 @@ function Controls({
 	const { sigla, nameOf } = carreraNames(carreras);
 	// anios comes sorted from the parent.
 	const [minAnio, maxAnio] = [anios[0], anios.at(-1)];
+	const resumen = codes.length > 0 && (
+		<FiltrosResumen
+			filtros={[
+				{
+					label: comparing ? "Carreras" : "Carrera",
+					value: codes.map(nameOf).join("; "),
+				},
+				{
+					label: "Cohortes",
+					value: rango[0] === rango[1] ? rango[0] : `${rango[0]} a ${rango[1]}`,
+				},
+				{
+					label: "Desertor",
+					value: `${state.n} o más cuatrimestres sin cursar`,
+				},
+				...(referencia
+					? [
+							{
+								label: "Contado hasta",
+								value: `${referencia}${comparing ? ` (${sigla(codes[0])})` : ""}`,
+							},
+						]
+					: []),
+			]}
+		/>
+	);
+	if (override)
+		return (
+			<Stack gap="sm">
+				{resumen}
+				{override}
+			</Stack>
+		);
 	return (
 		<Stack gap="sm">
-			{codes.length > 0 && (
-				<FiltrosResumen
-					filtros={[
-						{
-							label: comparing ? "Carreras" : "Carrera",
-							value: codes.map(nameOf).join("; "),
-						},
-						{
-							label: "Cohortes",
-							value:
-								rango[0] === rango[1] ? rango[0] : `${rango[0]} a ${rango[1]}`,
-						},
-						{
-							label: "Desertor",
-							value: `${state.n} o más cuatrimestres sin cursar`,
-						},
-						...(referencia
-							? [
-									{
-										label: "Contado hasta",
-										value: `${referencia}${comparing ? ` (${sigla(codes[0])})` : ""}`,
-									},
-								]
-							: []),
-					]}
+			{resumen}
+			<CarrerasSelect
+				value={codes}
+				onChange={(carreras) =>
+					onChange({ ...level0(state), carreras, rango: null })
+				}
+				carreras={carreras}
+				disabled={Boolean(state.cohorte)}
+			/>
+			<Stack gap={4}>
+				<Text size="sm" fw={500}>
+					Cuatrimestres sin cursar para desertor (N)
+				</Text>
+				<Slider
+					aria-label="Cuatrimestres sin cursar para desertor"
+					min={2}
+					max={N_MAX}
+					step={1}
+					value={state.n}
+					onChange={(n) => onChange({ ...state, n })}
+					size="md"
+					px="md"
+					marks={Array.from({ length: N_MAX - 1 }, (_, i) => ({
+						value: i + 2,
+						label: String(i + 2),
+					}))}
+					mb="md"
 				/>
-			)}
-			{override ?? (
-				<>
-					<CarrerasSelect
-						value={codes}
-						onChange={(carreras) =>
-							onChange({ ...level0(state), carreras, rango: null })
-						}
-						carreras={carreras}
-						disabled={Boolean(state.cohorte)}
-					/>
-					<Stack gap={4}>
-						<Text size="sm" fw={500}>
-							Cuatrimestres sin cursar para desertor (N)
-						</Text>
-						<Slider
-							aria-label="Cuatrimestres sin cursar para desertor"
-							min={2}
-							max={N_MAX}
-							step={1}
-							value={state.n}
-							onChange={(n) => onChange({ ...state, n })}
-							size="md"
-							px="md"
-							marks={Array.from({ length: N_MAX - 1 }, (_, i) => ({
-								value: i + 2,
-								label: String(i + 2),
-							}))}
-							mb="md"
-						/>
-					</Stack>
-					{anios.length > 1 && (
-						<Stack gap={4}>
-							<Text size="sm" fw={500}>
-								Cohortes
-							</Text>
-							<RangeSlider
-								aria-label="Cohortes"
-								min={minAnio}
-								max={maxAnio}
-								step={1}
-								minRange={0}
-								value={rango}
-								onChange={(v) => onChange({ ...level0(state), rango: v })}
-								size="md"
-								px="md"
-								// A dot per year, like N's; only the ends are labeled or they overlap.
-								marks={anios.map((a) => ({
-									value: a,
-									label: a === minAnio || a === maxAnio ? String(a) : undefined,
-								}))}
-								disabled={Boolean(state.cohorte)}
-								mb="lg"
-							/>
-						</Stack>
-					)}
-					<Text size="xs" c="dimmed">
-						{state.n === 2
-							? "Con N = 2 no hay franja de riesgo: 2 cuatrimestres sin cursar ya es deserción."
-							: state.n === 3
-								? "En riesgo: 2 cuatrimestres sin cursar."
-								: `En riesgo: entre 2 y ${state.n - 1} cuatrimestres sin cursar.`}{" "}
-						Un cuatrimestre solo no cuenta. Quien completó el plan no se cuenta.
+			</Stack>
+			{anios.length > 1 && (
+				<Stack gap={4}>
+					<Text size="sm" fw={500}>
+						Cohortes
 					</Text>
-					{loading && <Loader size="xs" />}
-				</>
+					<RangeSlider
+						aria-label="Cohortes"
+						min={minAnio}
+						max={maxAnio}
+						step={1}
+						minRange={0}
+						value={rango}
+						onChange={(v) => onChange({ ...level0(state), rango: v })}
+						size="md"
+						px="md"
+						// A dot per year, like N's; only the ends are labeled or they overlap.
+						marks={anios.map((a) => ({
+							value: a,
+							label: a === minAnio || a === maxAnio ? String(a) : undefined,
+						}))}
+						disabled={Boolean(state.cohorte)}
+						mb="lg"
+					/>
+				</Stack>
 			)}
+			<Text size="xs" c="dimmed">
+				{state.n === 2
+					? "Con N = 2 no hay franja de riesgo: 2 cuatrimestres sin cursar ya es deserción."
+					: state.n === 3
+						? "En riesgo: 2 cuatrimestres sin cursar."
+						: `En riesgo: entre 2 y ${state.n - 1} cuatrimestres sin cursar.`}{" "}
+				Un cuatrimestre solo no cuenta. Quien completó el plan no se cuenta.
+			</Text>
+			{loading && <Loader size="xs" />}
 		</Stack>
 	);
 }

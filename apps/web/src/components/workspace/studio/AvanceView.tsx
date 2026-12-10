@@ -751,115 +751,121 @@ function Controls({
 	const ofRange = ofGroup?.ranges.find((r) => r.range === state.range);
 	const chosen = chosenLevels(state);
 	const drilled = Boolean(state.range);
+	const chips = chosen.length > 0 && (
+		<Group gap="xs">
+			{/* Mantine's Pill hides its remove button from keyboard and screen readers: a Button keeps it reachable. */}
+			{chosen.map((c) => (
+				<Button
+					key={c.level}
+					size="compact-sm"
+					variant="light"
+					rightSection={<X size={14} />}
+					onClick={() => set(c.level, "")}
+					aria-label={`Quitar ${c.label}`}
+				>
+					{c.label}
+				</Button>
+			))}
+		</Group>
+	);
+	// An override only exists down a drill-down, where a carrera is always chosen: filtros is never empty.
+	if (override)
+		return (
+			<Stack gap="sm">
+				<FiltrosResumen filtros={filtros} />
+				{override}
+				{chips}
+			</Stack>
+		);
 	return (
 		<Stack gap="sm">
 			{filtros.length > 0 && <FiltrosResumen filtros={filtros} />}
-			{override ?? (
-				<>
-					<CarrerasSelect
-						value={shownCodes(state)}
-						onChange={(codes) =>
-							onChange({
-								...AVANCE_INITIAL,
-								carrera: codes[0] ?? "",
-								compare: codes.slice(1),
-								// Comparing is level 0 without groups: three carreras by seven núcleos do not read.
-								group_by: codes.length > 1 ? "" : state.group_by,
-							})
-						}
-						carreras={carreras}
-						disabled={drilled}
-					/>
-					<Stack gap={4}>
-						<Text size="sm" fw={500}>
-							Agrupar por
-						</Text>
-						<SegmentedControl
-							aria-label="Agrupar por"
-							fullWidth
-							// "" is no option value for SegmentedControl: "none" stands for ungrouped.
-							value={state.group_by || "none"}
-							onChange={(v) => set("group_by", v === "none" ? "" : v)}
-							data={[
-								{ value: "none", label: "Sin agrupar", disabled: drilled },
-								{
-									value: "nucleo",
-									label: "Núcleo",
-									disabled: comparing || drilled,
-								},
-								{
-									value: "area",
-									label: "Área",
-									disabled: comparing || drilled,
-								},
-							]}
-						/>
-					</Stack>
-					{state.group_by && (
-						<Select
-							label={state.group_by === "nucleo" ? "Núcleo" : "Área"}
-							placeholder="Todos"
-							data={tree.map((g) => ({
-								value: g.group,
-								label: withCount(groupLabel(g.group), g.count),
-								disabled: !g.count,
-							}))}
-							value={state.group || null}
-							onChange={(v) => set("group", v ?? "")}
-							clearable
-							disabled={drilled}
-						/>
-					)}
-					<Select
-						label="Rango de avance"
-						placeholder="Todos"
-						disabled={comparing || !ofGroup || Boolean(state.subrange)}
-						data={(ofGroup?.ranges ?? []).map((r) => ({
-							value: r.range,
-							label: withCount(rangeLabel(r.range), r.count),
-							disabled: !r.count,
-						}))}
-						value={state.range || null}
-						onChange={(v) =>
-							onChange({
-								...withLevel(state, "range", v ?? ""),
-								subrange: onlySub(ofGroup?.ranges.find((r) => r.range === v)),
-							})
-						}
-						clearable
-					/>
-					<Select
-						label="Subrango"
-						placeholder="Todos"
-						disabled={!ofRange || Boolean(state.subrange)}
-						data={(ofRange?.subranges ?? []).map((s) => ({
-							value: s.range,
-							label: withCount(rangeLabel(s.range), s.count),
-							disabled: !s.count,
-						}))}
-						value={state.subrange || null}
-						onChange={(v) => set("subrange", v ?? "")}
-						clearable
-					/>
-				</>
+			<CarrerasSelect
+				value={shownCodes(state)}
+				onChange={(codes) =>
+					onChange({
+						...AVANCE_INITIAL,
+						carrera: codes[0] ?? "",
+						compare: codes.slice(1),
+						// Comparing is level 0 without groups: three carreras by seven núcleos do not read.
+						group_by: codes.length > 1 ? "" : state.group_by,
+					})
+				}
+				carreras={carreras}
+				disabled={drilled}
+			/>
+			<Stack gap={4}>
+				<Text size="sm" fw={500}>
+					Agrupar por
+				</Text>
+				<SegmentedControl
+					aria-label="Agrupar por"
+					fullWidth
+					// "" is no option value for SegmentedControl: "none" stands for ungrouped.
+					value={state.group_by || "none"}
+					onChange={(v) => set("group_by", v === "none" ? "" : v)}
+					data={[
+						{ value: "none", label: "Sin agrupar", disabled: drilled },
+						{
+							value: "nucleo",
+							label: "Núcleo",
+							disabled: comparing || drilled,
+						},
+						{
+							value: "area",
+							label: "Área",
+							disabled: comparing || drilled,
+						},
+					]}
+				/>
+			</Stack>
+			{state.group_by && (
+				<Select
+					label={state.group_by === "nucleo" ? "Núcleo" : "Área"}
+					placeholder="Todos"
+					data={tree.map((g) => ({
+						value: g.group,
+						label: withCount(groupLabel(g.group), g.count),
+						disabled: !g.count,
+					}))}
+					value={state.group || null}
+					onChange={(v) => set("group", v ?? "")}
+					clearable
+					disabled={drilled}
+				/>
 			)}
-			{chosen.length > 0 && (
-				<Group gap="xs">
-					{/* Mantine's Pill hides its remove button from keyboard and screen readers: a Button keeps it reachable. */}
-					{chosen.map((c) => (
-						<Button
-							key={c.level}
-							size="compact-sm"
-							variant="light"
-							rightSection={<X size={14} />}
-							onClick={() => set(c.level, "")}
-							aria-label={`Quitar ${c.label}`}
-						>
-							{c.label}
-						</Button>
-					))}
-				</Group>
-			)}
+			<Select
+				label="Rango de avance"
+				placeholder="Todos"
+				disabled={comparing || !ofGroup || Boolean(state.subrange)}
+				data={(ofGroup?.ranges ?? []).map((r) => ({
+					value: r.range,
+					label: withCount(rangeLabel(r.range), r.count),
+					disabled: !r.count,
+				}))}
+				value={state.range || null}
+				onChange={(v) =>
+					onChange({
+						...withLevel(state, "range", v ?? ""),
+						subrange: onlySub(ofGroup?.ranges.find((r) => r.range === v)),
+					})
+				}
+				clearable
+			/>
+			<Select
+				label="Subrango"
+				placeholder="Todos"
+				disabled={!ofRange || Boolean(state.subrange)}
+				data={(ofRange?.subranges ?? []).map((s) => ({
+					value: s.range,
+					label: withCount(rangeLabel(s.range), s.count),
+					disabled: !s.count,
+				}))}
+				value={state.subrange || null}
+				onChange={(v) => set("subrange", v ?? "")}
+				clearable
+			/>
+			{chips}
 		</Stack>
 	);
 }

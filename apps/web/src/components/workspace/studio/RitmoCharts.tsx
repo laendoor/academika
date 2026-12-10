@@ -71,9 +71,8 @@ export function EficienciaChart({
 				xAxisProps={{ padding: { left: 12, right: 12 } }}
 				barProps={{ stackId: "cursadas" }}
 				tooltipProps={{
-					content: ({ label, payload }) => (
-						<EficienciaTooltip label={label} payload={payload} eje={eje} />
-					),
+					// An element, not a function: recharts clones it with label and payload.
+					content: <EficienciaTooltip eje={eje} />,
 				}}
 				series={EFICIENCIA_SERIES}
 			/>
@@ -90,8 +89,8 @@ export function EficienciaTooltip({
 	payload,
 	eje,
 }: {
-	label: ReactNode;
-	payload: Payload;
+	label?: ReactNode;
+	payload?: Payload;
 	eje: Eje;
 }) {
 	return (
@@ -192,7 +191,7 @@ export function comparado(rows: MetricaRow[], eje: Eje): MetricaRow[] {
 		byX.set(x, [...(byX.get(x) ?? []), r]);
 	}
 	return [...byX]
-		.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+		.sort(([a], [b]) => (a < b ? -1 : 1)) // keys of a Map: never equal
 		.map(([x, of]) => ({
 			[eje]: x,
 			...Object.fromEntries(of.map((r) => [String(r.alu), r.acumuladas])),
@@ -276,8 +275,8 @@ export function RitmoTooltip({
 	width,
 	series,
 }: {
-	label: ReactNode;
-	payload: Payload;
+	label?: ReactNode;
+	payload?: Payload;
 	hover: Hovered | null;
 	eje: Eje;
 	width: number;
@@ -357,18 +356,11 @@ export function RitmoComparado({
 					series={series}
 					lineProps={(s) => ({
 						activeDot: false,
-						dot: (p: {
-							cx?: number | null;
-							cy?: number | null;
-							index?: number;
-						}) => (
-							// An alumno with no value at this x (fewer cuatrimestres than others): no dot, or it lands on the top edge.
+						// An element: recharts clones it per point with cx and cy.
+						dot: (
 							<RitmoDot
-								key={`${s.name}-${p.index}`}
 								alu={s.name}
 								color={s.color}
-								cx={p.cx}
-								cy={p.cy}
 								active={hover?.alu === s.name}
 								onHover={setHover}
 							/>
@@ -376,10 +368,8 @@ export function RitmoComparado({
 					})}
 					tooltipProps={{
 						position: hover ? { x: hover.x, y: hover.y } : undefined,
-						content: ({ label, payload }) => (
+						content: (
 							<RitmoTooltip
-								label={label}
-								payload={payload}
 								hover={hover}
 								eje={eje}
 								width={width}
