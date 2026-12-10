@@ -33,12 +33,7 @@ function Bars() {
 // Decorative: it sits next to the "Académika" title, which carries the accessible name.
 export function Logo({ height }: { height: number }) {
 	return (
-		<svg
-			viewBox="0 0 175 178"
-			height={height}
-			width={Math.round((height * 175) / 178)}
-			aria-hidden="true"
-		>
+		<svg viewBox="0 0 175 178" height={height} aria-hidden="true">
 			<Bars />
 		</svg>
 	);
@@ -49,7 +44,6 @@ export function LogoLockup({ height }: { height: number }) {
 		<svg
 			viewBox="0 0 1160 180"
 			height={height}
-			width={Math.round((height * 1160) / 180)}
 			role="img"
 			aria-label="Académika"
 		>
@@ -68,7 +62,6 @@ export function Wordmark({ height }: { height: number }) {
 		<svg
 			viewBox="240 44 1022 137"
 			height={height}
-			width={Math.round((height * 1022) / 137)}
 			role="img"
 			aria-label="Académika"
 		>

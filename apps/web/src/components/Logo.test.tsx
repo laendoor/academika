@@ -11,14 +11,12 @@ describe("Logo", () => {
 
 		const logo = container.querySelector("svg");
 		expect(logo).toHaveAttribute("aria-hidden", "true");
-		expect(logo).toHaveAttribute("width", "175");
 		expect(logo?.querySelectorAll("rect")).toHaveLength(6);
 	});
 
-	it("renders the lockup as an image named Académika, keeping its proportions", () => {
+	it("renders the lockup as an image named Académika", () => {
 		render(<LogoLockup height={36} />);
 
-		const lockup = screen.getByRole("img", { name: "Académika" });
-		expect(lockup).toHaveAttribute("width", "232");
+		expect(screen.getByRole("img", { name: "Académika" })).toBeInTheDocument();
 	});
 });
