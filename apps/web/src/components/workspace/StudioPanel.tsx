@@ -30,8 +30,9 @@ const CARDS: Record<string, { icon: LucideIcon; color: string }> = {
 };
 const DEFAULT_CARD = { icon: ChartNoAxesColumn, color: "gray" };
 
-// smoke is engine-internal; historia is reached from avance's alumnos, never asked by DNI (#201).
-const HIDDEN = new Set(["smoke", "historia"]);
+// smoke is engine-internal; historia is reached from avance's alumnos, never asked by DNI (#201);
+// ritmo too, from a ficha or a segment (#97 defines no card).
+const HIDDEN = new Set(["smoke", "historia", "ritmo"]);
 
 export function StudioPanel() {
 	const [metricas, setMetricas] = useState<MetricaInfo[] | null>(null);

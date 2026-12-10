@@ -690,6 +690,7 @@ export function HistoriaAlumno({
 			rows={rows}
 			inHeader={["carrera"]}
 			carreraLabels={{ [carrera]: carreraLabel }}
+			alu={dni}
 		/>
 	);
 }

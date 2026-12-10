@@ -25,6 +25,10 @@ import {
 	periodoIndex,
 	periodoName,
 } from "@/components/workspace/studio/HistoriaCharts";
+import {
+	RitmoAlumno,
+	RitmoCharts,
+} from "@/components/workspace/studio/RitmoCharts";
 import type { MetricaRow } from "@/lib/api/analytics";
 
 interface MetricaResultProps {
@@ -34,6 +38,8 @@ interface MetricaResultProps {
 	inHeader: string[];
 	/** Carrera codigo → "Nombre (codigo)", for the views that title by carrera. */
 	carreraLabels: Record<string, string>;
+	/** The alumno's DNI when the rows are their historia: it opens the "Ritmo" tab. */
+	alu?: string;
 }
 
 export function MetricaResult({
@@ -41,6 +47,7 @@ export function MetricaResult({
 	rows,
 	inHeader,
 	carreraLabels,
+	alu,
 }: MetricaResultProps) {
 	const views: [string, ReactNode][] =
 		metricaKey === "historia"
@@ -52,31 +59,53 @@ export function MetricaResult({
 					["Tabla", <HistoriaTable key="t" rows={rows} inHeader={inHeader} />],
 					["Gráfico", <HistoriaCharts key="g" rows={rows} />],
 				]
-			: metricaKey === "promedios"
+			: metricaKey === "ritmo"
 				? [
-						[
-							"Por carrera",
-							<PromediosFichas
-								key="f"
-								rows={rows}
-								carreraLabels={carreraLabels}
-							/>,
-						],
-						[
-							"Comparación",
-							<PromediosTabla
-								key="t"
-								rows={rows}
-								carreraLabels={carreraLabels}
-							/>,
-						],
-					]
-				: [
+						["Gráfico", <RitmoCharts key="g" rows={rows} />],
 						[
 							"Tabla",
 							<DataTable key="t" rows={rows} head={columns(rows, inHeader)} />,
 						],
-					];
+					]
+				: metricaKey === "promedios"
+					? [
+							[
+								"Por carrera",
+								<PromediosFichas
+									key="f"
+									rows={rows}
+									carreraLabels={carreraLabels}
+								/>,
+							],
+							[
+								"Comparación",
+								<PromediosTabla
+									key="t"
+									rows={rows}
+									carreraLabels={carreraLabels}
+								/>,
+							],
+						]
+					: [
+							[
+								"Tabla",
+								<DataTable
+									key="t"
+									rows={rows}
+									head={columns(rows, inHeader)}
+								/>,
+							],
+						];
+	if (metricaKey === "historia" && alu)
+		views.push([
+			"Ritmo",
+			<RitmoAlumno
+				key="r"
+				alu={alu}
+				carreras={[...new Set(rows.map((r) => String(r.carrera)))]}
+				carreraLabels={carreraLabels}
+			/>,
+		]);
 	// A single view needs no tab bar.
 	if (views.length === 1) return views[0][1];
 	return (
