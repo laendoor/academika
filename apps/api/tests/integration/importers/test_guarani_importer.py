@@ -151,7 +151,7 @@ async def _cuatrimestres(session: AsyncSession, carrera: str, anio: int) -> list
         .where(Carrera.codigo == carrera, PlanDeEstudio.anio == anio)
         .order_by(PlanCuatrimestre.numero)
     )
-    return list(rows.tuples().all())
+    return list(rows.all())
 
 
 @pytest.mark.asyncio
