@@ -1,7 +1,8 @@
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from sqlalchemy import Update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.guarani_importer import GuaraniImporterService
 from tests.unit.factories import (
@@ -19,10 +20,17 @@ from tests.unit.factories import (
 )
 
 
+def _session() -> AsyncMock:
+    """A session whose sync parts stay sync: add() and the Result that execute() returns."""
+    session = AsyncMock(spec=AsyncSession)
+    session.execute.return_value = MagicMock()
+    return session
+
+
 @pytest.mark.asyncio
 class TestUpsertAlumnos:
     async def test_skips_when_carrera_not_found(self):
-        service = GuaraniImporterService(AsyncMock())
+        service = GuaraniImporterService(_session())
 
         with patch.object(service, "_fetch_carreras", return_value={}):
             with patch.object(service, "_fetch_planes", return_value={}):
@@ -34,14 +42,14 @@ class TestUpsertAlumnos:
         assert "carrera 'P' not found" in service.skip_sample[0]
 
     async def test_skip_sample_caps_at_max(self):
-        service = GuaraniImporterService(AsyncMock())
+        service = GuaraniImporterService(_session())
         for i in range(55):
             service._skip("reason %d", i)
         assert len(service.skip_sample) == 50
         assert service.skip_sample[0] == "reason 0"
 
     async def test_upserts_when_carrera_and_plan_found(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         carrera = make_degree("P")
         plan = make_study_plan(carrera.id, year=2015)
@@ -55,7 +63,7 @@ class TestUpsertAlumnos:
         assert session.execute.call_count == 2  # alumno + alumno_carrera
 
     async def test_commits_at_end(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         carrera = make_degree("P")
 
@@ -66,7 +74,7 @@ class TestUpsertAlumnos:
         session.commit.assert_called_once()
 
     async def test_mixed_rows_correct_counts(self):
-        service = GuaraniImporterService(AsyncMock())
+        service = GuaraniImporterService(_session())
         carrera = make_degree("P")
         plan = make_study_plan(carrera.id, year=2015)
 
@@ -84,7 +92,7 @@ class TestUpsertAlumnos:
         assert skipped == 1
 
     async def test_skips_when_plan_not_found(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         carrera = make_degree("P")
 
@@ -97,7 +105,7 @@ class TestUpsertAlumnos:
         session.execute.assert_not_called()
 
     async def test_plan_id_set_when_plan_found(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         carrera = make_degree("P")
         plan = make_study_plan(carrera.id, year=2015)
@@ -123,7 +131,7 @@ class TestUpsertHistorialCursadas:
         )
 
     async def test_skips_when_alumno_not_found(self):
-        service = GuaraniImporterService(AsyncMock())
+        service = GuaraniImporterService(_session())
         carrera = make_degree("P")
         materia = make_course("ALGO1")
 
@@ -135,7 +143,7 @@ class TestUpsertHistorialCursadas:
         assert skipped == 1
 
     async def test_skips_when_materia_not_found(self):
-        service = GuaraniImporterService(AsyncMock())
+        service = GuaraniImporterService(_session())
         alumno = make_student("12345678")
         carrera = make_degree("P")
 
@@ -147,7 +155,7 @@ class TestUpsertHistorialCursadas:
         assert skipped == 1
 
     async def test_upserts_when_all_refs_found(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         alumno = make_student("12345678")
         materia = make_course("ALGO1")
@@ -162,7 +170,7 @@ class TestUpsertHistorialCursadas:
         session.execute.assert_called_once()
 
     async def test_result_mapped_to_estado_cursada(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         alumno = make_student("12345678")
         materia = make_course("ALGO1")
@@ -176,7 +184,7 @@ class TestUpsertHistorialCursadas:
         assert call_args.compile().params.get("estado_cursada_m0") == "aprobado"
 
     async def test_unknown_result_returns_unknown(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         alumno = make_student("12345678")
         materia = make_course("ALGO1")
@@ -190,7 +198,7 @@ class TestUpsertHistorialCursadas:
         assert call_args.compile().params.get("estado_cursada_m0") == "__unknown__"
 
     async def test_credits_persisted(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         alumno = make_student("12345678")
         materia = make_course("ALGO1")
@@ -217,7 +225,7 @@ class TestUpsertCursadas:
         )
 
     async def test_skips_when_alumno_not_found(self):
-        service = GuaraniImporterService(AsyncMock())
+        service = GuaraniImporterService(_session())
         materia = make_course("ALGO1")
         carrera = make_degree("P")
 
@@ -229,7 +237,7 @@ class TestUpsertCursadas:
         assert skipped == 1
 
     async def test_skips_when_materia_not_found(self):
-        service = GuaraniImporterService(AsyncMock())
+        service = GuaraniImporterService(_session())
         alumno = make_student("12345678")
         carrera = make_degree("P")
 
@@ -241,7 +249,7 @@ class TestUpsertCursadas:
         assert skipped == 1
 
     async def test_skips_when_carrera_not_found(self):
-        service = GuaraniImporterService(AsyncMock())
+        service = GuaraniImporterService(_session())
         alumno = make_student("12345678")
         materia = make_course("ALGO1")
 
@@ -253,7 +261,7 @@ class TestUpsertCursadas:
         assert skipped == 1
 
     async def test_upserts_with_estado_inscripto(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         alumno = make_student("12345678")
         materia = make_course("ALGO1")
@@ -272,7 +280,7 @@ class TestUpsertCursadas:
 @pytest.mark.asyncio
 class TestUpsertCarreras:
     async def test_upserts_all_rows(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
 
         upserted, skipped = await service._upsert_carreras([make_degree_row("TPI"), make_degree_row("LDS")])
@@ -282,7 +290,7 @@ class TestUpsertCarreras:
         assert session.execute.call_count == 2
 
     async def test_commits_at_end(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
 
         await service._upsert_carreras([make_degree_row()])
@@ -293,7 +301,7 @@ class TestUpsertCarreras:
 @pytest.mark.asyncio
 class TestUpsertMaterias:
     async def test_upserts_all_rows(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
 
         upserted, skipped = await service._upsert_materias([make_course_row("101"), make_course_row("102")])
@@ -303,7 +311,7 @@ class TestUpsertMaterias:
         assert session.execute.call_count == 2
 
     async def test_commits_at_end(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
 
         await service._upsert_materias([make_course_row()])
@@ -314,7 +322,7 @@ class TestUpsertMaterias:
 @pytest.mark.asyncio
 class TestUpsertPlanes:
     async def test_skips_when_carrera_not_found(self):
-        service = GuaraniImporterService(AsyncMock())
+        service = GuaraniImporterService(_session())
 
         with patch.object(service, "_fetch_carreras", return_value={}):
             with patch.object(service, "_fetch_materias", return_value={}):
@@ -325,7 +333,7 @@ class TestUpsertPlanes:
         assert skipped == 1
 
     async def test_skips_when_materia_not_found(self):
-        service = GuaraniImporterService(AsyncMock())
+        service = GuaraniImporterService(_session())
         carrera = make_degree("TPI")
 
         with patch.object(service, "_fetch_carreras", return_value={"TPI": carrera}):
@@ -337,7 +345,7 @@ class TestUpsertPlanes:
         assert skipped == 1
 
     async def test_upserts_when_refs_found(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         carrera = make_degree("TPI")
         materia = make_course("101")
@@ -352,7 +360,7 @@ class TestUpsertPlanes:
         assert skipped == 0
 
     async def test_commits_at_end(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         carrera = make_degree("TPI")
         materia = make_course("101")
@@ -366,7 +374,7 @@ class TestUpsertPlanes:
         session.commit.assert_called_once()
 
     async def test_updates_materia_area_and_creditos_but_not_nucleo(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         carrera = make_degree("TPI")
         materia = make_course("101")
@@ -387,7 +395,7 @@ class TestUpsertPlanes:
         assert params.get("creditos") == 8
 
     async def test_skips_materia_update_when_no_data(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         carrera = make_degree("TPI")
         materia = make_course("101")
@@ -405,7 +413,7 @@ class TestUpsertPlanes:
 @pytest.mark.asyncio
 class TestUpsertCorrelativas:
     async def test_skips_when_carrera_not_found(self):
-        service = GuaraniImporterService(AsyncMock())
+        service = GuaraniImporterService(_session())
 
         with patch.object(service, "_fetch_carreras", return_value={}):
             with patch.object(service, "_fetch_materias", return_value={}):
@@ -416,7 +424,7 @@ class TestUpsertCorrelativas:
         assert skipped == 1
 
     async def test_skips_when_plan_not_found(self):
-        service = GuaraniImporterService(AsyncMock())
+        service = GuaraniImporterService(_session())
         carrera = make_degree("TPI")
         materia = make_course("102")
 
@@ -429,7 +437,7 @@ class TestUpsertCorrelativas:
         assert skipped == 1
 
     async def test_upserts_required_prerequisites(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         carrera = make_degree("TPI")
         materia_102 = make_course("102")
@@ -447,7 +455,7 @@ class TestUpsertCorrelativas:
         assert skipped == 0
 
     async def test_upserts_multiple_required_and_recommended(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         carrera = make_degree("TPI")
         materias = {code: make_course(code) for code in ["102", "100", "101"]}
@@ -465,7 +473,7 @@ class TestUpsertCorrelativas:
         assert skipped == 0
 
     async def test_commits_at_end(self):
-        session = AsyncMock()
+        session = _session()
         service = GuaraniImporterService(session)
         carrera = make_degree("TPI")
         materia_102 = make_course("102")
