@@ -15,6 +15,7 @@ import {
 	Slider,
 	Stack,
 	Table,
+	Tabs,
 	Text,
 } from "@mantine/core";
 import { ArrowLeft } from "lucide-react";
@@ -29,6 +30,13 @@ import {
 } from "@/components/workspace/studio/FichaAlumno";
 import { FiltrosResumen } from "@/components/workspace/studio/FiltrosResumen";
 import { periodoIndex } from "@/components/workspace/studio/HistoriaCharts";
+import {
+	AlumnosRitmo,
+	MAX_RITMO,
+	RitmoPanel,
+	useRitmo,
+	useRitmoView,
+} from "@/components/workspace/studio/RitmoCharts";
 import {
 	type DesercionResult,
 	type MetricaRow,
@@ -133,24 +141,16 @@ function useDesercion(codes: string[], n: number) {
 	return { results, error, loading };
 }
 
-function Alumnos({
-	state,
-	onPick,
-}: {
-	state: DesercionState;
-	onPick: (alu: string, nombre: string) => void;
-}) {
+// The cohorte's list lives above its tabs: the table and the Ritmo chart show the same alumnos.
+function useCohorte(carrera: string, n: number, cohorte: string) {
 	const [rows, setRows] = useState<MetricaRow[] | null>(null);
 	const [error, setError] = useState<string>();
-	const carrera = state.carrera || state.carreras[0];
 	useEffect(() => {
 		let current = true;
 		setRows(null);
-		void runDesercion({
-			carrera,
-			n: String(state.n),
-			cohorte: state.cohorte,
-		}).then((r) => {
+		setError(undefined);
+		if (!cohorte) return;
+		void runDesercion({ carrera, n: String(n), cohorte }).then((r) => {
 			if (!current) return;
 			if (r.ok) setRows(r.data.alumnos ?? []);
 			else setError(r.error);
@@ -158,7 +158,19 @@ function Alumnos({
 		return () => {
 			current = false;
 		};
-	}, [carrera, state.n, state.cohorte]);
+	}, [carrera, n, cohorte]);
+	return { rows, error };
+}
+
+function Alumnos({
+	rows,
+	error,
+	onPick,
+}: {
+	rows: MetricaRow[] | null;
+	error?: string;
+	onPick: (alu: string, nombre: string) => void;
+}) {
 	if (error) return <Alert color="red">{error}</Alert>;
 	if (!rows) return <Loading label="Calculando…" />;
 	if (!rows.length)
@@ -212,6 +224,74 @@ function Alumnos({
 			</Table.Tbody>
 		</Table>
 	);
+}
+
+/** A cohorte's level: its Alumnos and Ritmo tabs, and the Ritmo controls for the right column while that tab is open. */
+function useCohorteView(
+	carrera: string,
+	state: DesercionState,
+	onPick: (alu: string, nombre: string) => void,
+) {
+	const list = useCohorte(carrera, state.n, state.cohorte);
+	const nombres = new Map(
+		(list.rows ?? []).map((r) => [String(r.alu), String(r.nombre)]),
+	);
+	const alus = [...nombres.keys()];
+	// The tab and the alumnos the Ritmo chart leaves out, as in Avance's segment leaf.
+	const [tab, setTab] = useState<string | null>("alumnos");
+	const [hidden, setHidden] = useState<Set<string>>(new Set());
+	const key = `${carrera}/${state.n}/${state.cohorte}`;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: another cohorte starts on its alumnos, every one shown
+	useEffect(() => {
+		setHidden(new Set());
+		setTab("alumnos");
+	}, [key]);
+	const on = Boolean(state.cohorte) && !state.alumno && tab === "ritmo";
+	// Fetched once the tab opens: the list alone does not pay for it.
+	const ritmo = useRitmo(carrera, alus, on);
+	const view = useRitmoView(ritmo.rows, key);
+	const tooMany = alus.length > MAX_RITMO;
+	const tabs = (
+		<Tabs value={tab} onChange={setTab} keepMounted={false}>
+			<Tabs.List>
+				<Tabs.Tab value="alumnos">Alumnos</Tabs.Tab>
+				<Tabs.Tab
+					value="ritmo"
+					disabled={!alus.length || tooMany}
+					title={
+						tooMany
+							? `Hasta ${MAX_RITMO} alumnos: elegí una cohorte más chica`
+							: undefined
+					}
+				>
+					Ritmo
+				</Tabs.Tab>
+			</Tabs.List>
+			<Tabs.Panel value="alumnos" pt="sm">
+				<Alumnos {...list} onPick={onPick} />
+			</Tabs.Panel>
+			<Tabs.Panel value="ritmo" pt="sm">
+				<RitmoPanel
+					{...ritmo}
+					eje={view.eje}
+					ventana={view.ventana}
+					order={alus}
+					hidden={hidden}
+				/>
+			</Tabs.Panel>
+		</Tabs>
+	);
+	const controls = on
+		? view.controls(
+				<AlumnosRitmo
+					alus={alus}
+					nombres={nombres}
+					hidden={hidden}
+					onChange={setHidden}
+				/>,
+			)
+		: undefined;
+	return { tabs, controls };
 }
 
 const COUNT = "#n";
@@ -434,6 +514,11 @@ export function DesercionView({
 	];
 	const drilled = state.carrera || codes[0];
 	const ficha = useFichaRitmo(drilled ?? "", state.alumno);
+	const cohorte = useCohorteView(
+		drilled ?? "",
+		state,
+		(alumno, alumno_nombre) => onChange({ ...state, alumno, alumno_nombre }),
+	);
 	if (state.cohorte)
 		crumbs.push({
 			label: [comparing ? sigla(drilled) : "", `Cohorte ${state.cohorte}`]
@@ -560,15 +645,7 @@ export function DesercionView({
 					onTabChange={ficha.onTabChange}
 				/>
 			);
-		if (state.cohorte)
-			return (
-				<Alumnos
-					state={state}
-					onPick={(alumno, alumno_nombre) =>
-						onChange({ ...state, alumno, alumno_nombre })
-					}
-				/>
-			);
+		if (state.cohorte) return cohorte.tabs;
 		return (
 			<Stack gap="md">
 				<BarChart
@@ -666,7 +743,7 @@ export function DesercionView({
 					rango={rango}
 					referencia={referencia}
 					loading={loading}
-					override={ficha.controls}
+					override={cohorte.controls ?? ficha.controls}
 				/>
 			</Grid.Col>
 		</Grid>
