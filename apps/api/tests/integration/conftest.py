@@ -99,9 +99,13 @@ def _seed_lkp(engine) -> None:
         session.commit()
 
 
+# A throwaway DB: skipping durability makes every commit cheaper.
+_NO_DURABILITY = "postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off"
+
+
 @pytest.fixture(scope="session")
 def postgres_container():
-    with PostgresContainer("postgres:16") as container:
+    with PostgresContainer("postgres:16").with_command(_NO_DURABILITY) as container:
         yield container
 
 
