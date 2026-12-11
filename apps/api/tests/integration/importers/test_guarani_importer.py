@@ -151,7 +151,7 @@ async def _cuatrimestres(session: AsyncSession, carrera: str, anio: int) -> list
         .where(Carrera.codigo == carrera, PlanDeEstudio.anio == anio)
         .order_by(PlanCuatrimestre.numero)
     )
-    return list(rows.tuples().all())
+    return list(rows.all())
 
 
 @pytest.mark.asyncio
@@ -227,3 +227,24 @@ async def test_historial_preserva_creditos_en_reimport_sin_dato(db_session: Asyn
         .one()
     )
     assert cursada.creditos == 10
+
+
+HISTORIAL_REPETIDO = (
+    "Legajo;DNI;Carrera;Regular;Calidad;Cod.Materia;Nombre_materia;Fecha;Result;Nota;"
+    "Forma Aprobación;Créditos;Acta Promo;Acta Ex;Plan\n"
+    "12001;35120001;TPI;;;80005;Elementos de Programación;01/07/2018;R;4;;6;;;2015\n"
+    "12001;35120001;TPI;;;80005;Elementos de Programación;02/07/2018;P;9;Promoción;;;1001;2015\n"
+)
+
+
+@pytest.mark.asyncio
+async def test_historial_con_cursada_repetida_en_el_mismo_csv_gana_la_ultima(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+    service = GuaraniImporterService(db_session)
+    await service.importar_alumnos([_read("datos_personales.csv")])
+
+    _, skipped = await service.importar_historial_cursadas([HISTORIAL_REPETIDO])
+
+    assert skipped == 0
+    cursada = (await db_session.execute(select(Cursada).join(Alumno).where(Alumno.dni == "35120001"))).scalars().one()
+    assert (cursada.nota, cursada.creditos) == ("9", 6)

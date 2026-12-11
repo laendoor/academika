@@ -8,6 +8,8 @@ export default defineConfig({
 	},
 	test: {
 		environment: "jsdom",
+		// Threads start faster than the default forks; isolate stays on: without it state leaks between files.
+		pool: "threads",
 		setupFiles: ["./vitest.setup.ts"],
 		coverage: {
 			reporter: ["text", "lcov"],

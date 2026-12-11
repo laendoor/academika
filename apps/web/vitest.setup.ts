@@ -28,4 +28,10 @@ if (typeof window !== "undefined") {
 	};
 
 	Element.prototype.scrollIntoView = () => {};
+
+	// jsdom lays nothing out, so every box measures 0×0 and Recharts' ResponsiveContainer warns on each chart.
+	Object.defineProperties(HTMLElement.prototype, {
+		clientWidth: { configurable: true, get: () => 800 },
+		clientHeight: { configurable: true, get: () => 400 },
+	});
 }

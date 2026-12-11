@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import ConflictError, NotFoundError
 from app.schemas.planes_de_estudio import PlanDeEstudioCreate, PlanDeEstudioUpdate
@@ -11,7 +12,7 @@ from app.services.planes_de_estudio import PlanDeEstudioService
 
 @pytest.fixture
 def session() -> AsyncMock:
-    return AsyncMock()
+    return AsyncMock(spec=AsyncSession)
 
 
 @pytest.fixture

@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator, Callable
 
+import bcrypt
 import db.models  # noqa: F401 — registra todos los modelos en Base.metadata
 import pytest
 import pytest_asyncio
@@ -19,7 +20,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
-from testcontainers.postgres import PostgresContainer
+from testcontainers.community.postgres import PostgresContainer
 
 from app.auth.password import hash_password
 from app.auth.tokens import create_access_token
@@ -99,9 +100,22 @@ def _seed_lkp(engine) -> None:
         session.commit()
 
 
+# A throwaway DB: skipping durability makes every commit cheaper.
+_NO_DURABILITY = "postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def cheap_bcrypt():
+    """bcrypt's default 12 rounds cost ~250ms per hash and verify; 4 keeps the same code path."""
+    gensalt = bcrypt.gensalt
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(bcrypt, "gensalt", lambda rounds=4, prefix=b"2b": gensalt(rounds, prefix))
+        yield
+
+
 @pytest.fixture(scope="session")
 def postgres_container():
-    with PostgresContainer("postgres:16") as container:
+    with PostgresContainer("postgres:16").with_command(_NO_DURABILITY) as container:
         yield container
 
 

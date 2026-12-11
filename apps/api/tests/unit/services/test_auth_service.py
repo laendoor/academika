@@ -2,6 +2,7 @@ import uuid
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.errors import InvalidCredentialsError, InvalidTokenError, UnauthorizedDomainError
 from app.auth.password import hash_password
@@ -13,7 +14,7 @@ from app.services.users import UserService
 
 @pytest.fixture
 def session() -> AsyncMock:
-    return AsyncMock()
+    return AsyncMock(spec=AsyncSession)
 
 
 @pytest.fixture

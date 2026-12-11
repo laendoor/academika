@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
-from testcontainers.postgres import PostgresContainer
+from testcontainers.community.postgres import PostgresContainer
 
 
 def _create_search_helpers(engine) -> None:
@@ -18,9 +18,13 @@ def _create_search_helpers(engine) -> None:
         session.commit()
 
 
+# A throwaway DB: skipping durability makes every commit cheaper.
+_NO_DURABILITY = "postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off"
+
+
 @pytest.fixture(scope="session")
 def postgres_container():
-    with PostgresContainer("postgres:16") as container:
+    with PostgresContainer("postgres:16").with_command(_NO_DURABILITY) as container:
         yield container
 
 

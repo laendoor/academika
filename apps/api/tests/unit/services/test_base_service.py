@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from db.models.setting import Setting
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import ConflictError, NotFoundError
 from app.schemas.settings import SettingUpdate
@@ -16,7 +17,7 @@ class _SettingService(BaseService[Setting, SettingUpdate, SettingUpdate]):
 
 @pytest.fixture
 def session() -> AsyncMock:
-    return AsyncMock()
+    return AsyncMock(spec=AsyncSession)
 
 
 @pytest.fixture
