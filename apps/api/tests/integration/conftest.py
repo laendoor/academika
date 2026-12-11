@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator, Callable
 
+import bcrypt
 import db.models  # noqa: F401 — registra todos los modelos en Base.metadata
 import pytest
 import pytest_asyncio
@@ -101,6 +102,15 @@ def _seed_lkp(engine) -> None:
 
 # A throwaway DB: skipping durability makes every commit cheaper.
 _NO_DURABILITY = "postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def cheap_bcrypt():
+    """bcrypt's default 12 rounds cost ~250ms per hash and verify; 4 keeps the same code path."""
+    gensalt = bcrypt.gensalt
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(bcrypt, "gensalt", lambda rounds=4, prefix=b"2b": gensalt(rounds, prefix))
+        yield
 
 
 @pytest.fixture(scope="session")
