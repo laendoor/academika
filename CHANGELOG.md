@@ -1,5 +1,71 @@
 # Changelog
 
+## [0.8.0](https://github.com/laendoor/academika/compare/v0.7.0...v0.8.0) (2026-12-11)
+
+
+### Features
+
+* **analytika:** avance agregado de una carrera con drill-down ([2c2a989](https://github.com/laendoor/academika/commit/2c2a9893e894297e97450b961ac3dc64c2c677f3))
+* **analytika:** avance con tope de optativas y talleres del plan ([6c2e699](https://github.com/laendoor/academika/commit/6c2e699f06b26faa3baf2f6460154f6772d1caea)), closes [#186](https://github.com/laendoor/academika/issues/186)
+* **analytika:** materias pendientes en la historia académica ([5be765b](https://github.com/laendoor/academika/commit/5be765bef4bf0ce680e1bf0a74963df92d41a4bc))
+* **analytika:** métrica de deserción por cohorte ([7d958da](https://github.com/laendoor/academika/commit/7d958da59f9049a2856e6016d545f2dbf448c47a))
+* **analytika:** métrica de ritmo y eficiencia por cuatrimestre ([9986051](https://github.com/laendoor/academika/commit/998605162da864bea857ef3218b7f56e025f4518))
+* **analytika:** serie esperada de materias por cuatrimestre del plan ([119cf6e](https://github.com/laendoor/academika/commit/119cf6eaaa67328dc1168d646131ad2c100dd70e))
+* **analytika:** subrangos por materias y rangos más finos en avance ([b8b2411](https://github.com/laendoor/academika/commit/b8b2411b61483e2e96f33a10b8903c31d5b089e9))
+* **api:** borrar los datos importados de Guaraní (solo admin) ([c2054a7](https://github.com/laendoor/academika/commit/c2054a73c042cc798f1bdf82b6d44068220e177b)), closes [#186](https://github.com/laendoor/academika/issues/186)
+* **api:** importar el cuatrimestre sugerido y rotular los cuatrimestres del plan ([3e7f0b7](https://github.com/laendoor/academika/commit/3e7f0b74d889fb89690d930b2515f78948535029))
+* **api:** reglas de complejidad C90 y PLR en ruff ([17f3c06](https://github.com/laendoor/academika/commit/17f3c06ce7d3a674041f0b55a0d668bf431d8312)), closes [#194](https://github.com/laendoor/academika/issues/194)
+* **data:** estructura del set sintético (carreras, materias, planes) ([4ab2d67](https://github.com/laendoor/academika/commit/4ab2d67c515526a4784b846940c3bb1ba58b8afd)), closes [#186](https://github.com/laendoor/academika/issues/186)
+* **data:** generador del set sintético de TPI y LI ([c79ae39](https://github.com/laendoor/academika/commit/c79ae39bb14a83f37ed257a0cf4052ed313dfccb)), closes [#186](https://github.com/laendoor/academika/issues/186)
+* **db:** cuatrimestres del plan rotulados por ciclo ([2b0af54](https://github.com/laendoor/academika/commit/2b0af54b2dd53e38f5712c193a654c3d59757bde))
+* **db:** núcleo por plan-materia y mapeo de los códigos del export ([afd2e69](https://github.com/laendoor/academika/commit/afd2e698ded30df8b1191271005f0908e2341c64)), closes [#186](https://github.com/laendoor/academika/issues/186)
+* **web:** avance agregado con drill-down y controles en cascada ([038c308](https://github.com/laendoor/academika/commit/038c308512f42425ee9494a22ef0b01605745866))
+* **web:** botón para borrar los datos importados ([bec859c](https://github.com/laendoor/academika/commit/bec859c72a48bc58147b3ade515fa866fe36534c)), closes [#186](https://github.com/laendoor/academika/issues/186)
+* **web:** card de deserción por cohorte en el Studio ([2fc52cc](https://github.com/laendoor/academika/commit/2fc52ccc1f9b87954f345dfcc0e57cf1351ef9c3))
+* **web:** complejidad cognitiva gateada en biome ([982451a](https://github.com/laendoor/academika/commit/982451a90de96bb26f3b616c7e5887608cd0c7ca)), closes [#194](https://github.com/laendoor/academika/issues/194)
+* **web:** filtro de cuatrimestres de atraso en el chart de ritmo ([3e00612](https://github.com/laendoor/academika/commit/3e00612fe2461002656ed17bb0f9e6d35bfe9778))
+* **web:** gráfico por cuatrimestre en la historia del alumno ([bb3fd60](https://github.com/laendoor/academika/commit/bb3fd60090c57393f8f5c82aaaaeea08981bc212))
+* **web:** helper proxy para las rutas del BFF ([104cead](https://github.com/laendoor/academika/commit/104cead8d1137ae97fa50b829972927d39a9ec7e))
+* **web:** historia del alumno como último nivel del avance ([77bdbee](https://github.com/laendoor/academika/commit/77bdbee24c8efd4db44d0fcfa686d065c65b7bd3))
+* **web:** hoja del avance apilada y controles más claros ([618d185](https://github.com/laendoor/academika/commit/618d185c719220f91db56019132e8c45f790a19b))
+* **web:** logo de Académika en el header, el login y el favicon ([e1c0396](https://github.com/laendoor/academika/commit/e1c0396031410955d990be2ad43cbf3a815f94d3))
+* **web:** modal de métricas a pantalla completa y avance recuperable ([4819fb7](https://github.com/laendoor/academika/commit/4819fb737f5ad280707cf9f96b8207a962b51985))
+* **web:** resumen de filtros estándar en las cards de métricas ([f641c91](https://github.com/laendoor/academika/commit/f641c9142585b0afa18e52f237398b9085aad059))
+* **web:** ritmo del segmento de Avance contra el plan ([0a2aa61](https://github.com/laendoor/academika/commit/0a2aa6118b54c532a491a75f01cb839bba49c57b))
+* **web:** sacar la card de historia académica de Studio ([fca78bd](https://github.com/laendoor/academika/commit/fca78bd3306efd0b9c35eb61f97a81b8f25401ee))
+* **web:** tab Ritmo en la cohorte de Deserción ([e02acf0](https://github.com/laendoor/academika/commit/e02acf082e63509cc79dedb7de1b96b3dd203517))
+* **web:** tab Ritmo en la ficha del alumno ([83aeb15](https://github.com/laendoor/academika/commit/83aeb153d0432c30d727f3dcd3eb1ce36a83603b))
+
+
+### Bug Fixes
+
+* **analytika:** acotar y validar en ASCII el total de un subrango por materias ([88417e0](https://github.com/laendoor/academika/commit/88417e0f9b821791ebf0a6c85918e1f047d03d3d))
+* **analytika:** los grupos electivos fuera de núcleo se etiquetan optativas y talleres ([37f8b8e](https://github.com/laendoor/academika/commit/37f8b8ed95fbdd06f929a15afb88099a131286ff))
+* **analytika:** no listar electivas de planes sin requisitos en la historia ([facdb01](https://github.com/laendoor/academika/commit/facdb01e5c7383778eccdc0c8e3bc34c7963cd45))
+* **analytika:** período de cursada desde Guaraní y del ingreso por calendario lectivo ([fdb5a7d](https://github.com/laendoor/academika/commit/fdb5a7def1f39019fa024aab7ddb00277290aea7))
+* **api:** el reset y su log_event van en la misma transacción ([54a1118](https://github.com/laendoor/academika/commit/54a111803e6044de5ddda8d28ce5dde4c4d5f1ad))
+* dejar en verde ruff y vitest del CI ([a0dc6e6](https://github.com/laendoor/academika/commit/a0dc6e687fb239c6acbd0a058efa47991f822a9f))
+* **tools:** el generador de datos sintéticos importa de notas.py y planes.py ([492e3b5](https://github.com/laendoor/academika/commit/492e3b5693974d2223f448b768c4448227bb12b9))
+* **web:** deserción baja al detalle de una cohorte desde la fila o la barra, también comparando ([aeeec26](https://github.com/laendoor/academika/commit/aeeec26b05e45cd061446858a975ed8b1279da7a))
+* **web:** el rango de atraso vive junto a hidden y se resetea con él ([8e9b807](https://github.com/laendoor/academika/commit/8e9b8076ddb5bbd74a10f6f1467296b2aaebddba))
+* **web:** el rango de cohortes de deserción exige que estén completas en todas las carreras comparadas ([e6d9fd9](https://github.com/laendoor/academika/commit/e6d9fd9e2f1a32fdc9eb656163896ece84ebc709))
+* **web:** la eficiencia de la tooltip sale en porcentaje ([073edf5](https://github.com/laendoor/academika/commit/073edf56bac25be04c35a751dba50b0c5c7a0807))
+* **web:** mandar al login con la sesión vencida y volver a la página ([490ef33](https://github.com/laendoor/academika/commit/490ef3327a0ce45ea96e1c9b19982dd57721d1f9))
+* **web:** marcar la promesa de avance como ignorada ([eb733e3](https://github.com/laendoor/academika/commit/eb733e3c9ff6b68f5021f3855e8dca435b72f94c))
+* **web:** matchear /api/ con barra en el proxy ([836c6bd](https://github.com/laendoor/academika/commit/836c6bdeb4f613c3a2380fa80ea72e0001fdc91d))
+* **web:** mensaje de historia vacía y effect del avance sin ida y vuelta por JSON ([51451fc](https://github.com/laendoor/academika/commit/51451fcf916a730bb838210e724d5cfc8cafeac9))
+* **web:** no volver a rutas del BFF después del login ([d73b847](https://github.com/laendoor/academika/commit/d73b84721c60497292360d6f93ed17e4ef9cc09a))
+* **web:** pasar por signout ante un 401 para cortar el loop de un usuario desactivado ([a1ccf27](https://github.com/laendoor/academika/commit/a1ccf27db788b0b1b0bead02d653b3f0707ee353))
+* **web:** renovar el access token también en las llamadas al BFF ([f20806a](https://github.com/laendoor/academika/commit/f20806a85d5d30df03532d004290409337336ac6))
+* **web:** subir el tope de body del proxy para el upload de Guaraní ([9816e18](https://github.com/laendoor/academika/commit/9816e18bef376dc30eddb17a3f0b983642a3c15b))
+* **web:** título accesible en el favicon para el lint de biome ([1719c52](https://github.com/laendoor/academika/commit/1719c52702081d72e02f6f8a47f2ece475a608b1))
+* **web:** un segmento nuevo arranca en la tab Alumnos ([544aeb6](https://github.com/laendoor/academika/commit/544aeb67262e3e03e304d38e6e38ec67eb63341e))
+
+
+### Performance Improvements
+
+* **api:** el importador de Guaraní hace el upsert del historial en batch ([5e0474a](https://github.com/laendoor/academika/commit/5e0474ae5baaa2bd71a85e385a77c84969e537aa)), closes [#215](https://github.com/laendoor/academika/issues/215)
+
 ## [0.7.0](https://github.com/laendoor/academika/compare/v0.6.0...v0.7.0) (2026-12-04)
 
 ### Features
