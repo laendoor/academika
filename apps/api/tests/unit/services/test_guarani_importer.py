@@ -173,7 +173,7 @@ class TestUpsertHistorialCursadas:
             await service._upsert_historial_cursadas([make_enrollment_history_row(result="A")])
 
         call_args = session.execute.call_args[0][0]
-        assert call_args.compile().params.get("estado_cursada") == "aprobado"
+        assert call_args.compile().params.get("estado_cursada_m0") == "aprobado"
 
     async def test_unknown_result_returns_unknown(self):
         session = AsyncMock()
@@ -187,7 +187,7 @@ class TestUpsertHistorialCursadas:
             await service._upsert_historial_cursadas([make_enrollment_history_row(result="X")])
 
         call_args = session.execute.call_args[0][0]
-        assert call_args.compile().params.get("estado_cursada") == "__unknown__"
+        assert call_args.compile().params.get("estado_cursada_m0") == "__unknown__"
 
     async def test_credits_persisted(self):
         session = AsyncMock()
@@ -201,7 +201,7 @@ class TestUpsertHistorialCursadas:
             await service._upsert_historial_cursadas([make_enrollment_history_row()])
 
         call_args = session.execute.call_args[0][0]
-        assert call_args.compile().params.get("creditos") == 6
+        assert call_args.compile().params.get("creditos_m0") == 6
 
 
 @pytest.mark.asyncio

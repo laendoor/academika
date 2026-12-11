@@ -54,6 +54,10 @@ _RESULT_TO_STATUS: dict[str, str] = {
 }
 
 
+# 14 columns per row stays far under asyncpg's 32767 bind parameters.
+_UPSERT_CHUNK = 1000
+
+
 def _result_to_status(result: str) -> str:
     code = result.strip().upper()
     return _RESULT_TO_STATUS.get(code, "__unknown__")
@@ -210,6 +214,7 @@ class GuaraniImporterService:
 
         upserted = 0
         skipped = 0
+        values: dict[tuple[object, ...], dict[str, object]] = {}
 
         for row in rows:
             alumno = alumnos.get(row.doc_id)
@@ -228,43 +233,47 @@ class GuaraniImporterService:
 
             anio, cuatrimestre = date_to_year_term(row.enrollment_date)
             estado = _result_to_status(row.result)
-            conflict_set: dict[str, object] = {
+            # Same key twice in one statement makes ON CONFLICT fail: the last row wins, as row by row did,
+            # and a later row without credits keeps the earlier ones.
+            key = (alumno.id, materia.id, carrera.id, anio, cuatrimestre)
+            credits = row.credits if row.credits is not None else values.get(key, {}).get("creditos")
+            values[key] = {
+                "id": generate_uuid(),
+                "alumno_id": alumno.id,
+                "materia_id": materia.id,
+                "carrera_id": carrera.id,
+                "anio": anio,
+                "cuatrimestre": cuatrimestre,
+                "tipo_cursada": row.enrollment_type,
                 "estado_cursada": estado,
                 "nota": row.grade,
                 "fecha_inscripcion": row.enrollment_date,
                 "es_regular": row.is_regular,
                 "tipo_aprobacion": row.approval_type,
                 "anio_plan": row.plan_year,
-                "updated_at": func.now(),
+                "creditos": credits,
             }
-            if row.credits is not None:
-                conflict_set["creditos"] = row.credits
+            upserted += 1
 
-            stmt = (
-                insert(Cursada)
-                .values(
-                    id=generate_uuid(),
-                    alumno_id=alumno.id,
-                    materia_id=materia.id,
-                    carrera_id=carrera.id,
-                    anio=anio,
-                    cuatrimestre=cuatrimestre,
-                    tipo_cursada=row.enrollment_type,
-                    estado_cursada=estado,
-                    nota=row.grade,
-                    fecha_inscripcion=row.enrollment_date,
-                    es_regular=row.is_regular,
-                    tipo_aprobacion=row.approval_type,
-                    anio_plan=row.plan_year,
-                    creditos=row.credits,
-                )
-                .on_conflict_do_update(
+        rows_to_upsert = list(values.values())
+        for start in range(0, len(rows_to_upsert), _UPSERT_CHUNK):
+            stmt = insert(Cursada).values(rows_to_upsert[start : start + _UPSERT_CHUNK])
+            await self.session.execute(
+                stmt.on_conflict_do_update(
                     constraint="uq_cursada_alumno_materia_carrera_cuatrimestre",
-                    set_=conflict_set,
+                    set_={
+                        "estado_cursada": stmt.excluded.estado_cursada,
+                        "nota": stmt.excluded.nota,
+                        "fecha_inscripcion": stmt.excluded.fecha_inscripcion,
+                        "es_regular": stmt.excluded.es_regular,
+                        "tipo_aprobacion": stmt.excluded.tipo_aprobacion,
+                        "anio_plan": stmt.excluded.anio_plan,
+                        # A row without credits keeps the stored ones.
+                        "creditos": func.coalesce(stmt.excluded.creditos, Cursada.creditos),
+                        "updated_at": func.now(),
+                    },
                 )
             )
-            await self.session.execute(stmt)
-            upserted += 1
 
         await self.session.commit()
         return upserted, skipped
