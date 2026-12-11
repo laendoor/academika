@@ -12,6 +12,8 @@ function jsonResponse(body: unknown, status = 200): Response {
 describe("lib/api/search", () => {
 	beforeEach(() => {
 		vi.stubGlobal("fetch", vi.fn());
+		// A 401 redirects to sign out, and jsdom cannot navigate.
+		vi.stubGlobal("location", { pathname: "/", search: "", assign: vi.fn() });
 	});
 
 	afterEach(() => {
