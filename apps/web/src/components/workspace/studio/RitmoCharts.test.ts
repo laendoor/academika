@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { comparado } from "@/components/workspace/studio/RitmoCharts";
+import {
+	comparado,
+	fuera,
+	indicadores,
+} from "@/components/workspace/studio/RitmoCharts";
 
 const fila = (
 	alu: string,
@@ -44,5 +48,53 @@ describe("comparado", () => {
 			{ n: 1, arya: 3, esperadas: 4 },
 			{ n: 2, arya: 5, esperadas: null },
 		]);
+	});
+});
+
+describe("indicadores y fuera", () => {
+	const serie = (
+		alu: string,
+		n: number,
+		aprobadas: number,
+		acumuladas: number,
+		esperadas: number | null,
+	) => ({
+		alu,
+		n,
+		aprobadas,
+		acumuladas,
+		esperadas,
+	});
+	// Bran keeps the plan's pace; Theon has 3, which the plan expected by his 1st cuatrimestre; Hodor's plan is unknown.
+	const rows = [
+		serie("bran", 1, 4, 4, 4),
+		serie("bran", 2, 4, 8, 8),
+		serie("bran", 3, 4, 12, 12),
+		serie("theon", 1, 3, 3, 4),
+		serie("theon", 2, 0, 3, 8),
+		serie("theon", 3, 0, 3, 12),
+		serie("hodor", 1, 1, 1, null),
+	];
+
+	it("el atraso son los cuatrimestres desde que el plan esperaba sus aprobadas; sin plan, no hay", () => {
+		const ind = indicadores(rows);
+		expect(ind.get("bran")).toEqual(0);
+		expect(ind.get("theon")).toEqual(2);
+		expect(ind.get("hodor")).toEqual(null);
+	});
+
+	it("adelantado al plan cuenta como 0", () => {
+		const ind = indicadores([
+			serie("arya", 1, 6, 6, 4),
+			serie("arya", 2, 6, 12, 8),
+		]);
+		expect(ind.get("arya")).toEqual(0);
+	});
+
+	it("deja afuera a quien sale del rango; sin plan, nunca", () => {
+		const ind = indicadores(rows);
+		expect(fuera(ind, [1, 5])).toEqual(new Set(["bran"]));
+		expect(fuera(ind, [0, 1])).toEqual(new Set(["theon"]));
+		expect(fuera(ind, [0, 2])).toEqual(new Set());
 	});
 });

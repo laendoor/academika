@@ -7,7 +7,6 @@ import {
 	Breadcrumbs,
 	Button,
 	Center,
-	Checkbox,
 	Grid,
 	Group,
 	LoadingOverlay,
@@ -39,9 +38,10 @@ import {
 	FiltrosResumen,
 } from "@/components/workspace/studio/FiltrosResumen";
 import {
+	AlumnosRitmo,
 	MAX_RITMO,
+	type Rango,
 	RitmoPanel,
-	ritmoColor,
 	useRitmo,
 	useRitmoView,
 } from "@/components/workspace/studio/RitmoCharts";
@@ -662,64 +662,6 @@ function useAvanceResults(full: AvanceState) {
 	return { results, error, loading };
 }
 
-// Which alumnos of the segment the Ritmo chart draws, each with its line's color.
-function AlumnosRitmo({
-	alus,
-	nombres,
-	hidden,
-	onChange,
-}: {
-	alus: string[];
-	nombres: Map<string, string>;
-	hidden: Set<string>;
-	onChange: (hidden: Set<string>) => void;
-}) {
-	const toggle = (alu: string) => {
-		const next = new Set(hidden);
-		if (!next.delete(alu)) next.add(alu);
-		onChange(next);
-	};
-	return (
-		<Stack gap="xs">
-			<Group justify="space-between">
-				<Text size="sm" fw={500}>
-					Alumnos en el gráfico ({alus.length - hidden.size}/{alus.length})
-				</Text>
-				<Group gap={4}>
-					<Button
-						size="compact-xs"
-						variant="subtle"
-						onClick={() => onChange(new Set())}
-					>
-						Todos
-					</Button>
-					<Button
-						size="compact-xs"
-						variant="subtle"
-						onClick={() => onChange(new Set(alus))}
-					>
-						Ninguno
-					</Button>
-				</Group>
-			</Group>
-			<ScrollArea.Autosize mah="50vh">
-				<Stack gap={6}>
-					{alus.map((alu) => (
-						<Checkbox
-							key={alu}
-							size="xs"
-							checked={!hidden.has(alu)}
-							onChange={() => toggle(alu)}
-							color={ritmoColor(alus, alu)}
-							label={nombres.get(alu) ?? alu}
-						/>
-					))}
-				</Stack>
-			</ScrollArea.Autosize>
-		</Stack>
-	);
-}
-
 const withCount = (label: string, n: number) => `${label} (${n})`;
 
 // The cascade (D6): each control's options come from the tree, with their counts, and reset the ones below.
@@ -912,9 +854,11 @@ export function AvanceView({
 	// The segment leaf's tab and the alumnos its Ritmo chart leaves out: the list to pick them lives in the right column.
 	const [leafTab, setLeafTab] = useState<string | null>("alumnos");
 	const [hidden, setHidden] = useState<Set<string>>(new Set());
+	const [atraso, setAtraso] = useState<Rango | null>(null);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a new segment starts on its alumnos, every one and every cuatrimestre shown
 	useEffect(() => {
 		setHidden(new Set());
+		setAtraso(null);
 		setLeafTab("alumnos");
 	}, [state.carrera, state.range, state.subrange]);
 	const go = (next: AvanceState) => {
@@ -1140,8 +1084,11 @@ export function AvanceView({
 									<AlumnosRitmo
 										alus={alus}
 										nombres={nombres}
+										rows={ritmo.rows}
 										hidden={hidden}
 										onChange={setHidden}
+										atraso={atraso}
+										onAtraso={setAtraso}
 									/>,
 								)
 							: ficha.controls

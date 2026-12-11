@@ -14,3 +14,4 @@ Alembic (naming, validación en CI).
 - No usar lazy loading en async SQLAlchemy — siempre `selectinload()` o `joinedload()`
 - IDs: siempre via `generate_uuid()` de `db.base` (package `academika-db`), nunca `uuid_utils.uuid7()` directo
 - UI: solo componentes de Mantine y sus style props; nada de `className`, `style={{}}` ni CSS propio (la única `className` es la de `next/font` en `<html>`, que expone las variables de fuente). Un ajuste visual va al `theme` (`apps/web/src/theme.ts`), nunca a una pantalla ([docs/DESIGN.md](docs/DESIGN.md))
+- UI: en una card del Studio, todo control (de la cascada o de un chart: eje, rango, filtros, switches, qué series mostrar) va en la columna de la derecha, nunca arriba ni al lado del chart; el chart lleva solo su título ([docs/DESIGN.md § Cards de métricas](docs/DESIGN.md))

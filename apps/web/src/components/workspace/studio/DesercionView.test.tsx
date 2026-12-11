@@ -84,6 +84,65 @@ describe("DesercionView", () => {
 		);
 	});
 
+	it("la tab Ritmo de una cohorte pide el ritmo de sus alumnos y pone sus controles a la derecha", async () => {
+		runMetrica.mockResolvedValue({
+			ok: true,
+			data: [1, 2].map((n) => ({
+				alu: "1",
+				nombre: "Stark, Arya",
+				n,
+				periodo: `2023-S${n}`,
+				acumuladas: n * 3,
+				esperadas: n * 4,
+			})),
+		});
+		render(
+			<Harness
+				initial={{ ...DESERCION_INITIAL, carreras: ["P"], cohorte: "2023" }}
+			/>,
+		);
+		fireEvent.click(await screen.findByRole("tab", { name: "Ritmo" }));
+		await waitFor(() =>
+			expect(runMetrica).toHaveBeenCalledWith("ritmo", {
+				carrera: "P",
+				alu: "1",
+			}),
+		);
+		expect(
+			await screen.findByText("Alumnos en el gráfico (1/1)"),
+		).toBeInTheDocument();
+		expect(screen.getByText("Cuatrimestres: 1–2")).toBeInTheDocument();
+		// The N slider gives way to the chart's controls.
+		expect(
+			screen.queryByRole("slider", {
+				name: "Cuatrimestres sin cursar para desertor",
+			}),
+		).not.toBeInTheDocument();
+	});
+
+	it("una cohorte de más de 500 alumnos no abre su ritmo, como un segmento de Avance", async () => {
+		runDesercion.mockImplementation(async (values) => ({
+			ok: true,
+			data: {
+				carrera: String(values.carrera),
+				n: Number(values.n),
+				referencia: "2026-S2",
+				cohortes: [],
+				alumnos: Array.from({ length: 501 }, (_, i) => ({
+					alu: String(i),
+					nombre: `Greyjoy, Theon ${i}`,
+				})),
+			},
+		}));
+		render(
+			<Harness
+				initial={{ ...DESERCION_INITIAL, carreras: ["P"], cohorte: "2023" }}
+			/>,
+		);
+		expect(await screen.findByRole("tab", { name: "Ritmo" })).toBeDisabled();
+		expect(runMetrica).not.toHaveBeenCalledWith("ritmo", expect.anything());
+	});
+
 	it("comparando, la fila baja en la carrera de su tabla", async () => {
 		render(
 			<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P", "W"] }} />,
