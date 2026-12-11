@@ -33,6 +33,7 @@ import { periodoIndex } from "@/components/workspace/studio/HistoriaCharts";
 import {
 	AlumnosRitmo,
 	MAX_RITMO,
+	type Rango,
 	RitmoPanel,
 	useRitmo,
 	useRitmoView,
@@ -240,10 +241,12 @@ function useCohorteView(
 	// The tab and the alumnos the Ritmo chart leaves out, as in Avance's segment leaf.
 	const [tab, setTab] = useState<string | null>("alumnos");
 	const [hidden, setHidden] = useState<Set<string>>(new Set());
+	const [atraso, setAtraso] = useState<Rango | null>(null);
 	const key = `${carrera}/${state.n}/${state.cohorte}`;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: another cohorte starts on its alumnos, every one shown
 	useEffect(() => {
 		setHidden(new Set());
+		setAtraso(null);
 		setTab("alumnos");
 	}, [key]);
 	const on = Boolean(state.cohorte) && !state.alumno && tab === "ritmo";
@@ -289,6 +292,8 @@ function useCohorteView(
 					rows={ritmo.rows}
 					hidden={hidden}
 					onChange={setHidden}
+					atraso={atraso}
+					onAtraso={setAtraso}
 				/>,
 			)
 		: undefined;

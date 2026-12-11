@@ -1,10 +1,12 @@
 import { fireEvent, screen } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
 	AlumnosRitmo,
 	EficienciaChart,
 	EficienciaTooltip,
+	type Rango,
 	RitmoComparado,
 	RitmoControls,
 	RitmoDot,
@@ -13,6 +15,7 @@ import {
 	ritmoColor,
 	sobreElPunto,
 } from "@/components/workspace/studio/RitmoCharts";
+import type { MetricaRow } from "@/lib/api/analytics";
 import { render } from "@/test-utils";
 
 const fila = (alu: string, n: number, periodo: string, acumuladas: number) => ({
@@ -273,6 +276,42 @@ describe("RitmoControls", () => {
 	});
 });
 
+// Owns hidden and the range like AvanceView and useCohorteView do.
+function Harness({
+	rows,
+	nombres,
+	onChange,
+}: {
+	rows: MetricaRow[];
+	nombres: Map<string, string>;
+	onChange: (h: Set<string>) => void;
+}) {
+	const [hidden, setHidden] = useState<Set<string>>(new Set());
+	const [atraso, setAtraso] = useState<Rango | null>(null);
+	const [shown, setShown] = useState(true);
+	return (
+		<>
+			<button type="button" onClick={() => setShown(!shown)}>
+				tab
+			</button>
+			{shown && (
+				<AlumnosRitmo
+					alus={["bran", "theon", "hodor"]}
+					nombres={nombres}
+					rows={rows}
+					hidden={hidden}
+					onChange={(h) => {
+						setHidden(h);
+						onChange(h);
+					}}
+					atraso={atraso}
+					onAtraso={setAtraso}
+				/>
+			)}
+		</>
+	);
+}
+
 describe("AlumnosRitmo", () => {
 	// Bran keeps the plan; Theon is 2 cuatrimestres late; Hodor has no plan and no name in the list.
 	const serie = (
@@ -302,15 +341,7 @@ describe("AlumnosRitmo", () => {
 
 	it("el rango de atraso oculta de una vez a los que quedan afuera; sin plan, nunca", () => {
 		const onChange = vi.fn();
-		render(
-			<AlumnosRitmo
-				alus={["bran", "theon", "hodor"]}
-				nombres={nombres}
-				rows={rows}
-				hidden={new Set()}
-				onChange={onChange}
-			/>,
-		);
+		render(<Harness rows={rows} nombres={nombres} onChange={onChange} />);
 		expect(
 			screen.getByText("Cuatrimestres de atraso: 0 a 2"),
 		).toBeInTheDocument();
@@ -324,6 +355,21 @@ describe("AlumnosRitmo", () => {
 		expect(onChange).toHaveBeenLastCalledWith(new Set(["bran"]));
 	});
 
+	it("el rango aplicado sobrevive a desmontar el filtro, y Todos lo suelta", () => {
+		render(<Harness rows={rows} nombres={nombres} onChange={vi.fn()} />);
+		fireEvent.keyDown(screen.getAllByRole("slider")[0], { key: "ArrowRight" });
+		fireEvent.click(screen.getByText("tab"));
+		fireEvent.click(screen.getByText("tab"));
+		expect(
+			screen.getByText("Cuatrimestres de atraso: 1 a 2"),
+		).toBeInTheDocument();
+		fireEvent.click(screen.getByText("Todos"));
+		expect(
+			screen.getByText("Cuatrimestres de atraso: 0 a 2"),
+		).toBeInTheDocument();
+		expect(screen.getByText("Alumnos en el gráfico (3/3)")).toBeInTheDocument();
+	});
+
 	it("sin filas todavía, no hay filtro", () => {
 		render(
 			<AlumnosRitmo
@@ -332,6 +378,8 @@ describe("AlumnosRitmo", () => {
 				rows={null}
 				hidden={new Set()}
 				onChange={vi.fn()}
+				atraso={null}
+				onAtraso={vi.fn()}
 			/>,
 		);
 		expect(screen.queryByRole("slider")).not.toBeInTheDocument();

@@ -40,6 +40,7 @@ import {
 import {
 	AlumnosRitmo,
 	MAX_RITMO,
+	type Rango,
 	RitmoPanel,
 	useRitmo,
 	useRitmoView,
@@ -853,9 +854,11 @@ export function AvanceView({
 	// The segment leaf's tab and the alumnos its Ritmo chart leaves out: the list to pick them lives in the right column.
 	const [leafTab, setLeafTab] = useState<string | null>("alumnos");
 	const [hidden, setHidden] = useState<Set<string>>(new Set());
+	const [atraso, setAtraso] = useState<Rango | null>(null);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a new segment starts on its alumnos, every one and every cuatrimestre shown
 	useEffect(() => {
 		setHidden(new Set());
+		setAtraso(null);
 		setLeafTab("alumnos");
 	}, [state.carrera, state.range, state.subrange]);
 	const go = (next: AvanceState) => {
@@ -1084,6 +1087,8 @@ export function AvanceView({
 										rows={ritmo.rows}
 										hidden={hidden}
 										onChange={setHidden}
+										atraso={atraso}
+										onAtraso={setAtraso}
 									/>,
 								)
 							: ficha.controls

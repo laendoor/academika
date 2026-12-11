@@ -514,6 +514,8 @@ export function AlumnosRitmo({
 	rows,
 	hidden,
 	onChange,
+	atraso,
+	onAtraso,
 }: {
 	alus: string[];
 	nombres: Map<string, string>;
@@ -521,10 +523,18 @@ export function AlumnosRitmo({
 	rows: MetricaRow[] | null;
 	hidden: Set<string>;
 	onChange: (hidden: Set<string>) => void;
+	/** The atraso range last applied; null when nothing filters. Owned with hidden, so both reset together. */
+	atraso: Rango | null;
+	onAtraso: (atraso: Rango | null) => void;
 }) {
 	const toggle = (alu: string) => {
 		const next = new Set(hidden);
 		if (!next.delete(alu)) next.add(alu);
+		onChange(next);
+	};
+	// Todos/Ninguno override the range, so the slider goes back to showing no filter.
+	const all = (next: Set<string>) => {
+		onAtraso(null);
 		onChange(next);
 	};
 	return (
@@ -532,7 +542,11 @@ export function AlumnosRitmo({
 			{rows && rows.length > 0 && (
 				<FiltrosRitmo
 					rows={rows}
-					onChange={(f) => onChange(fuera(indicadores(rows), f))}
+					value={atraso}
+					onChange={(r) => {
+						onAtraso(r);
+						onChange(fuera(indicadores(rows), r));
+					}}
 				/>
 			)}
 			<Group justify="space-between">
@@ -543,14 +557,14 @@ export function AlumnosRitmo({
 					<Button
 						size="compact-xs"
 						variant="subtle"
-						onClick={() => onChange(new Set())}
+						onClick={() => all(new Set())}
 					>
 						Todos
 					</Button>
 					<Button
 						size="compact-xs"
 						variant="subtle"
-						onClick={() => onChange(new Set(alus))}
+						onClick={() => all(new Set(alus))}
 					>
 						Ninguno
 					</Button>
@@ -584,83 +598,59 @@ function atraso(serie: MetricaRow[]): number | null {
 	return llega ? Number(last.n) - Number(llega.n) : 0;
 }
 
-export interface Indicadores {
-	/** Cuatrimestres past the one where the plan expected the alumno's acumuladas; null without a plan. */
-	atraso: number | null;
-}
+export type Rango = [number, number];
 
-/** Per alumno, the value the filter ranges over, from their own series (already sorted by n). */
-export function indicadores(rows: MetricaRow[]): Map<string, Indicadores> {
-	const porAlu = new Map<string, MetricaRow[]>();
-	for (const r of rows)
-		porAlu.set(String(r.alu), [...(porAlu.get(String(r.alu)) ?? []), r]);
-	return new Map(
-		[...porAlu].map(([alu, serie]) => {
-			return [
-				alu,
-				{
-					atraso: atraso(serie),
-				},
-			];
-		}),
-	);
-}
-
-export interface Filtros {
-	atraso: [number, number];
+/** Per alumno, cuatrimestres past the one where the plan expected their acumuladas; null without a plan. Rows come sorted by n. */
+export function indicadores(rows: MetricaRow[]): Map<string, number | null> {
+	const porAlu = Map.groupBy(rows, (r) => String(r.alu));
+	return new Map([...porAlu].map(([alu, serie]) => [alu, atraso(serie)]));
 }
 
 /** The alumnos outside the atraso range; one with no plan is never left out. */
-export function fuera(ind: Map<string, Indicadores>, f: Filtros): Set<string> {
-	const en = (v: number, [a, b]: [number, number]) => v >= a && v <= b;
+export function fuera(
+	ind: Map<string, number | null>,
+	[a, b]: Rango,
+): Set<string> {
 	return new Set(
 		[...ind]
-			.filter(([, i]) => !(i.atraso == null || en(i.atraso, f.atraso)))
+			.filter(([, v]) => v != null && (v < a || v > b))
 			.map(([alu]) => alu),
 	);
 }
 
-const extremos = (vs: number[]): [number, number] => [
-	Math.min(...vs),
-	Math.max(...vs),
-];
-
 // A range that hides every alumno outside it at once; the checkboxes below still add or take one.
 function FiltrosRitmo({
 	rows,
+	value,
 	onChange,
 }: {
 	rows: MetricaRow[];
-	onChange: (f: Filtros) => void;
+	value: Rango | null;
+	onChange: (r: Rango) => void;
 }) {
-	const ind = [...indicadores(rows).values()];
-	const limites: Filtros = {
-		atraso: extremos(ind.flatMap((i) => (i.atraso == null ? [] : [i.atraso]))),
-	};
-	const [f, setF] = useState<Filtros>(limites);
-	const set = (next: Filtros) => {
-		setF(next);
-		onChange(next);
-	};
+	const vs = [...indicadores(rows).values()].filter((v) => v != null);
+	const limites: Rango = [Math.min(...vs), Math.max(...vs)];
+	// Only while dragging: once released, the range lives with the caller.
+	const [drag, setDrag] = useState<Rango | null>(null);
+	const [a, b] = drag ?? value ?? limites;
+	if (!(Number.isFinite(limites[0]) && limites[0] < limites[1])) return null;
 	return (
-		<Stack gap="sm">
-			{Number.isFinite(limites.atraso[0]) &&
-				limites.atraso[0] < limites.atraso[1] && (
-					<Stack gap={4}>
-						<Text size="sm" fw={500}>
-							Cuatrimestres de atraso: {f.atraso[0]} a {f.atraso[1]}
-						</Text>
-						<RangeSlider
-							aria-label="Cuatrimestres de atraso"
-							min={limites.atraso[0]}
-							max={limites.atraso[1]}
-							minRange={0}
-							value={f.atraso}
-							onChange={(atraso) => setF({ ...f, atraso })}
-							onChangeEnd={(atraso) => set({ ...f, atraso })}
-						/>
-					</Stack>
-				)}
+		<Stack gap={4}>
+			<Text size="sm" fw={500}>
+				Cuatrimestres de atraso: {a} a {b}
+			</Text>
+			<RangeSlider
+				aria-label="Cuatrimestres de atraso"
+				min={limites[0]}
+				max={limites[1]}
+				minRange={0}
+				value={[a, b]}
+				onChange={setDrag}
+				onChangeEnd={(r) => {
+					setDrag(null);
+					onChange(r);
+				}}
+			/>
 		</Stack>
 	);
 }

@@ -78,9 +78,9 @@ describe("indicadores y fuera", () => {
 
 	it("el atraso son los cuatrimestres desde que el plan esperaba sus aprobadas; sin plan, no hay", () => {
 		const ind = indicadores(rows);
-		expect(ind.get("bran")).toEqual({ atraso: 0 });
-		expect(ind.get("theon")).toEqual({ atraso: 2 });
-		expect(ind.get("hodor")).toEqual({ atraso: null });
+		expect(ind.get("bran")).toEqual(0);
+		expect(ind.get("theon")).toEqual(2);
+		expect(ind.get("hodor")).toEqual(null);
 	});
 
 	it("adelantado al plan cuenta como 0", () => {
@@ -88,13 +88,13 @@ describe("indicadores y fuera", () => {
 			serie("arya", 1, 6, 6, 4),
 			serie("arya", 2, 6, 12, 8),
 		]);
-		expect(ind.get("arya")).toEqual({ atraso: 0 });
+		expect(ind.get("arya")).toEqual(0);
 	});
 
 	it("deja afuera a quien sale del rango; sin plan, nunca", () => {
 		const ind = indicadores(rows);
-		expect(fuera(ind, { atraso: [1, 5] })).toEqual(new Set(["bran"]));
-		expect(fuera(ind, { atraso: [0, 1] })).toEqual(new Set(["theon"]));
-		expect(fuera(ind, { atraso: [0, 2] })).toEqual(new Set());
+		expect(fuera(ind, [1, 5])).toEqual(new Set(["bran"]));
+		expect(fuera(ind, [0, 1])).toEqual(new Set(["theon"]));
+		expect(fuera(ind, [0, 2])).toEqual(new Set());
 	});
 });
