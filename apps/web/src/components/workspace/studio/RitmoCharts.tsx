@@ -511,11 +511,14 @@ function VentanaControl({
 export function AlumnosRitmo({
 	alus,
 	nombres,
+	rows,
 	hidden,
 	onChange,
 }: {
 	alus: string[];
 	nombres: Map<string, string>;
+	/** The chart's rows: the filters read each alumno's series from them. */
+	rows: MetricaRow[] | null;
 	hidden: Set<string>;
 	onChange: (hidden: Set<string>) => void;
 }) {
@@ -526,6 +529,12 @@ export function AlumnosRitmo({
 	};
 	return (
 		<Stack gap="xs">
+			{rows && rows.length > 0 && (
+				<FiltrosRitmo
+					rows={rows}
+					onChange={(f) => onChange(fuera(indicadores(rows), f))}
+				/>
+			)}
 			<Group justify="space-between">
 				<Text size="sm" fw={500}>
 					Alumnos en el gráfico ({alus.length - hidden.size}/{alus.length})
@@ -561,6 +570,97 @@ export function AlumnosRitmo({
 					))}
 				</Stack>
 			</ScrollArea.Autosize>
+		</Stack>
+	);
+}
+
+// Ahead of the plan reads as 0: past the alumno's last row the series does not say when the plan gets there.
+function atraso(serie: MetricaRow[]): number | null {
+	const last = serie[serie.length - 1];
+	if (last.esperadas == null) return null;
+	const llega = serie.find(
+		(r) => Number(r.esperadas) >= Number(last.acumuladas),
+	);
+	return llega ? Number(last.n) - Number(llega.n) : 0;
+}
+
+export interface Indicadores {
+	/** Cuatrimestres past the one where the plan expected the alumno's acumuladas; null without a plan. */
+	atraso: number | null;
+}
+
+/** Per alumno, the value the filter ranges over, from their own series (already sorted by n). */
+export function indicadores(rows: MetricaRow[]): Map<string, Indicadores> {
+	const porAlu = new Map<string, MetricaRow[]>();
+	for (const r of rows)
+		porAlu.set(String(r.alu), [...(porAlu.get(String(r.alu)) ?? []), r]);
+	return new Map(
+		[...porAlu].map(([alu, serie]) => {
+			return [
+				alu,
+				{
+					atraso: atraso(serie),
+				},
+			];
+		}),
+	);
+}
+
+export interface Filtros {
+	atraso: [number, number];
+}
+
+/** The alumnos outside the atraso range; one with no plan is never left out. */
+export function fuera(ind: Map<string, Indicadores>, f: Filtros): Set<string> {
+	const en = (v: number, [a, b]: [number, number]) => v >= a && v <= b;
+	return new Set(
+		[...ind]
+			.filter(([, i]) => !(i.atraso == null || en(i.atraso, f.atraso)))
+			.map(([alu]) => alu),
+	);
+}
+
+const extremos = (vs: number[]): [number, number] => [
+	Math.min(...vs),
+	Math.max(...vs),
+];
+
+// A range that hides every alumno outside it at once; the checkboxes below still add or take one.
+function FiltrosRitmo({
+	rows,
+	onChange,
+}: {
+	rows: MetricaRow[];
+	onChange: (f: Filtros) => void;
+}) {
+	const ind = [...indicadores(rows).values()];
+	const limites: Filtros = {
+		atraso: extremos(ind.flatMap((i) => (i.atraso == null ? [] : [i.atraso]))),
+	};
+	const [f, setF] = useState<Filtros>(limites);
+	const set = (next: Filtros) => {
+		setF(next);
+		onChange(next);
+	};
+	return (
+		<Stack gap="sm">
+			{Number.isFinite(limites.atraso[0]) &&
+				limites.atraso[0] < limites.atraso[1] && (
+					<Stack gap={4}>
+						<Text size="sm" fw={500}>
+							Cuatrimestres de atraso: {f.atraso[0]} a {f.atraso[1]}
+						</Text>
+						<RangeSlider
+							aria-label="Cuatrimestres de atraso"
+							min={limites.atraso[0]}
+							max={limites.atraso[1]}
+							minRange={0}
+							value={f.atraso}
+							onChange={(atraso) => setF({ ...f, atraso })}
+							onChangeEnd={(atraso) => set({ ...f, atraso })}
+						/>
+					</Stack>
+				)}
 		</Stack>
 	);
 }

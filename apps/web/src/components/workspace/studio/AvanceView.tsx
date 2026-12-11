@@ -1081,6 +1081,7 @@ export function AvanceView({
 									<AlumnosRitmo
 										alus={alus}
 										nombres={nombres}
+										rows={ritmo.rows}
 										hidden={hidden}
 										onChange={setHidden}
 									/>,

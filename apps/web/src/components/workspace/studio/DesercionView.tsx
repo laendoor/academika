@@ -286,6 +286,7 @@ function useCohorteView(
 				<AlumnosRitmo
 					alus={alus}
 					nombres={nombres}
+					rows={ritmo.rows}
 					hidden={hidden}
 					onChange={setHidden}
 				/>,
