@@ -120,6 +120,29 @@ describe("DesercionView", () => {
 		).not.toBeInTheDocument();
 	});
 
+	it("una cohorte de más de 500 alumnos no abre su ritmo, como un segmento de Avance", async () => {
+		runDesercion.mockImplementation(async (values) => ({
+			ok: true,
+			data: {
+				carrera: String(values.carrera),
+				n: Number(values.n),
+				referencia: "2026-S2",
+				cohortes: [],
+				alumnos: Array.from({ length: 501 }, (_, i) => ({
+					alu: String(i),
+					nombre: `Greyjoy, Theon ${i}`,
+				})),
+			},
+		}));
+		render(
+			<Harness
+				initial={{ ...DESERCION_INITIAL, carreras: ["P"], cohorte: "2023" }}
+			/>,
+		);
+		expect(await screen.findByRole("tab", { name: "Ritmo" })).toBeDisabled();
+		expect(runMetrica).not.toHaveBeenCalledWith("ritmo", expect.anything());
+	});
+
 	it("comparando, la fila baja en la carrera de su tabla", async () => {
 		render(
 			<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P", "W"] }} />,
