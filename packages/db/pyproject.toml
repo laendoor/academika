@@ -3,7 +3,7 @@ name = "academika-db"
 version = "0.7.0"
 requires-python = ">=3.13"
 dependencies = [
-    "sqlalchemy[asyncio]>=2.1.9",
+    "sqlalchemy[asyncio]>=2.1.10",
     "uuid-utils>=1.3.0",
 ]
 
