@@ -168,6 +168,7 @@ Reglas:
   único parcial en la base).
 - La aceptada se vincula al alumno con el mismo DNI si existe (por eso se importa después de `datos_personales`).
   Las cohortes sin alumno detrás quedan con `alumno_id` vacío.
+  El vínculo es solo por DNI: no exige que el alumno tenga un `alumno_carrera` en esa carrera.
 - Reimportar el mismo archivo no duplica: la clave es `(DNI, carrera, Fecha_Inscripcion)`.
 - Se descartan, y cuentan como descartadas en el log: estado desconocido, fecha inválida, carrera o plan
   inexistente.
