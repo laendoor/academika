@@ -15,7 +15,7 @@ from app.services.guarani_upload_service import GuaraniUploadService
 
 async def test_imports_without_skips_and_a_tpi_graduate_is_at_100(db_session: AsyncSession, tmp_path: Path) -> None:
     pairs = gen.generate(1.0, 186)
-    gen.write(pairs, tmp_path, "ts")
+    gen.write(pairs, gen.inscripciones_carrera(pairs, 1.0, 186), tmp_path, "ts")
     files = [(f.name, f.read_bytes()) for f in tmp_path.glob("*.csv")]
     # The same order the upload uses: carreras and materias before what references them.
     ordered = GuaraniUploadService(session_factory=None)._sort_by_dependency(files)  # type: ignore[arg-type]
@@ -40,7 +40,7 @@ async def test_avance_de_la_carrera_mas_grande_no_hace_una_query_por_alumno(
     db_session: AsyncSession, tmp_path: Path
 ) -> None:
     pairs = gen.generate(1.0, 186)
-    gen.write(pairs, tmp_path, "ts")
+    gen.write(pairs, gen.inscripciones_carrera(pairs, 1.0, 186), tmp_path, "ts")
     files = [(f.name, f.read_bytes()) for f in tmp_path.glob("*.csv")]
     service = GuaraniImporterService(db_session)
     for _, raw in GuaraniUploadService(session_factory=None)._sort_by_dependency(files):  # type: ignore[arg-type]

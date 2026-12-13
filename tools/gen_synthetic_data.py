@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Synthetic Guaraní export for TPI (P) and LI (W), cohorts 2016–2025 (#186).
+"""Synthetic Guaraní export for TPI (P) and LI (W), cohorts 2016–2025 (#186), plus the degree
+enrollments since each degree started, rejections included (#225).
 
 Representative in shape, not precise: see synthetic-data/README.md for sources and assumptions.
 Each run writes a complete uploadable set to synthetic-data/<ts>-s<seed>-x<scale>/, every file
@@ -18,7 +19,7 @@ import shutil
 import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from statistics import median
 from types import SimpleNamespace
@@ -60,6 +61,15 @@ NUEVOS_INSCRIPTOS = {
         2025: 304,
     },
 }
+# Before 2016 there are degree enrollments but no synthetic alumno behind them (#225).
+NUEVOS_INSCRIPTOS_PREVIOS = {
+    "P": {2007: 41, 2008: 94, 2009: 102, 2010: 138, 2011: 149, 2012: 113, 2013: 166, 2014: 102, 2015: 89},
+    "W": {2013: 23, 2014: 94, 2015: 97},
+}
+INICIO = {"P": 2007, "W": 2013}  # first cohort of each degree: no application before the year ahead
+RECHAZO = 0.28  # share of rejected degree enrollments: 25–30% in the real Guaraní exports
+REINTENTO = 0.35  # share of rejected people who apply again and get in (assumption)
+INGRESO_2C = 0.30  # share of ingresantes in the second term (assumption: the exports have both, no ratio)
 SAMPLE = 0.10  # D4: ~10% of each cohort at scale 1.0
 LAST_YEAR = 2025  # the export is a snapshot of August 2025: the last finished term is 2025-S1
 # Bottleneck materias multiply the failure rate (assumption): weak students fail them most, steady ones still pass.
@@ -155,6 +165,8 @@ class Pair:
     carrera: str
     cohorte: int
     plan: Plan
+    ingreso: date = date(2016, 3, 1)
+    pase: bool = False  # comes from another degree or university: may skip the introductorio
     historia: list[dict] = field(default_factory=list)
     inscripciones: list[dict] = field(default_factory=list)
 
@@ -163,6 +175,7 @@ def simulate(pair: Pair, rng: random.Random, cupos: Counter) -> None:
     """`cupos` counts how often each optativa was taken so far, shared across students: the least
     taken goes first, as limited cupos spread students over the optativas."""
     plan, n_terms = pair.plan, terms_until_now(pair.cohorte)
+    inicio = 0 if pair.ingreso.month < 7 else 1  # a 2C ingresante has no first-term history
     # Archetype (assumption, D5): ~1/3 drop out in year one, ~1/6 later; the rest are still enrolled.
     roll = rng.random()
     if roll < 0.35:
@@ -171,6 +184,8 @@ def simulate(pair: Pair, rng: random.Random, cupos: Counter) -> None:
         last = rng.randint(2, n_terms - 5)
     else:
         last = n_terms - 1
+    # A 2C ingresante of the snapshot year has no finished term yet.
+    last = min(max(last, inicio), n_terms - 1)
     skill = rng.uniform(0.5, 0.9)
     engagement = rng.betavariate(2.5, 1.4)  # chance of taking courses in a given term
     steady = last == n_terms - 1 and rng.random() < 0.05  # a few steady students: the long tail of progress
@@ -184,12 +199,15 @@ def simulate(pair: Pair, rng: random.Random, cupos: Counter) -> None:
     if rng.random() < 0.06:  # equivalencias at ingreso
         introductorias = sorted(c for c, m in plan.materias.items() if m.nucleo == "introductorio")
         for code in rng.sample(introductorias, k=rng.randint(1, 2)):
-            pair.historia.append(_row(pair, code, date(pair.cohorte, 3, rng.randint(2, 28)), "A", "A", "Equivalencia"))
+            pair.historia.append(_row(pair, code, pair.ingreso, "A", "A", "Equivalencia"))
             aprobadas.add(code)
+        pair.pase = True
 
-    def disponibles() -> list[str]:
+    def disponibles(primero: bool = False) -> list[str]:
         out = []
         for code, m in plan.materias.items():
+            if primero and not pair.pase and m.nucleo != "introductorio":
+                continue
             if code in aprobadas or not set(plan.requisitos.get(code, [])) <= aprobadas:
                 continue
             requeridas = plan.electivas.get(m.nucleo)
@@ -213,13 +231,14 @@ def simulate(pair: Pair, rng: random.Random, cupos: Counter) -> None:
         ordenadas = sorted(pos, key=pos.get)
         return [c for c in ordenadas if pos[c] < 3] + electivas + [c for c in ordenadas if pos[c] >= 3]
 
-    for t in range(last + 1):
-        if t > 0 and rng.random() > engagement:
+    for t in range(inicio, last + 1):
+        if t > inicio and rng.random() > engagement:
             continue
         cupo = rng.choice((5, 6)) if steady else rng.choice((2, 3, 3, 4, 4, 5))
         electivas_en_curso: Counter = Counter()
         elegidas = []
-        for code in disponibles():
+        # Ingresantes start with the introductorio, unless they come from another degree or university.
+        for code in disponibles(primero=t == inicio):
             nucleo = plan.materias[code].nucleo
             if nucleo in plan.electivas:
                 # Never more electives at once than the plan still asks for: max 3 optativas approved (D11).
@@ -253,7 +272,7 @@ def simulate(pair: Pair, rng: random.Random, cupos: Counter) -> None:
 
     if last == n_terms - 1:  # still enrolled: inscribed to the current term (2025-S2, August)
         cursadas_2025 = {r["Cod.Materia"] for r in pair.historia if r["Fecha"].endswith("/2025")}
-        proximas = [c for c in disponibles() if c not in pendientes and c not in cursadas_2025]
+        proximas = [c for c in disponibles(primero=not pair.historia) if c not in pendientes and c not in cursadas_2025]
         for code in proximas[: rng.choice((0, 1, 2, 3))]:
             pair.inscripciones.append(_inscripcion(pair, code, date(2025, 8, rng.randint(4, 20)), rng))
         # Some also show the S1 inscription to what is still pending approval: two terms in the file.
@@ -317,6 +336,10 @@ def generate(scale: float, seed: int) -> list[Pair]:
                 legajo += 1
                 pairs.append(_new_pair(rng, fake, legajo, carrera, cohorte, planes))
     _doble_carrera(pairs, rng)
+    for pair in pairs:
+        # Its own RNG, so the ingreso term does not reshuffle the rest of the sample.
+        r = random.Random(f"{seed}-ingreso-{pair.legajo}-{pair.carrera}")  # noqa: S311
+        pair.ingreso = date(pair.cohorte, 8 if r.random() < INGRESO_2C else 3, pair.legajo % 20 + 1)
     cupos: Counter = Counter()
     for pair in pairs:
         simulate(pair, random.Random(f"{seed}-{pair.legajo}-{pair.carrera}"), cupos)  # noqa: S311
@@ -349,8 +372,15 @@ def _doble_carrera(pairs: list[Pair], rng: random.Random) -> None:
         seat = bucket.pop()
         usados |= {base.legajo, seat.legajo}
         seat.legajo, seat.dni, seat.apellido, seat.nombre, seat.email = (
-            base.legajo, base.dni, base.apellido, base.nombre, base.email
+            base.legajo,
+            base.dni,
+            base.apellido,
+            base.nombre,
+            base.email,
         )
+        # The seat in the later cohort comes from the other degree; same cohort, either one.
+        later = seat if seat.cohorte > base.cohorte or rng.random() < 0.5 else base
+        later.pase = True
         k -= 1
 
 
@@ -366,7 +396,109 @@ def _new_pair(rng: random.Random, fake: Faker, legajo: int, carrera: str, cohort
 # ── Output ───────────────────────────────────────────────────────────────────
 
 
-def write(pairs: list[Pair], out: Path, ts: str) -> None:
+def inscripciones_carrera(pairs: list[Pair], scale: float, seed: int) -> list[dict]:
+    """Degree enrollments (#225): one aceptada per alumno, same fecha de ingreso, plus pre-2016 cohorts
+    with no alumno behind them, rejections (some of them apply again and get in) and a few pendientes."""
+    rng = random.Random(f"{seed}-inscripciones-carrera")  # noqa: S311
+    fake = Faker("es_AR")
+    fake.seed_instance(f"{seed}-inscripciones-carrera")
+    planes = load_planes()
+    usados = {p.dni for p in pairs}
+
+    def nombre_falso() -> str:
+        return f"{fake.first_name()} {fake.last_name()}"  # fake.name() adds titles like "Dr(a)."
+
+    rows: list[dict] = []
+
+    def dni_nuevo(cohorte: int) -> str:
+        while (dni := str(38_000_000 + (cohorte - 2016) * 700_000 + rng.randint(0, 699_999))) in usados:
+            pass
+        usados.add(dni)
+        return dni
+
+    def ingreso_al_azar(cohorte: int) -> date:
+        return date(cohorte, 8 if rng.random() < INGRESO_2C else 3, rng.randint(1, 20))
+
+    def inscripcion_para(ingreso: date) -> date:
+        # Applications close a few months before each term starts.
+        return ingreso - timedelta(days=rng.randint(60, 120))
+
+    def fila(dni: str, nombre: str, carrera: str, plan: int, inscripcion: date, ingreso: date | None, estado: str):
+        rows.append(
+            {
+                "DNI": dni,
+                "Nombre completo": nombre,
+                "Codigo_carrera": carrera,
+                "Plan": plan,
+                "Fecha_Inscripcion": inscripcion.strftime("%d/%m/%Y"),
+                "Fecha_Ingreso": ingreso.strftime("%d/%m/%Y") if ingreso else "",
+                "Estado": estado,
+            }
+        )
+
+    def rechazos(dni: str, nombre: str, carrera: str, plan: int, antes_de: date) -> int:
+        """One or two earlier rejected applications, a term or a year apart."""
+        fechas = [
+            antes_de - timedelta(days=182 * i + rng.randint(0, 20)) for i in range(1, rng.choice((1, 1, 1, 2)) + 1)
+        ]
+        fechas = [f for f in fechas if f >= date(INICIO[carrera] - 1, 9, 1)]
+        for fecha in fechas:
+            fila(dni, nombre, carrera, plan, fecha, None, "Rechazado")
+        return len(fechas)
+
+    aceptadas: Counter = Counter()
+    rechazadas = 0
+    # (dni, nombre, carrera, cohorte, ingreso) per accepted person: alumnos first, then the pre-2016 cohorts.
+    personas = [(p.dni, f"{p.nombre} {p.apellido}", p.carrera, p.cohorte, p.plan.anio, p.ingreso) for p in pairs]
+    for carrera, cohortes in NUEVOS_INSCRIPTOS_PREVIOS.items():
+        for cohorte, ni in cohortes.items():
+            for _ in range(max(1, round(ni * SAMPLE * scale * rng.uniform(1 - COHORT_JITTER, 1 + COHORT_JITTER)))):
+                ingreso = ingreso_al_azar(cohorte)
+                # ponytail: pre-2016 cohorts use the 2015 plans; TPI 2010 and LI 2012 are another ticket.
+                plan = planes[(carrera, plan_de(carrera, cohorte))].anio
+                personas.append((dni_nuevo(cohorte), nombre_falso(), carrera, cohorte, plan, ingreso))
+
+    # Rejections that end up accepted: REINTENTO of all rejected people, the rest never get in.
+    total_rechazadas = round(len(personas) * RECHAZO / (1 - RECHAZO))
+    for dni, nombre, carrera, cohorte, plan, ingreso in personas:
+        inscripcion = inscripcion_para(ingreso)
+        if rng.random() < REINTENTO * total_rechazadas / len(personas):
+            rechazadas += rechazos(dni, nombre, carrera, plan, inscripcion)
+        fila(dni, nombre, carrera, plan, inscripcion, ingreso, "Aceptado")
+        aceptadas[(carrera, cohorte)] += 1
+
+    # People who never get in, spread like the accepted ones.
+    cohortes = list(aceptadas)
+    pesos = [aceptadas[c] for c in cohortes]
+    while rechazadas < total_rechazadas:
+        carrera, cohorte = rng.choices(cohortes, weights=pesos)[0]
+        ingreso = ingreso_al_azar(cohorte)
+        plan = planes[(carrera, plan_de(carrera, cohorte))].anio
+        dni, nombre = dni_nuevo(cohorte), nombre_falso()
+        fila(dni, nombre, carrera, plan, inscripcion_para(ingreso), None, "Rechazado")
+        rechazadas += 1
+        if rng.random() < 0.15:  # some try again and are rejected again
+            rechazadas += rechazos(dni, nombre, carrera, plan, inscripcion_para(ingreso))
+
+    # Pendientes: applications for 2026 still open at the August 2025 snapshot.
+    for _ in range(max(1, round(0.05 * aceptadas[("P", LAST_YEAR)] + 0.05 * aceptadas[("W", LAST_YEAR)]))):
+        carrera = rng.choice(("P", "W"))
+        plan = planes[(carrera, plan_de(carrera, LAST_YEAR + 1))].anio
+        fila(
+            dni_nuevo(LAST_YEAR + 1),
+            nombre_falso(),
+            carrera,
+            plan,
+            date(LAST_YEAR, 8, rng.randint(1, 20)),
+            None,
+            "Pendiente",
+        )
+
+    rows.sort(key=lambda r: (datetime.strptime(r["Fecha_Inscripcion"], "%d/%m/%Y"), r["Codigo_carrera"], r["DNI"]))
+    return rows
+
+
+def write(pairs: list[Pair], inscripciones: list[dict], out: Path, ts: str) -> None:
     out.mkdir(parents=True, exist_ok=True)
     for f in sorted(ESTRUCTURA.glob("*.csv")):
         shutil.copyfile(f, out / f"{f.stem}_{ts}.csv")
@@ -377,7 +509,7 @@ def write(pairs: list[Pair], out: Path, ts: str) -> None:
             "Apellido": p.apellido,
             "Nombre": p.nombre,
             "Email": p.email,
-            "Fecha": date(p.cohorte, 3, p.legajo % 20 + 1).strftime("%d/%m/%Y"),
+            "Fecha": p.ingreso.strftime("%d/%m/%Y"),
             "Código de Carrera": p.carrera,
             "Plan de Estudios": p.plan.anio,
         }
@@ -386,6 +518,7 @@ def write(pairs: list[Pair], out: Path, ts: str) -> None:
     _write_csv(out / f"datos_personales_{ts}.csv", personales)
     _write_csv(out / f"alumnos_guarani_{ts}.csv", [r for p in pairs for r in p.historia])
     _write_csv(out / f"inscripciones_{ts}.csv", [r for p in pairs for r in p.inscripciones])
+    _write_csv(out / f"inscripciones_carrera_{ts}.csv", inscripciones)
 
 
 def _ascii(s: str) -> str:
@@ -404,9 +537,9 @@ def _write_csv(path: Path, rows: list[dict]) -> None:
 # ── Acceptance criteria (#186) ───────────────────────────────────────────────
 
 
-def check(pairs: list[Pair], scale: float) -> list[str]:
+def check(pairs: list[Pair], scale: float, inscripciones: list[dict]) -> list[str]:
     """Failed criteria, one line each; empty means the set meets the ticket."""
-    fails: list[str] = []
+    fails: list[str] = check_inscripciones_carrera(pairs, scale, inscripciones)
 
     por_cohorte = Counter((p.carrera, p.cohorte) for p in pairs)
     for carrera, cohortes in NUEVOS_INSCRIPTOS.items():
@@ -442,6 +575,34 @@ def check(pairs: list[Pair], scale: float) -> list[str]:
         for comp in [_complementarias(p.plan)]
     ):
         fails.append("hay alumnos con más de 3 optativas aprobadas")
+    return fails
+
+
+def check_inscripciones_carrera(pairs: list[Pair], scale: float, inscripciones: list[dict]) -> list[str]:
+    """Criteria of #225 over the degree enrollments."""
+    fails: list[str] = []
+    aceptadas = Counter((r["DNI"], r["Codigo_carrera"]) for r in inscripciones if r["Estado"] == "Aceptado")
+    if repetidas := [k for k, n in aceptadas.items() if n > 1]:
+        fails.append(f"personas aceptadas más de una vez en la misma carrera: {repetidas[:5]}")
+    ingreso = {(r["DNI"], r["Codigo_carrera"]): r["Fecha_Ingreso"] for r in inscripciones if r["Estado"] == "Aceptado"}
+    if sin := [p.dni for p in pairs if ingreso.get((p.dni, p.carrera)) != p.ingreso.strftime("%d/%m/%Y")]:
+        fails.append(f"alumnos sin una aceptada con su misma fecha de ingreso: {sin[:5]}")
+
+    rechazo = sum(r["Estado"] == "Rechazado" for r in inscripciones) / len(inscripciones)
+    if not 0.25 <= rechazo <= 0.30:
+        fails.append(f"rechazadas {rechazo:.1%}, fuera de 25–30%")
+    rechazados = {(r["DNI"], r["Codigo_carrera"]) for r in inscripciones if r["Estado"] == "Rechazado"}
+    if (reintentos := len(rechazados & set(aceptadas))) < 5 * scale:
+        fails.append(f"rechazados que después entran: {reintentos} < 5")
+
+    por_anio = Counter(
+        (r["Codigo_carrera"], int(r["Fecha_Ingreso"][-4:])) for r in inscripciones if r["Estado"] == "Aceptado"
+    )
+    for carrera, cohortes in NUEVOS_INSCRIPTOS_PREVIOS.items():
+        for cohorte, ni in cohortes.items():
+            esperado = ni * SAMPLE * scale
+            if abs(por_anio[(carrera, cohorte)] - esperado) > 0.25 * esperado + 1:
+                fails.append(f"aceptadas {carrera} {cohorte}: {por_anio[(carrera, cohorte)]} vs ~{esperado:.0f}")
     return fails
 
 
@@ -530,15 +691,17 @@ def main() -> None:
     seed = args.seed if args.seed is not None else random.randrange(1_000_000)  # noqa: S311
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
     pairs = generate(args.scale, seed)
+    inscripciones = inscripciones_carrera(pairs, args.scale, seed)
     out = args.out / f"{ts}-s{seed}-x{args.scale:g}"
-    write(pairs, out, ts)
+    write(pairs, inscripciones, out, ts)
     avances = [_avance(p) for p in pairs]
     print(f"{out}: {len(pairs)} pares alumno-carrera, {sum(len(p.historia) for p in pairs)} filas de historia")
+    print("inscripciones a carrera:", dict(Counter(r["Estado"] for r in inscripciones)))
     print("tramos de avance:", dict(sorted(Counter(min(int(a // 10), 9) for a in avances).items())))
     print("casos D6:", casos(pairs, avances))
     # The criteria are the contract only for the reference sample (seed 186, scale 1, checked in CI);
     # any other run is one more sample of the same population, so a miss is a notice, not a failure.
-    fails = check(pairs, args.scale)
+    fails = check(pairs, args.scale, inscripciones)
     for fail in fails:
         print("⚠", fail)
     print("criterios OK" if not fails else f"⚠ {len(fails)} criterios no se cumplen en esta muestra")
