@@ -32,7 +32,7 @@ import { HEADER_HEIGHT } from "@/lib/constants";
 const PAGE_SIZE = 20;
 const HISTORIAL = "historial";
 
-/** Historial (/admin/cursadas) or open enrollments (/admin/inscripciones): same table, different preset. */
+/** Historial (/admin/cursadas) or open enrollments (/admin/inscripciones-materia): same table, different preset. */
 export function CursadasList({
 	vista: tab = HISTORIAL,
 }: {

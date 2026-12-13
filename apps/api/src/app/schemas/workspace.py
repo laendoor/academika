@@ -1,6 +1,8 @@
 import uuid
 from datetime import date
+from typing import Literal
 
+from db.models.inscripcion_carrera import ESTADOS_INSCRIPCION
 from pydantic import BaseModel, Field
 
 
@@ -14,6 +16,16 @@ class CursadaRowFilters(BaseModel):
     cuatrimestre: str | None = None
     estado_cursada: list[str] | None = None
     tipo_cursada: str | None = None
+
+
+class InscripcionCarreraFilters(BaseModel):
+    skip: int = 0
+    limit: int = Field(default=20, le=100)
+    carrera_id: uuid.UUID | None = None
+    # Period (D5): year and term of ingreso; with no ingreso, the year of the application.
+    anio: int | None = None
+    cuatrimestre: Literal["1C", "2C"] | None = None
+    estado: Literal[ESTADOS_INSCRIPCION] | None = None
 
 
 class CarreraInfo(BaseModel):
@@ -85,6 +97,18 @@ class CursadaRowResponse(BaseModel):
     tipo_cursada: str
     estado_cursada: str
     nota: str | None
+
+
+class InscripcionCarreraRowResponse(BaseModel):
+    id: uuid.UUID
+    dni: str
+    alumno: AlumnoRef | None
+    carrera: CarreraRef
+    plan_anio: int
+    fecha_inscripcion: date
+    fecha_ingreso: date | None
+    estado: str
+    periodo: str  # D5: "2018-2C" from the ingreso; with no ingreso, the application year
 
 
 class EstudianteDetalleResponse(BaseModel):

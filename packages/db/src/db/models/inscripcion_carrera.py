@@ -2,12 +2,18 @@ from __future__ import annotations
 
 import uuid
 from datetime import date
+from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, Date, ForeignKey, Index, String, UniqueConstraint, text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import Uuid
 
 from db.base import AuditMixin, Base, generate_uuid
+
+if TYPE_CHECKING:
+    from db.models.alumno import Alumno
+    from db.models.carrera import Carrera
+    from db.models.plan_de_estudio import PlanDeEstudio
 
 ESTADOS_INSCRIPCION = ("aceptado", "rechazado", "pendiente")
 
@@ -38,3 +44,7 @@ class InscripcionCarrera(AuditMixin, Base):
     fecha_inscripcion: Mapped[date] = mapped_column(Date)
     fecha_ingreso: Mapped[date | None] = mapped_column(Date, nullable=True)
     estado: Mapped[str] = mapped_column(String(20))
+
+    alumno: Mapped[Alumno | None] = relationship("Alumno")
+    carrera: Mapped[Carrera] = relationship("Carrera")
+    plan: Mapped[PlanDeEstudio] = relationship("PlanDeEstudio")

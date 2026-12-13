@@ -3,6 +3,7 @@ export { useCorrelativas } from "./useCorrelativas";
 export { useCursadas } from "./useCursadas";
 export { useEstudianteDetalle } from "./useEstudianteDetalle";
 export { useEstudiantes } from "./useEstudiantes";
+export { useInscripcionesCarrera } from "./useInscripcionesCarrera";
 export { useMaterias } from "./useMaterias";
 export { usePagination } from "./usePagination";
 export { usePlanes } from "./usePlanes";

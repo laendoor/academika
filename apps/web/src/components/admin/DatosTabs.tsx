@@ -5,7 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 export const DATOS_TABS = [
 	["estudiantes", "Estudiantes"],
 	["cursadas", "Cursadas"],
-	["inscripciones", "Inscripciones"],
+	["inscripciones-materia", "Insc. materias"],
+	["inscripciones-carrera", "Insc. carrera"],
 	["materias", "Materias"],
 	["carreras", "Carreras"],
 	["planes", "Planes"],
