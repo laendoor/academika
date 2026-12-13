@@ -3,6 +3,7 @@ from db.models.alumno_carrera import AlumnoCarrera
 from db.models.carrera import Carrera
 from db.models.correlativa import Correlativa
 from db.models.cursada import Cursada
+from db.models.inscripcion_carrera import InscripcionCarrera
 from db.models.lkp_estado_academico import LkpEstadoAcademico
 from db.models.lkp_estado_cursada import LkpEstadoCursada
 from db.models.lkp_log_action import LkpLogAction
@@ -25,6 +26,7 @@ __all__ = [
     "Carrera",
     "Correlativa",
     "Cursada",
+    "InscripcionCarrera",
     "LogEvent",
     "LkpEstadoAcademico",
     "LkpEstadoCursada",

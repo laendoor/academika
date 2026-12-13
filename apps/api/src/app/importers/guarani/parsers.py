@@ -1,5 +1,9 @@
+import csv
+import io
 import logging
 import unicodedata
+
+from db.models.inscripcion_carrera import ESTADOS_INSCRIPCION
 
 from app.utils.csv import parse_csv
 from app.utils.dates import parse_date
@@ -7,6 +11,7 @@ from app.utils.strings import is_integer, or_none
 
 from .types import (
     CourseRow,
+    DegreeEnrollmentRow,
     DegreeRow,
     EnrollmentHistoryRow,
     EnrollmentRow,
@@ -181,3 +186,54 @@ def parse_enrollments(content: str) -> list[EnrollmentRow]:
         )
 
     return parse_csv(content, _row)
+
+
+_DEGREE_ENROLLMENT_COLUMNS = (
+    "dni",
+    "nombre completo",
+    "codigo_carrera",
+    "plan",
+    "fecha_inscripcion",
+    "fecha_ingreso",
+    "estado",
+)
+
+
+def parse_degree_enrollments(content: str) -> tuple[list[DegreeEnrollmentRow], list[str]]:
+    """Returns the valid rows and one reason per invalid row, so the importer can count them as skipped.
+
+    Columns are read by name. A missing column fails the whole file with ValueError.
+    """
+    reader = csv.reader(io.StringIO(content), delimiter=";")
+    header = [c.strip().lower() for c in next(reader, [])]
+    missing = [c for c in _DEGREE_ENROLLMENT_COLUMNS if c not in header]
+    if missing:
+        raise ValueError(f"faltan columnas: {', '.join(missing)}")
+    idx = {c: header.index(c) for c in _DEGREE_ENROLLMENT_COLUMNS}
+
+    rows: list[DegreeEnrollmentRow] = []
+    invalid: list[str] = []
+    for line, raw in enumerate(reader, start=2):
+        if not any(cell.strip() for cell in raw):
+            continue
+        try:
+            status = raw[idx["estado"]].strip().lower()
+            if status not in ESTADOS_INSCRIPCION:
+                raise ValueError(f"estado desconocido '{raw[idx['estado']].strip()}'")
+            doc_id = raw[idx["dni"]].strip()
+            if not doc_id:
+                raise ValueError("DNI vacío")
+            admitted = raw[idx["fecha_ingreso"]].strip()
+            rows.append(
+                DegreeEnrollmentRow(
+                    doc_id=doc_id,
+                    degree_code=raw[idx["codigo_carrera"]].strip(),
+                    plan_year=int(raw[idx["plan"]].strip()),
+                    enrolled_on=parse_date(raw[idx["fecha_inscripcion"]]),
+                    admitted_on=parse_date(admitted) if admitted else None,
+                    status=status,
+                )
+            )
+        except (ValueError, IndexError, TypeError) as e:
+            invalid.append(f"fila {line}: {e}")
+    return rows, invalid

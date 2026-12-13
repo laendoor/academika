@@ -14,12 +14,14 @@ class GuaraniSheetType(StrEnum):
     ALUMNOS = "alumnos"
     HISTORIAL_CURSADAS = "historial_cursadas"
     INSCRIPCIONES = "inscripciones"
+    INSCRIPCIONES_CARRERA = "inscripciones_carrera"
 
 
 _MATERIAS_COLUMNAS = 5
 
 # Order matters: a sheet can carry columns of several types, and the first rule that matches wins.
 _REGLAS: tuple[tuple[Callable[[list[str], set[str]], bool], GuaraniSheetType], ...] = (
+    (lambda _, cols: {"fecha_inscripcion", "estado"} <= cols, GuaraniSheetType.INSCRIPCIONES_CARRERA),
     (lambda _, cols: "obligatorias" in cols, GuaraniSheetType.CORRELATIVAS),
     (lambda _, cols: "comisión" in cols, GuaraniSheetType.INSCRIPCIONES),
     (lambda _, cols: "regular" in cols or "result" in cols, GuaraniSheetType.HISTORIAL_CURSADAS),

@@ -15,6 +15,7 @@ SAMPLE_DATA = Path(__file__).parents[3] / "sample-data"
         ("datos_personales.csv", GuaraniSheetType.ALUMNOS),
         ("alumnos_guarani.csv", GuaraniSheetType.HISTORIAL_CURSADAS),
         ("inscripciones.csv", GuaraniSheetType.INSCRIPCIONES),
+        ("inscripciones_carrera.csv", GuaraniSheetType.INSCRIPCIONES_CARRERA),
         ("materias.csv", GuaraniSheetType.MATERIAS),
         ("planes_tpi.csv", GuaraniSheetType.PLANES),
         ("planes_lds.csv", GuaraniSheetType.PLANES),

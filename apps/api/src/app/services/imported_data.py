@@ -11,6 +11,7 @@ from app.session import SessionDep
 # Every table the Guaraní import writes, children first. users, settings, lkp_* and log_events stay.
 IMPORTED_TABLES = (
     "cursadas",
+    "inscripciones_carrera",
     "alumno_carrera",
     "alumnos",
     "correlativas",

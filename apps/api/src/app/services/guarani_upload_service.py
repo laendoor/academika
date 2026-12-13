@@ -97,8 +97,10 @@ class GuaraniUploadService:
             GuaraniSheetType.PLANES: 2,
             GuaraniSheetType.CORRELATIVAS: 3,
             GuaraniSheetType.ALUMNOS: 4,
-            GuaraniSheetType.HISTORIAL_CURSADAS: 5,
-            GuaraniSheetType.INSCRIPCIONES: 6,
+            # After alumnos: an aceptada links to its alumno by DNI.
+            GuaraniSheetType.INSCRIPCIONES_CARRERA: 5,
+            GuaraniSheetType.HISTORIAL_CURSADAS: 6,
+            GuaraniSheetType.INSCRIPCIONES: 7,
         }
         fallback = len(order_idx)
 
