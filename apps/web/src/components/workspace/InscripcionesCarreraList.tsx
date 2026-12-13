@@ -1,28 +1,18 @@
 "use client";
-import {
-	Alert,
-	Group,
-	NativeSelect,
-	Stack,
-	Table,
-	Text,
-	TextInput,
-} from "@mantine/core";
+import { Alert, Group, NativeSelect, Stack, Table, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { useState } from "react";
 import { ListPagination } from "@/components/ListPagination";
+import { PeriodoFilters } from "@/components/workspace/PeriodoFilters";
 import { useCarreras, useInscripcionesCarrera } from "@/hooks/workspace";
 import { HEADER_HEIGHT } from "@/lib/constants";
 
 const PAGE_SIZE = 20;
-const ESTADOS = [
-	{ value: "aceptado", label: "Aceptado" },
-	{ value: "rechazado", label: "Rechazado" },
-	{ value: "pendiente", label: "Pendiente" },
-];
-const ESTADO_LABELS = Object.fromEntries(
-	ESTADOS.map((e) => [e.value, e.label]),
-);
+const ESTADO_LABELS: Record<string, string> = {
+	aceptado: "Aceptado",
+	rechazado: "Rechazado",
+	pendiente: "Pendiente",
+};
 
 function fecha(iso: string | null): string {
 	return iso ? iso.split("-").reverse().join("/") : "—";
@@ -66,27 +56,23 @@ export function InscripcionesCarreraList() {
 						...carreras.map((c) => ({ value: c.id, label: c.nombre })),
 					]}
 				/>
-				<TextInput
-					aria-label="Filtrar por año"
-					type="number"
-					placeholder="Año"
-					w={96}
-					value={anio}
-					onChange={(e) => cambiarFiltro(setAnio)(e.currentTarget.value)}
-				/>
-				<NativeSelect
-					aria-label="Filtrar por cuatrimestre"
-					value={cuatrimestre}
-					onChange={(e) =>
-						cambiarFiltro(setCuatrimestre)(e.currentTarget.value)
-					}
-					data={[{ value: "", label: "Todos los cuatrimestres" }, "1C", "2C"]}
+				<PeriodoFilters
+					anio={anio}
+					cuatrimestre={cuatrimestre}
+					onAnio={cambiarFiltro(setAnio)}
+					onCuatrimestre={cambiarFiltro(setCuatrimestre)}
 				/>
 				<NativeSelect
 					aria-label="Filtrar por estado"
 					value={estado}
 					onChange={(e) => cambiarFiltro(setEstado)(e.currentTarget.value)}
-					data={[{ value: "", label: "Todos los estados" }, ...ESTADOS]}
+					data={[
+						{ value: "", label: "Todos los estados" },
+						...Object.entries(ESTADO_LABELS).map(([value, label]) => ({
+							value,
+							label,
+						})),
+					]}
 				/>
 			</Group>
 
@@ -127,7 +113,9 @@ export function InscripcionesCarreraList() {
 
 			{total === 0 && !loading && !error && (
 				<Text size="sm" c="dimmed">
-					Sin inscripciones a carrera.
+					{cuatrimestre
+						? "Sin inscripciones a carrera. El cuatrimestre sale de la fecha de ingreso, así que no incluye rechazadas ni pendientes."
+						: "Sin inscripciones a carrera."}
 				</Text>
 			)}
 

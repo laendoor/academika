@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InscripcionesCarreraList } from "@/components/workspace/InscripcionesCarreraList";
@@ -90,5 +90,40 @@ describe("InscripcionesCarreraList", () => {
 				skip: 0,
 			}),
 		);
+	});
+
+	it("sends the year once it settles and resets the page", async () => {
+		render(<InscripcionesCarreraList />);
+		fireEvent.change(screen.getByLabelText("Filtrar por año"), {
+			target: { value: "2010" },
+		});
+		await waitFor(() =>
+			expect(useInscripcionesMock).toHaveBeenLastCalledWith(
+				expect.objectContaining({ anio: 2010, skip: 0 }),
+			),
+		);
+	});
+
+	it("explains the empty list when filtering by cuatrimestre", () => {
+		useInscripcionesMock.mockReturnValue({ ...page, items: [] });
+		render(<InscripcionesCarreraList />);
+		expect(
+			screen.getByText("Sin inscripciones a carrera."),
+		).toBeInTheDocument();
+		fireEvent.change(screen.getByLabelText("Filtrar por cuatrimestre"), {
+			target: { value: "1C" },
+		});
+		expect(
+			screen.getByText(/no incluye rechazadas ni pendientes/),
+		).toBeInTheDocument();
+	});
+
+	it("shows the error instead of the empty message", () => {
+		useInscripcionesMock.mockReturnValue({ ...page, items: [], error: "boom" });
+		render(<InscripcionesCarreraList />);
+		expect(screen.getByText("boom")).toBeInTheDocument();
+		expect(
+			screen.queryByText("Sin inscripciones a carrera."),
+		).not.toBeInTheDocument();
 	});
 });

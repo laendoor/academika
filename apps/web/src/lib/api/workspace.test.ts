@@ -4,6 +4,7 @@ import * as client from "@/lib/api/client";
 import {
 	getCursadas,
 	getEstudianteDetalle,
+	getInscripcionesCarrera,
 	getPlanDetail,
 	getPlanes,
 } from "@/lib/api/workspace";
@@ -57,6 +58,27 @@ describe("getCursadas", () => {
 		await getCursadas();
 		expect(getMock).toHaveBeenCalledWith(
 			"/api/workspace/cursadas?skip=0&limit=20",
+		);
+	});
+});
+
+describe("getInscripcionesCarrera", () => {
+	it("omite los filtros vacíos", async () => {
+		getMock.mockResolvedValue({ ok: true, data: { total: 0, items: [] } });
+
+		await getInscripcionesCarrera(20, 20, {
+			carrera_id: "c1",
+			anio: 2010,
+			cuatrimestre: "",
+			estado: "rechazado",
+		});
+		expect(getMock).toHaveBeenCalledWith(
+			"/api/workspace/inscripciones-carrera?skip=20&limit=20&carrera_id=c1&anio=2010&estado=rechazado",
+		);
+
+		await getInscripcionesCarrera();
+		expect(getMock).toHaveBeenCalledWith(
+			"/api/workspace/inscripciones-carrera?skip=0&limit=20",
 		);
 	});
 });
