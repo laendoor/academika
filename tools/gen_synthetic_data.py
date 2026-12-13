@@ -430,7 +430,7 @@ def inscripciones_carrera(pairs: list[Pair], scale: float, seed: int) -> list[di
                 "Nombre completo": nombre,
                 "Codigo_carrera": carrera,
                 "Plan": plan,
-                "Fecha_Inscripcion": inscripcion.strftime("%d/%m/%Y"),
+                "Fecha_Inscripcion": inscripcion,  # formatted after the sort
                 "Fecha_Ingreso": ingreso.strftime("%d/%m/%Y") if ingreso else "",
                 "Estado": estado,
             }
@@ -494,7 +494,9 @@ def inscripciones_carrera(pairs: list[Pair], scale: float, seed: int) -> list[di
             "Pendiente",
         )
 
-    rows.sort(key=lambda r: (datetime.strptime(r["Fecha_Inscripcion"], "%d/%m/%Y"), r["Codigo_carrera"], r["DNI"]))
+    rows.sort(key=lambda r: (r["Fecha_Inscripcion"], r["Codigo_carrera"], r["DNI"]))
+    for r in rows:
+        r["Fecha_Inscripcion"] = r["Fecha_Inscripcion"].strftime("%d/%m/%Y")
     return rows
 
 

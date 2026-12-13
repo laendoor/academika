@@ -284,3 +284,12 @@ class TestParseInscripcionesCarrera:
         rows, invalid = parse_degree_enrollments(content)
         assert rows == []
         assert "DNI vacío" in invalid[0]
+
+    def test_blank_lines_are_ignored(self) -> None:
+        content = (
+            "DNI;Nombre completo;Codigo_carrera;Plan;Fecha_Inscripcion;Fecha_Ingreso;Estado\n"
+            ";;;;;;\n"
+            "30111222;Arya Stark;P;2015;20/11/2017;;Rechazado\n"
+        )
+        rows, invalid = parse_degree_enrollments(content)
+        assert (len(rows), invalid) == (1, [])
