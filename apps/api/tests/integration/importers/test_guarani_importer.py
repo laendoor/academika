@@ -296,3 +296,21 @@ async def test_reimportar_inscripciones_carrera_corrige_la_aceptada(db_session: 
         await db_session.execute(select(InscripcionCarrera).order_by(InscripcionCarrera.fecha_inscripcion))
     ).scalars()
     assert [r.estado for r in rows] == ["rechazado", "aceptado"]
+
+
+@pytest.mark.asyncio
+async def test_reimportar_inscripciones_carrera_libera_el_lugar_sin_importar_el_orden(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+    service = GuaraniImporterService(db_session)
+    header = "DNI;Nombre completo;Codigo_carrera;Plan;Fecha_Inscripcion;Fecha_Ingreso;Estado\n"
+    await service.importar_inscripciones_carrera(
+        [header + "30111222;Arya Stark;TPI;2015;04/06/2018;10/08/2018;Aceptado\n"]
+    )
+
+    # The new aceptada comes before the row that frees the slot.
+    corrected = (
+        header
+        + "30111222;Arya Stark;TPI;2015;01/02/2019;15/03/2019;Aceptado\n"
+        + "30111222;Arya Stark;TPI;2015;04/06/2018;;Rechazado\n"
+    )
+    assert await service.importar_inscripciones_carrera([corrected]) == (2, 0)

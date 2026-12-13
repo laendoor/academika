@@ -164,7 +164,9 @@ class GuaraniImporterService:
 
         upserted = 0
         skipped = 0
-        for row in rows:
+        # Non-aceptadas first (stable sort): a downgrade frees its slot, in the dict and in the
+        # partial unique index, before any aceptada of the same file claims it.
+        for row in sorted(rows, key=lambda r: r.status == "aceptado"):
             carrera = carreras.get(row.degree_code)
             plan = planes.get((carrera.id, row.plan_year)) if carrera else None
             if carrera is None or plan is None:
@@ -177,10 +179,11 @@ class GuaraniImporterService:
                 skipped += 1
                 continue
 
-            if row.status != "aceptado" and aceptadas.get((row.doc_id, carrera.id)) == row.enrolled_on:
-                del aceptadas[(row.doc_id, carrera.id)]  # this row downgrades the stored aceptada
-            if row.status == "aceptado":
-                previous = aceptadas.setdefault((row.doc_id, carrera.id), row.enrolled_on)
+            key = (row.doc_id, carrera.id)
+            if row.status != "aceptado" and aceptadas.get(key) == row.enrolled_on:
+                del aceptadas[key]  # this row downgrades the stored aceptada
+            elif row.status == "aceptado":
+                previous = aceptadas.setdefault(key, row.enrolled_on)
                 if previous != row.enrolled_on:
                     self._skip(
                         "import_degree_enrollments: doc_id=%s already accepted in '%s' on %s — skipping %s",
