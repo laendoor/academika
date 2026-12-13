@@ -88,8 +88,9 @@ Mantine (`size="xs"` … `"xl"`); no hay una propia.
   va en `gray.7`, porque `dimmed` (`gray.6`) sobre niebla da 4.26:1 y no llega a AA.
 - La navbar de admin es simple: cuatro `NavLink` con ícono (Datos académicos, Importar
   datos, Usuarios, Configuración), el activo en el `primary` light de Mantine y la versión
-  arriba, en un `Code`. Las tablas académicas son una sola sección con `Tabs` (siete pestañas; cursadas
-  e inscripciones van separadas, son la misma tabla con otro preset): cada
+  arriba, en un `Code`. Las tablas académicas son una sola sección con `Tabs` (ocho pestañas; cursadas
+  e inscripciones a materias van separadas, son la misma tabla con otro preset, e
+  inscripciones a carrera tiene su propia tabla): cada
   pestaña conserva su URL (`/admin/estudiantes`, `/admin/planes`…).
 - Las pestañas que navegan (header y datos académicos) muestran el cursor de link: lo fija
   `theme.components.Tabs`.
