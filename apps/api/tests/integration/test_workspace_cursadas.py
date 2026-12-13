@@ -1,5 +1,10 @@
+from datetime import date
+
 import pytest
+from db.models.inscripcion_carrera import InscripcionCarrera
+from db.models.plan_de_estudio import PlanDeEstudio
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 async def _create_carrera(auth_client: AsyncClient, codigo: str = "TPI") -> dict:
@@ -229,3 +234,43 @@ async def test_filter_constraints_reject_invalid_query(auth_client: AsyncClient,
     response = await auth_client.get(f"/api/v1/workspace/cursadas?{query}")
 
     assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_list_inscripciones_carrera_filters(auth_client: AsyncClient, db_session: AsyncSession) -> None:
+    carrera = await _create_carrera(auth_client)
+    plan = PlanDeEstudio(carrera_id=carrera["id"], nombre="Plan 2015", anio=2015)
+    db_session.add(plan)
+    await db_session.flush()
+    db_session.add_all(
+        [
+            InscripcionCarrera(
+                dni="30111222",
+                carrera_id=carrera["id"],
+                plan_id=plan.id,
+                fecha_inscripcion=date(2017, 11, 20),
+                estado="rechazado",
+            ),
+            InscripcionCarrera(
+                dni="30111222",
+                carrera_id=carrera["id"],
+                plan_id=plan.id,
+                fecha_inscripcion=date(2018, 6, 4),
+                fecha_ingreso=date(2018, 8, 10),
+                estado="aceptado",
+            ),
+        ]
+    )
+    await db_session.commit()
+
+    async def total(**params) -> int:
+        response = await auth_client.get("/api/v1/workspace/inscripciones-carrera", params=params)
+        assert response.status_code == 200
+        return response.json()["total"]
+
+    assert await total() == 2
+    assert await total(estado="rechazado") == 1
+    assert await total(anio=2018, cuatrimestre="2C") == 1
+    assert await total(anio=2017) == 1  # no ingreso: the application year
+    assert await total(cuatrimestre="1C") == 0
+    assert await total(carrera_id=carrera["id"]) == 2
