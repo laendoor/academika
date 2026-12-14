@@ -26,5 +26,6 @@ export const SHEET_TYPE_LABELS: Record<string, string> = {
 	correlativas: "Correlativas",
 	alumnos: "Alumnos",
 	historial_cursadas: "Historial de cursadas",
-	inscripciones: "Inscripciones",
+	inscripciones: "Inscripciones a materias",
+	inscripciones_carrera: "Inscripciones a carrera",
 };

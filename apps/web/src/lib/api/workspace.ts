@@ -233,6 +233,43 @@ export function getCursadas(
 	return get<CursadasResponse>(`/api/workspace/cursadas?${params}`);
 }
 
+export type EstadoInscripcionCarrera = "aceptado" | "rechazado" | "pendiente";
+
+export interface InscripcionCarreraRow {
+	id: string;
+	dni: string;
+	alumno: CursadaRow["alumno"] | null;
+	carrera: CursadaRow["carrera"];
+	plan_anio: number;
+	fecha_inscripcion: string;
+	fecha_ingreso: string | null;
+	estado: EstadoInscripcionCarrera;
+	/** "2018-2C" from the ingreso; with no ingreso, the application year. */
+	periodo: string;
+}
+
+export interface InscripcionesCarreraFilters {
+	carrera_id?: string;
+	anio?: number;
+	cuatrimestre?: string;
+	estado?: string;
+}
+
+export function getInscripcionesCarrera(
+	skip = 0,
+	limit = 20,
+	filters: InscripcionesCarreraFilters = {},
+): Promise<ApiResult<{ total: number; items: InscripcionCarreraRow[] }>> {
+	const params = new URLSearchParams({
+		skip: String(skip),
+		limit: String(limit),
+	});
+	for (const [key, value] of Object.entries(filters)) {
+		if (value !== undefined && value !== "") params.set(key, String(value));
+	}
+	return get(`/api/workspace/inscripciones-carrera?${params}`);
+}
+
 export interface EstudianteDetalle {
 	id: string;
 	nombre: string;

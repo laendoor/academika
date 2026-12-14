@@ -5,6 +5,7 @@ import pytest
 
 from app.importers.guarani.parsers import (
     parse_courses,
+    parse_degree_enrollments,
     parse_degrees,
     parse_enrollment_history,
     parse_enrollments,
@@ -236,3 +237,59 @@ class TestParseRequisitos:
 )
 def test_date_to_year_term(d: date, expected: tuple[int, str]) -> None:
     assert date_to_year_term(d) == expected
+
+
+class TestParseInscripcionesCarrera:
+    def test_parses_valid_rows_and_reports_invalid(self) -> None:
+        rows, invalid = parse_degree_enrollments(_read("inscripciones_carrera.csv"))
+        assert [r.doc_id for r in rows] == ["30111222", "30111222", "30333444"]
+        assert len(invalid) == 2
+
+    def test_fields(self) -> None:
+        rejected, accepted, _ = parse_degree_enrollments(_read("inscripciones_carrera.csv"))[0]
+        assert rejected.status == "rechazado"
+        assert rejected.admitted_on is None
+        assert accepted.status == "aceptado"
+        assert accepted.degree_code == "P"
+        assert accepted.plan_year == 2015
+        assert accepted.enrolled_on == date(2018, 6, 4)
+        assert accepted.admitted_on == date(2018, 8, 10)
+
+    def test_unknown_status(self) -> None:
+        _, invalid = parse_degree_enrollments(_read("inscripciones_carrera.csv"))
+        assert "estado desconocido 'Desconocido'" in invalid[0]
+
+    def test_invalid_date(self) -> None:
+        _, invalid = parse_degree_enrollments(_read("inscripciones_carrera.csv"))
+        assert invalid[1].startswith("fila 6:")
+
+    def test_missing_columns_fail_the_file(self) -> None:
+        content = "DNI;Codigo_carrera;Plan;Fecha_Inscripcion;Estado\n30111222;P;2015;20/11/2017;Rechazado\n"
+        with pytest.raises(ValueError, match="nombre completo, fecha_ingreso"):
+            parse_degree_enrollments(content)
+
+    def test_columns_are_read_by_name(self) -> None:
+        content = (
+            "Estado;DNI;Nombre completo;Codigo_carrera;Plan;Fecha_Ingreso;Fecha_Inscripcion\n"
+            "Aceptado;30111222;Arya Stark;P;2015;10/08/2018;04/06/2018\n"
+        )
+        rows, _ = parse_degree_enrollments(content)
+        assert rows[0].enrolled_on == date(2018, 6, 4)
+
+    def test_empty_dni_is_invalid(self) -> None:
+        content = (
+            "DNI;Nombre completo;Codigo_carrera;Plan;Fecha_Inscripcion;Fecha_Ingreso;Estado\n"
+            ";Arya;P;2015;20/11/2017;;Rechazado\n"
+        )
+        rows, invalid = parse_degree_enrollments(content)
+        assert rows == []
+        assert "DNI vacío" in invalid[0]
+
+    def test_blank_lines_are_ignored(self) -> None:
+        content = (
+            "DNI;Nombre completo;Codigo_carrera;Plan;Fecha_Inscripcion;Fecha_Ingreso;Estado\n"
+            ";;;;;;\n"
+            "30111222;Arya Stark;P;2015;20/11/2017;;Rechazado\n"
+        )
+        rows, invalid = parse_degree_enrollments(content)
+        assert (len(rows), invalid) == (1, [])

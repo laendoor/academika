@@ -8,12 +8,12 @@ import {
 	Stack,
 	Table,
 	Text,
-	TextInput,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { useState } from "react";
 import { ListPagination } from "@/components/ListPagination";
 import { EstudianteDetalleModal } from "@/components/workspace/EstudianteDetalleModal";
+import { PeriodoFilters } from "@/components/workspace/PeriodoFilters";
 import { suggestionProps } from "@/components/workspace/searchSuggestions";
 import {
 	useEstadosAcademicos,
@@ -32,7 +32,7 @@ import { HEADER_HEIGHT } from "@/lib/constants";
 const PAGE_SIZE = 20;
 const HISTORIAL = "historial";
 
-/** Historial (/admin/cursadas) or open enrollments (/admin/inscripciones): same table, different preset. */
+/** Historial (/admin/cursadas) or open enrollments (/admin/inscripciones-materia): same table, different preset. */
 export function CursadasList({
 	vista: tab = HISTORIAL,
 }: {
@@ -127,22 +127,11 @@ export function CursadasList({
 					{...suggestionProps(materiaSugerencias)}
 				/>
 
-				<TextInput
-					aria-label="Filtrar por año"
-					type="number"
-					placeholder="Año"
-					w={96}
-					value={anio}
-					onChange={(e) => cambiarFiltro(setAnio)(e.currentTarget.value)}
-				/>
-
-				<NativeSelect
-					aria-label="Filtrar por cuatrimestre"
-					value={cuatrimestre}
-					onChange={(e) =>
-						cambiarFiltro(setCuatrimestre)(e.currentTarget.value)
-					}
-					data={[{ value: "", label: "Todos los cuatrimestres" }, "1C", "2C"]}
+				<PeriodoFilters
+					anio={anio}
+					cuatrimestre={cuatrimestre}
+					onAnio={cambiarFiltro(setAnio)}
+					onCuatrimestre={cambiarFiltro(setCuatrimestre)}
 				/>
 
 				<NativeSelect

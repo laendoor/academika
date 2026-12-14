@@ -5,6 +5,7 @@
 - [TODO _qué opción/modulo/reporte?_] `datos_personales.py`
 - [TODO _qué opción/modulo/reporte?_] `alumnos_guarani.csv`
 - [TODO _qué opción/modulo/reporte?_] `inscripciones.csv`
+- `inscripciones_carrera.csv`: formato propio de Académika, no un export de Guaraní (#225)
 
 ## Configuración de parseo
 
@@ -143,6 +144,44 @@ CourseEnrollment(
     grade=None,
 )
 ```
+
+## inscripciones_carrera.csv
+
+Inscripciones a carrera: aceptadas, rechazadas y pendientes. Una fila por inscripción. Es un formato propio y no
+un export de Guaraní: los exports reales (LI 2013–2017, TPI 2024) fueron la referencia de forma y proporciones.
+Las columnas se leen **por nombre**, en cualquier orden; si falta una, el archivo entero falla.
+
+| Columna           | Tipo     | Mapea a                                    | Notas                                           |
+| ----------------- | -------- | ------------------------------------------ | ----------------------------------------------- |
+| DNI               | `string` | `InscripcionCarrera.dni`                   | Identifica a la persona aunque no sea alumno    |
+| Nombre completo   | `string` | —                                          | No se guarda: el nombre sale del alumno, si hay |
+| Codigo_carrera    | `string` | `InscripcionCarrera.carrera_id` (via code) | Debe existir `carrera.codigo`                   |
+| Plan              | `int`    | `InscripcionCarrera.plan_id` (via año)     | Debe existir el plan de esa carrera             |
+| Fecha_Inscripcion | `date`   | `InscripcionCarrera.fecha_inscripcion`     | Formato DD/MM/YYYY                              |
+| Fecha_Ingreso     | `date`   | `InscripcionCarrera.fecha_ingreso`         | Vacía si no ingresó; define el cuatrimestre     |
+| Estado            | `string` | `InscripcionCarrera.estado`                | `Aceptado`, `Rechazado` o `Pendiente`           |
+
+Reglas:
+
+- Una persona puede tener varias inscripciones rechazadas o pendientes en la misma carrera, pero **una sola
+  aceptada**. Una segunda aceptada con otra fecha se descarta y queda en el log (también lo garantiza un índice
+  único parcial en la base).
+- La aceptada se vincula al alumno con el mismo DNI si existe (por eso se importa después de `datos_personales`).
+  Las cohortes sin alumno detrás quedan con `alumno_id` vacío.
+  El vínculo es solo por DNI: no exige que el alumno tenga un `alumno_carrera` en esa carrera.
+- Reimportar el mismo archivo no duplica: la clave es `(DNI, carrera, Fecha_Inscripcion)`.
+- Se descartan, y cuentan como descartadas en el log: estado desconocido, fecha inválida, carrera o plan
+  inexistente.
+
+### Ejemplo de parseo
+
+```txt
+DNI;Nombre completo;Codigo_carrera;Plan;Fecha_Inscripcion;Fecha_Ingreso;Estado
+30111222;Arya Stark;P;2015;20/11/2017;;Rechazado
+30111222;Arya Stark;P;2015;04/06/2018;10/08/2018;Aceptado
+```
+
+Arya queda con dos inscripciones en TPI; solo la segunda se vincula a su alumno.
 
 ## carreras.csv
 

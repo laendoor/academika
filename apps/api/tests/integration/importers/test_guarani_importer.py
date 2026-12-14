@@ -5,6 +5,7 @@ from db.base import generate_uuid
 from db.models.alumno import Alumno
 from db.models.carrera import Carrera
 from db.models.cursada import Cursada
+from db.models.inscripcion_carrera import InscripcionCarrera
 from db.models.materia import Materia
 from db.models.plan_cuatrimestre import PlanCuatrimestre
 from db.models.plan_de_estudio import PlanDeEstudio
@@ -248,3 +249,68 @@ async def test_historial_con_cursada_repetida_en_el_mismo_csv_gana_la_ultima(db_
     assert skipped == 0
     cursada = (await db_session.execute(select(Cursada).join(Alumno).where(Alumno.dni == "35120001"))).scalars().one()
     assert (cursada.nota, cursada.creditos) == ("9", 6)
+
+
+INSCRIPCIONES_CARRERA_CSV = """DNI;Nombre completo;Codigo_carrera;Plan;Fecha_Inscripcion;Fecha_Ingreso;Estado
+30111222;Arya Stark;TPI;2015;20/11/2017;;Rechazado
+30111222;Arya Stark;TPI;2015;04/06/2018;10/08/2018;Aceptado
+30111222;Arya Stark;TPI;2015;01/02/2020;15/03/2020;Aceptado
+30333444;Sansa Stark;XX;2015;01/02/2016;;Rechazado
+30555666;Bran Stark;TPI;2015;01/02/2016;;Desconocido
+"""
+
+
+@pytest.mark.asyncio
+async def test_importar_inscripciones_carrera_descarta_y_cuenta(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+    service = GuaraniImporterService(db_session)
+
+    upserted, skipped = await service.importar_inscripciones_carrera([INSCRIPCIONES_CARRERA_CSV])
+
+    # Second aceptada, unknown carrera and unknown estado are skipped and logged.
+    assert (upserted, skipped) == (2, 3)
+    assert len(service.skip_sample) == 3
+    rows = (
+        await db_session.execute(select(InscripcionCarrera).order_by(InscripcionCarrera.fecha_inscripcion))
+    ).scalars()
+    assert [(r.estado, r.alumno_id) for r in rows] == [("rechazado", None), ("aceptado", None)]
+
+
+@pytest.mark.asyncio
+async def test_reimportar_inscripciones_carrera_corrige_la_aceptada(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+    service = GuaraniImporterService(db_session)
+    header = "DNI;Nombre completo;Codigo_carrera;Plan;Fecha_Inscripcion;Fecha_Ingreso;Estado\n"
+    await service.importar_inscripciones_carrera(
+        [header + "30111222;Arya Stark;TPI;2015;04/06/2018;10/08/2018;Aceptado\n"]
+    )
+
+    # The corrected file downgrades that one and accepts a later application.
+    corrected = (
+        header
+        + "30111222;Arya Stark;TPI;2015;04/06/2018;;Rechazado\n"
+        + "30111222;Arya Stark;TPI;2015;01/02/2019;15/03/2019;Aceptado\n"
+    )
+    assert await service.importar_inscripciones_carrera([corrected]) == (2, 0)
+    rows = (
+        await db_session.execute(select(InscripcionCarrera).order_by(InscripcionCarrera.fecha_inscripcion))
+    ).scalars()
+    assert [r.estado for r in rows] == ["rechazado", "aceptado"]
+
+
+@pytest.mark.asyncio
+async def test_reimportar_inscripciones_carrera_libera_el_lugar_sin_importar_el_orden(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+    service = GuaraniImporterService(db_session)
+    header = "DNI;Nombre completo;Codigo_carrera;Plan;Fecha_Inscripcion;Fecha_Ingreso;Estado\n"
+    await service.importar_inscripciones_carrera(
+        [header + "30111222;Arya Stark;TPI;2015;04/06/2018;10/08/2018;Aceptado\n"]
+    )
+
+    # The new aceptada comes before the row that frees the slot.
+    corrected = (
+        header
+        + "30111222;Arya Stark;TPI;2015;01/02/2019;15/03/2019;Aceptado\n"
+        + "30111222;Arya Stark;TPI;2015;04/06/2018;;Rechazado\n"
+    )
+    assert await service.importar_inscripciones_carrera([corrected]) == (2, 0)

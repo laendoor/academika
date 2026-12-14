@@ -69,3 +69,13 @@ class EnrollmentRow:
     course_code: str
     section: str | None
     enrollment_date: date
+
+
+@dataclass
+class DegreeEnrollmentRow:
+    doc_id: str
+    degree_code: str
+    plan_year: int
+    enrolled_on: date
+    admitted_on: date | None
+    status: str

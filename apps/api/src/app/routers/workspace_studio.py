@@ -16,11 +16,14 @@ from app.schemas.workspace import (
     CursadaRowFilters,
     CursadaRowResponse,
     EstudianteDetalleResponse,
+    InscripcionCarreraFilters,
+    InscripcionCarreraRowResponse,
     MateriaRef,
     MateriaRowResponse,
     PlanInfo,
 )
 from app.services.workspace_studio import WorkspaceStudioService
+from app.utils.dates import date_to_year_term
 
 router = APIRouter()
 
@@ -85,6 +88,34 @@ async def get_estudiante(alumno_id: uuid.UUID, service: ServiceDep):
 async def list_cursadas(service: ServiceDep, filters: Annotated[CursadaRowFilters, Query()]):
     total, cursadas = await service.list_cursadas(filters)
     return PaginatedResponse(total=total, items=[_cursada_row(c) for c in cursadas])
+
+
+@router.get(
+    "/inscripciones-carrera",
+    response_model=PaginatedResponse[InscripcionCarreraRowResponse],
+    dependencies=[DirectorOrAdminRole],
+)
+async def list_inscripciones_carrera(service: ServiceDep, filters: Annotated[InscripcionCarreraFilters, Query()]):
+    total, inscripciones = await service.list_inscripciones_carrera(filters)
+    items = [
+        InscripcionCarreraRowResponse(
+            id=i.id,
+            dni=i.dni,
+            alumno=AlumnoRef(id=i.alumno.id, nombre=i.alumno.nombre, apellido=i.alumno.apellido, legajo=i.alumno.legajo)
+            if i.alumno
+            else None,
+            carrera=CarreraRef(id=i.carrera.id, codigo=i.carrera.codigo, nombre=i.carrera.nombre),
+            plan_anio=i.plan.anio,
+            fecha_inscripcion=i.fecha_inscripcion,
+            fecha_ingreso=i.fecha_ingreso,
+            estado=i.estado,
+            periodo="-".join(map(str, date_to_year_term(i.fecha_ingreso)))
+            if i.fecha_ingreso
+            else str(i.fecha_inscripcion.year),
+        )
+        for i in inscripciones
+    ]
+    return PaginatedResponse(total=total, items=items)
 
 
 @router.get(

@@ -10,6 +10,7 @@ from db.models.alumno_carrera import AlumnoCarrera
 from db.models.carrera import Carrera
 from db.models.correlativa import Correlativa
 from db.models.cursada import Cursada
+from db.models.inscripcion_carrera import InscripcionCarrera
 from db.models.materia import Materia
 from db.models.plan_cuatrimestre import PlanCuatrimestre
 from db.models.plan_de_estudio import PlanDeEstudio
@@ -21,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.importers.guarani.detector import GuaraniSheetType
 from app.importers.guarani.parsers import (
     parse_courses,
+    parse_degree_enrollments,
     parse_degrees,
     parse_enrollment_history,
     parse_enrollments,
@@ -30,6 +32,7 @@ from app.importers.guarani.parsers import (
 )
 from app.importers.guarani.types import (
     CourseRow,
+    DegreeEnrollmentRow,
     DegreeRow,
     EnrollmentHistoryRow,
     EnrollmentRow,
@@ -89,6 +92,7 @@ class GuaraniImporterService:
             GuaraniSheetType.ALUMNOS: self.importar_alumnos,
             GuaraniSheetType.HISTORIAL_CURSADAS: self.importar_historial_cursadas,
             GuaraniSheetType.INSCRIPCIONES: self.importar_inscripciones,
+            GuaraniSheetType.INSCRIPCIONES_CARRERA: self.importar_inscripciones_carrera,
         }[sheet_type]
         return await method(contents)
 
@@ -133,6 +137,85 @@ class GuaraniImporterService:
         for content in contents:
             rows.extend(parse_enrollments(content))
         return await self._upsert_cursadas(rows)
+
+    async def importar_inscripciones_carrera(self, contents: list[str]) -> tuple[int, int]:
+        rows: list[DegreeEnrollmentRow] = []
+        invalid = 0
+        for content in contents:
+            parsed, reasons = parse_degree_enrollments(content)
+            rows.extend(parsed)
+            for reason in reasons:
+                self._skip("import_degree_enrollments: %s", reason)
+            invalid += len(reasons)
+        upserted, skipped = await self._upsert_inscripciones_carrera(rows)
+        return upserted, skipped + invalid
+
+    async def _upsert_inscripciones_carrera(self, rows: list[DegreeEnrollmentRow]) -> tuple[int, int]:
+        carreras = await self._fetch_carreras()
+        planes = await self._fetch_planes()
+        alumnos = await self._fetch_alumnos()
+        existing = await self.session.execute(
+            select(InscripcionCarrera.dni, InscripcionCarrera.carrera_id, InscripcionCarrera.fecha_inscripcion).where(
+                InscripcionCarrera.estado == "aceptado"
+            )
+        )
+        # (dni, carrera_id) -> fecha_inscripcion of its only aceptada; re-importing the same row stays an upsert.
+        aceptadas = {(dni, carrera_id): fecha for dni, carrera_id, fecha in existing.all()}
+
+        upserted = 0
+        skipped = 0
+        # Non-aceptadas first (stable sort): a downgrade frees its slot, in the dict and in the
+        # partial unique index, before any aceptada of the same file claims it.
+        for row in sorted(rows, key=lambda r: r.status == "aceptado"):
+            carrera = carreras.get(row.degree_code)
+            plan = planes.get((carrera.id, row.plan_year)) if carrera else None
+            if carrera is None or plan is None:
+                self._skip(
+                    "import_degree_enrollments: carrera '%s' plan %s not found — skipping doc_id=%s",
+                    row.degree_code,
+                    row.plan_year,
+                    row.doc_id,
+                )
+                skipped += 1
+                continue
+
+            key = (row.doc_id, carrera.id)
+            if row.status != "aceptado" and aceptadas.get(key) == row.enrolled_on:
+                del aceptadas[key]  # this row downgrades the stored aceptada
+            elif row.status == "aceptado":
+                previous = aceptadas.setdefault(key, row.enrolled_on)
+                if previous != row.enrolled_on:
+                    self._skip(
+                        "import_degree_enrollments: doc_id=%s already accepted in '%s' on %s — skipping %s",
+                        row.doc_id,
+                        row.degree_code,
+                        previous,
+                        row.enrolled_on,
+                    )
+                    skipped += 1
+                    continue
+
+            alumno = alumnos.get(row.doc_id) if row.status == "aceptado" else None
+            values = {
+                "carrera_id": carrera.id,
+                "plan_id": plan.id,
+                "alumno_id": alumno.id if alumno else None,
+                "fecha_ingreso": row.admitted_on,
+                "estado": row.status,
+            }
+            stmt = (
+                insert(InscripcionCarrera)
+                .values(id=generate_uuid(), dni=row.doc_id, fecha_inscripcion=row.enrolled_on, **values)
+                .on_conflict_do_update(
+                    constraint="uq_inscripcion_carrera_dni_fecha",
+                    set_={**values, "updated_at": func.now()},
+                )
+            )
+            await self.session.execute(stmt)
+            upserted += 1
+
+        await self.session.commit()
+        return upserted, skipped
 
     async def _upsert_alumnos(self, rows: list[StudentRow]) -> tuple[int, int]:
         carreras = await self._fetch_carreras()

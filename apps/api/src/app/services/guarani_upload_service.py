@@ -97,15 +97,17 @@ class GuaraniUploadService:
             GuaraniSheetType.PLANES: 2,
             GuaraniSheetType.CORRELATIVAS: 3,
             GuaraniSheetType.ALUMNOS: 4,
-            GuaraniSheetType.HISTORIAL_CURSADAS: 5,
-            GuaraniSheetType.INSCRIPCIONES: 6,
+            # After alumnos: an aceptada links to its alumno by DNI.
+            GuaraniSheetType.INSCRIPCIONES_CARRERA: 5,
+            GuaraniSheetType.HISTORIAL_CURSADAS: 6,
+            GuaraniSheetType.INSCRIPCIONES: 7,
         }
         fallback = len(order_idx)
 
         def keyf(item: tuple[str, bytes]) -> int:
             _, raw = item
             try:
-                content = raw.decode("utf-8")
+                content = raw.decode("utf-8-sig")  # Excel saves "CSV UTF-8" with a BOM
                 return order_idx[detect_type(content)]
             except (UnicodeDecodeError, DetectorError):
                 return fallback
@@ -124,7 +126,7 @@ class GuaraniUploadService:
             )
 
         try:
-            content = raw.decode("utf-8")
+            content = raw.decode("utf-8-sig")
         except UnicodeDecodeError as e:
             return FileOutcome(
                 name=name, file_hash=file_hash, uploader_email=uploader_email, error=f"encoding inválido: {e}"

@@ -227,3 +227,14 @@ async def test_import_guarani_unexpected_exception_logged_and_continues(
     assert "error inesperado" in err.details["error"]
     ok = next(e for e in events if e.status == "ok")
     assert ok.details["sheet_type"] == "materias"
+
+
+@pytest.mark.asyncio
+async def test_import_guarani_strips_utf8_bom(client: AsyncClient, admin_token: str, db_session) -> None:
+    # Excel's "CSV UTF-8" prepends a BOM; the by-name parser must still find the DNI column.
+    content = b"\xef\xbb\xbf" + await _read("inscripciones_carrera.csv")
+    await _post(client, admin_token, [("inscripciones_carrera.csv", content)])
+
+    e = (await db_session.execute(select(LogEvent))).scalars().one()
+    assert e.details["sheet_type"] == "inscripciones_carrera"
+    assert e.details["error"] is None

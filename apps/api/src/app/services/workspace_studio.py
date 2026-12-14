@@ -4,16 +4,18 @@ from typing import Self
 from db.models.alumno import Alumno
 from db.models.alumno_carrera import AlumnoCarrera
 from db.models.cursada import Cursada
+from db.models.inscripcion_carrera import InscripcionCarrera
 from db.models.materia import Materia
 from db.models.plan_de_estudio import PlanDeEstudio
 from db.search import search_criteria
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.errors import NotFoundError
-from app.schemas.workspace import CursadaRowFilters
+from app.schemas.workspace import CursadaRowFilters, InscripcionCarreraFilters
 from app.session import SessionDep
+from app.utils.dates import PRIMER_MES_2C
 
 
 class WorkspaceStudioService:
@@ -101,6 +103,33 @@ class WorkspaceStudioService:
         )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
+
+    async def list_inscripciones_carrera(
+        self, filters: InscripcionCarreraFilters
+    ) -> tuple[int, list[InscripcionCarrera]]:
+        ic = InscripcionCarrera
+        criteria: list[ColumnElement[bool]] = []
+        if filters.carrera_id is not None:
+            criteria.append(ic.carrera_id == filters.carrera_id)
+        if filters.estado is not None:
+            criteria.append(ic.estado == filters.estado)
+        if filters.anio is not None:
+            criteria.append(extract("year", func.coalesce(ic.fecha_ingreso, ic.fecha_inscripcion)) == filters.anio)
+        if filters.cuatrimestre is not None:
+            # Same cut as date_to_year_term(): July onwards is 2C. No ingreso, no term.
+            mes = extract("month", ic.fecha_ingreso)
+            criteria.append(mes >= PRIMER_MES_2C if filters.cuatrimestre == "2C" else mes < PRIMER_MES_2C)
+
+        total = await self.session.scalar(select(func.count()).select_from(ic).where(*criteria)) or 0
+        stmt = (
+            select(ic)
+            .where(*criteria)
+            .options(selectinload(ic.alumno), selectinload(ic.carrera), selectinload(ic.plan))
+            .order_by(ic.fecha_inscripcion.desc(), ic.dni, ic.id)
+            .offset(filters.skip)
+            .limit(filters.limit)
+        )
+        return total, list((await self.session.execute(stmt)).scalars().all())
 
     async def get_estudiante_detalle(self, alumno_id: uuid.UUID) -> tuple[Alumno, list[Cursada]]:
         stmt = (

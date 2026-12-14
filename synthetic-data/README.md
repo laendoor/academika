@@ -7,17 +7,17 @@ conclusiones ni fijar umbrales. Los datos son ficticios: nombres, DNI y legajos 
 
 ## Qué hay
 
-| Ruta                    | Qué es                                                                        |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `estructura/`           | Carreras, materias, planes y requisitos: lo que no depende de los alumnos     |
-| `<ts>-s<seed>-x<escala>/` | Cada corrida del generador: los 9 CSV listos para subir. No se versionan    |
-| `.gitignore`            | Deja afuera las corridas                                                      |
+| Ruta                      | Qué es                                                                    |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `estructura/`             | Carreras, materias, planes y requisitos: lo que no depende de los alumnos |
+| `<ts>-s<seed>-x<escala>/` | Cada corrida del generador: los 10 CSV listos para subir. No se versionan |
+| `.gitignore`              | Deja afuera las corridas                                                  |
 
 Los sets no se versionan: se generan con `tools/gen_synthetic_data.py` a partir de `estructura/` y una semilla.
 
 Para cargar uno, sobre una base que ya existía: correr antes `make dev-exec-migrate dev-exec-seed`, porque los
 núcleos nuevos (`introductorio`, `complementario`, `taller`) y la acción `reset_imported_data` son claves de
-catálogo que solo trae el seed de referencia. Después, en la sección de importar, subir los 9 archivos de la
+catálogo que solo trae el seed de referencia. Después, en la sección de importar, subir los 10 archivos de la
 corrida juntos (el upload los ordena). El botón **Borrar datos importados** (solo para admin) vacía antes lo
 que haya.
 
@@ -50,6 +50,10 @@ ahí salen:
 - **Nuevos inscriptos por cohorte** (D4). Cada corrida toma el 10% de cada cohorte 2016–2025, con una variación de
   ±10% por cohorte que sale de la semilla. La muestra de referencia tiene 735 pares en TPI y 551 en LI (1072
   alumnos). La cohorte 2025 es parcial, igual que la fuente, y el pico de 2023 se ve.
+- **Inscripciones a carrera** (#225): las aceptadas de cada año siguen los nuevos inscriptos de la fuente, con
+  la misma muestra del 10%, desde el primer año de cada carrera (TPI 2007, LI 2013). Antes de 2016 son
+  inscripciones sueltas, sin un alumno sintético detrás. La muestra de referencia tiene 1408 aceptadas, 548
+  rechazadas y 4 pendientes.
 - **Egresados**: la fuente da menos del 3% de los nuevos inscriptos por cohorte; la muestra de referencia queda en
   2,8% (36 pares).
 
@@ -86,6 +90,19 @@ Lo que no sale de la fuente. Cada valor vive como constante en `tools/gen_synthe
 - **Dos carreras**: un 20% de los alumnos está inscripto en las dos (estimación de la dirección, no de la fuente),
   con el mismo legajo y DNI, el mismo año o el siguiente; cada carrera tiene su propia historia. El alumno ocupa un
   lugar de la cohorte de la otra carrera, así los totales por cohorte siguen siendo los de D4.
+- **Ingreso**: un 30% de cada cohorte ingresa en el 2C (agosto) y el resto en el 1C (marzo). Los exports reales
+  tienen los dos ingresos pero no dan la proporción, así que el 30% es supuesto. El que ingresa en el 2C no tiene
+  historia en el 1C de su cohorte.
+- **Ciclo introductorio**: en su primer cuatrimestre, un ingresante solo cursa materias del núcleo introductorio.
+  La excepción son los que vienen de otra carrera (el segundo lugar de un alumno en las dos carreras) o de otra
+  universidad (los que entran con equivalencias).
+- **Inscripciones a carrera** (#225): un 28% de las inscripciones son rechazadas, dentro del 25–30% de los exports
+  de Guaraní. Una parte de los rechazados se vuelve a inscribir y entra: tiene uno o dos rechazos uno o dos
+  cuatrimestres antes de su aceptada. El resto no entra nunca, y un 15% de ellos lo intenta dos veces. Nadie tiene
+  dos aceptadas en la misma carrera. Cada alumno tiene una aceptada con su misma fecha de ingreso, y la inscripción
+  cierra 2 a 4 meses antes. Las pendientes son las inscripciones para 2026 abiertas al corte de agosto de 2025.
+  Las cohortes anteriores a 2016 usan el plan 2015, porque los planes viejos (TPI 2010, LI 2012) quedan para otro
+  ticket.
 - **Nombres y emails**: salen de Faker (`es_AR`), seedeado con la misma semilla. El DNI lo arma el script, porque
   crece con la cohorte como los reales y Faker no tiene ese formato.
 
@@ -100,7 +117,10 @@ a escala 1:
   inscripciones en dos cuatrimestres, abandono temprano y tardío, egresados, alumnos en las dos carreras y
   materias traba;
 - toda materia de los planes usados aparece en alguna historia;
-- ninguna aprobación viola correlativas y nadie tiene más de 3 optativas.
+- ninguna aprobación viola correlativas y nadie tiene más de 3 optativas;
+- inscripciones a carrera: una sola aceptada por persona y carrera, cada alumno con una aceptada con su misma
+  fecha de ingreso, rechazadas entre el 25 y el 30%, al menos 5 rechazados que después entran, y aceptadas por
+  año dentro de ±25% del 10% de la fuente también antes de 2016.
 
 Que un egresado de TPI se vea al 100% y que la muestra de referencia suba sin descartes lo verifica
 `apps/api/tests/integration/test_synthetic_data_import.py`.
