@@ -90,7 +90,7 @@ jobs:
       # Informative, like Codecov: the quality gate is not awaited, so it never blocks the merge.
       - name: SonarQube Cloud analysis
         if: always()
-        uses: SonarSource/sonarqube-scan-action@v6
+        uses: SonarSource/sonarqube-scan-action@v8
         # A failed scan (no token, Sonar down, fork PR without secrets) must not turn gates red.
         continue-on-error: true
         env:

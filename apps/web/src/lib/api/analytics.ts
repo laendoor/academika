@@ -1,10 +1,7 @@
 import { type ApiResult, get } from "./client";
 
 export type ParamSource =
-	| "alumnos"
-	| "carreras"
-	| "estado_academico"
-	| "planes";
+	"alumnos" | "carreras" | "estado_academico" | "planes";
 
 export interface MetricaParam {
 	name: string;

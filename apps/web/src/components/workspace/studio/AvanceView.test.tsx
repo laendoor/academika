@@ -432,7 +432,7 @@ describe("AvanceView", () => {
 	});
 
 	it("por área, los grupos van por nombre y el control de grupo filtra a uno", async () => {
-		runAvance.mockImplementation(async (values) => ({
+		runAvance.mockImplementation(async () => ({
 			ok: true,
 			data: {
 				...ARBOL,
