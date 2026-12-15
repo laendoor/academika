@@ -3,9 +3,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from analytika.abandono import ABANDONO, RIESGO, estado_abandono, inactividad, parse_n, plan_completo
 from analytika.base import MetricaBase, MetricaResult, Param
 from analytika.errors import MetricaNotFoundError, MetricaParamError
-from analytika.metricas.avance_metrica import avance_por_corte
 from analytika.notas import APROBADAS, clasificar_nota
 from analytika.planes import ELECTIVE_REQUIREMENTS
 from analytika.services import AlumnoService, CarreraService, CursadaService, PlanDeEstudioService
@@ -13,60 +13,16 @@ from analytika.utils.fechas import indice_periodo, periodo_cursada, periodo_de_i
 from analytika.utils.numeros import porcentaje
 from analytika.utils.params import param, require_param
 
-N_DEFAULT = 3
-# One inactive cuatrimestre alone is noise (work, travel); risk starts at two.
-MIN_INACTIVOS = 2
-# Past five cuatrimestres (2.5 years) the risk band swallows almost every slow alumno.
-N_MAX = 5
-_ESTADOS = ("desertor", "riesgo")
+_ESTADOS = (ABANDONO, RIESGO)
 
 
-def inactividad(activos: set[int], referencia: int, ingreso: int | None) -> int | None:
-    """Cuatrimestres consecutivos sin actividad hasta la referencia, inclusive; None si no hay desde dónde contar.
+class AbandonoMetrica(MetricaBase):
+    """Tasa de abandono y en riesgo por cohorte, inferida de la actividad, con drill-down a los alumnos."""
 
-    Sin cursadas cuenta desde el período de ingreso inclusive (D2 de #52): quien ingresó y nunca cursó desertó.
-    """
-    # A reingreso restarts the count: the later of the last cursada and the period before ingreso.
-    candidatos = [*activos, *([] if ingreso is None else [ingreso - 1])]
-    if not candidatos:
-        return None
-    ultimo = max(candidatos)
-    return max(referencia - ultimo, 0)
-
-
-def estado_desercion(inactivos: int | None, n: int) -> str | None:
-    """`desertor` con N o más cuatrimestres sin actividad, `riesgo` con 2..N-1; uno solo no cuenta."""
-    if inactivos is None:
-        return None
-    if inactivos >= n:
-        return "desertor"
-    if inactivos >= MIN_INACTIVOS:
-        return "riesgo"
-    return None
-
-
-def plan_completo(materias: list[Any], aprobadas: set[Any], requisitos: dict[str, int]) -> bool:
-    """Whole plan approved, electives capped as in avance: a graduate is not a dropout."""
-    hechas, total = avance_por_corte(materias, aprobadas & {m.id for m in materias}, requisitos, None)["total"]
-    return bool(total) and hechas == total
-
-
-def _parse_n(params: dict[str, Any]) -> int:
-    value = param(params, "n")
-    if value is None:
-        return N_DEFAULT
-    if not value.isdigit() or not MIN_INACTIVOS <= int(value) <= N_MAX:
-        raise MetricaParamError(f"'n' debe ser un entero entre {MIN_INACTIVOS} y {N_MAX}: {value}")
-    return int(value)
-
-
-class DesercionMetrica(MetricaBase):
-    """Tasa de desertores y en riesgo por cohorte, inferida de la actividad, con drill-down a los alumnos."""
-
-    key = "desercion"
-    name = "Deserción"
+    key = "abandono"
+    name = "Abandono"
     description = (
-        "Por cohorte (año de ingreso), cuántos alumnos llevan N o más cuatrimestres seguidos sin cursar (desertores)"
+        "Por cohorte (año de ingreso), cuántos alumnos llevan N o más cuatrimestres seguidos sin cursar (abandono)"
         " y cuántos entre 2 y N-1 (en riesgo), hasta el último cuatrimestre importado; excluye el plan completo."
     )
     params = (
@@ -78,11 +34,11 @@ class DesercionMetrica(MetricaBase):
 
     async def run(self, session: AsyncSession, params: dict[str, Any]) -> MetricaResult:
         codigo = require_param(params, "carrera")
-        n = _parse_n(params)
+        n = parse_n(params)
         cohorte = param(params, "cohorte")
         estado = param(params, "estado")
         if estado is not None and estado not in _ESTADOS:
-            raise MetricaParamError(f"estado desconocido: {estado} (usá desertor o riesgo)")
+            raise MetricaParamError(f"estado desconocido: {estado} (usá abandono o riesgo)")
 
         carrera = await CarreraService(session).find_by_codigo(codigo)
         if carrera is None:
@@ -100,7 +56,7 @@ class DesercionMetrica(MetricaBase):
 
         # Per carrera, not global (D1 of #52): a carrera imported earlier is not judged by another's newer data.
         referencia = max((i for indices in activos.values() for i in indices), default=None)
-        por_cohorte: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "desertor": 0, "riesgo": 0})
+        por_cohorte: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, ABANDONO: 0, RIESGO: 0})
         filas = []
         for alumno in poblacion:
             plan_materias = materias[alumno.plan_id]
@@ -109,7 +65,7 @@ class DesercionMetrica(MetricaBase):
             anio_ingreso = str(alumno.fecha_ingreso.year) if alumno.fecha_ingreso else "sin ingreso"
             ingreso = indice_periodo(periodo_lectivo(alumno.fecha_ingreso)) if alumno.fecha_ingreso else None
             inactivos = None if referencia is None else inactividad(activos[alumno.id], referencia, ingreso)
-            suyo = estado_desercion(inactivos, n)
+            suyo = estado_abandono(inactivos, n)
             cuenta = por_cohorte[anio_ingreso]
             cuenta["total"] += 1
             if suyo is not None:
@@ -124,10 +80,10 @@ class DesercionMetrica(MetricaBase):
                 {
                     "cohorte": key,
                     "total": c["total"],
-                    "desertores": c["desertor"],
-                    "riesgo": c["riesgo"],
-                    "tasa_desercion": porcentaje(c["desertor"], c["total"]),
-                    "tasa_riesgo": porcentaje(c["riesgo"], c["total"]),
+                    "abandonos": c[ABANDONO],
+                    "riesgo": c[RIESGO],
+                    "tasa_abandono": porcentaje(c[ABANDONO], c["total"]),
+                    "tasa_riesgo": porcentaje(c[RIESGO], c["total"]),
                 }
                 for key, c in sorted(por_cohorte.items())
             ],

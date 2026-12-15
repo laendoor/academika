@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { runAvance, runDesercion, runMetrica } from "@/lib/api/analytics";
+import { runAbandono, runAvance, runMetrica } from "@/lib/api/analytics";
 
 function jsonResponse(body: unknown): Response {
 	return new Response(JSON.stringify(body), {
@@ -56,22 +56,22 @@ describe("runAvance", () => {
 	});
 });
 
-describe("runDesercion", () => {
+describe("runAbandono", () => {
 	beforeEach(() => vi.stubGlobal("fetch", vi.fn()));
 	afterEach(() => vi.unstubAllGlobals());
 
-	it("pide la métrica desercion con N y la cohorte del drill-down", async () => {
+	it("pide la métrica abandono con N y la cohorte del drill-down", async () => {
 		const data = { carrera: "P", n: 3, referencia: "2026-S1", cohortes: [] };
 		vi.mocked(fetch).mockResolvedValue(jsonResponse(data));
 
 		expect(
-			await runDesercion({ carrera: "P", n: "3", cohorte: "2023" }),
+			await runAbandono({ carrera: "P", n: "3", cohorte: "2023" }),
 		).toEqual({
 			ok: true,
 			data,
 		});
 		expect(vi.mocked(fetch).mock.calls[0][0]).toBe(
-			"/api/analytics/desercion?carrera=P&n=3&cohorte=2023",
+			"/api/analytics/abandono?carrera=P&n=3&cohorte=2023",
 		);
 	});
 });

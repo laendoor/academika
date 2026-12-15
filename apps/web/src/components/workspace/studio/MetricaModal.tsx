@@ -13,17 +13,16 @@ import {
 import { useDebouncedValue } from "@mantine/hooks";
 import { useEffect, useRef, useState } from "react";
 import { Loading } from "@/components/Loading";
-
+import {
+	ABANDONO_INITIAL,
+	type AbandonoState,
+	AbandonoView,
+} from "@/components/workspace/studio/AbandonoView";
 import {
 	AVANCE_INITIAL,
 	type AvanceState,
 	AvanceView,
 } from "@/components/workspace/studio/AvanceView";
-import {
-	DESERCION_INITIAL,
-	type DesercionState,
-	DesercionView,
-} from "@/components/workspace/studio/DesercionView";
 import {
 	type Filtro,
 	FiltrosResumen,
@@ -87,7 +86,7 @@ export function MetricaModal({
 		...AVANCE_INITIAL,
 		...loadSessionState(AVANCE_KEY, AVANCE_TTL_MS),
 	}));
-	const [desercion, setDesercion] = useState<DesercionState>(DESERCION_INITIAL);
+	const [abandono, setAbandono] = useState<AbandonoState>(ABANDONO_INITIAL);
 	const { items: carreras } = useCarreras({ limit: 100 });
 	const carreraParam = metrica.params.find(
 		(p) => p.source === "carreras",
@@ -105,7 +104,7 @@ export function MetricaModal({
 	// are filled; until then it goes back to the empty state.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: settled is the trigger; run reads the rest
 	useEffect(() => {
-		if (metrica.key === "avance" || metrica.key === "desercion") return;
+		if (metrica.key === "avance" || metrica.key === "abandono") return;
 		const missing = metrica.params.some(
 			(p) => p.required && !filled(settled[p.name]),
 		);
@@ -186,10 +185,10 @@ export function MetricaModal({
 						sigla: carreraSigla(c.nombre),
 					}))}
 				/>
-			) : metrica.key === "desercion" ? (
-				<DesercionView
-					state={desercion}
-					onChange={setDesercion}
+			) : metrica.key === "abandono" ? (
+				<AbandonoView
+					state={abandono}
+					onChange={setAbandono}
 					carreras={carreras.map((c) => ({
 						codigo: c.codigo,
 						label: carreraLabel(c),

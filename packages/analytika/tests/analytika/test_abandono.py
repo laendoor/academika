@@ -1,22 +1,24 @@
 from types import SimpleNamespace
 
-from analytika.metricas.desercion_metrica import estado_desercion, inactividad, periodo_de_indice, plan_completo
-from analytika.utils.fechas import indice_periodo
+import pytest
+from analytika.abandono import estado_abandono, inactividad, parse_n, plan_completo
+from analytika.errors import MetricaParamError
+from analytika.utils.fechas import indice_periodo, periodo_de_indice
 
 REF = indice_periodo("2026-S2")
 
 
 def _estado(*periodos: str, n: int = 3, ingreso: str | None = None) -> str | None:
     activos = {indice_periodo(p) for p in periodos}
-    return estado_desercion(inactividad(activos, REF, ingreso and indice_periodo(ingreso)), n)
+    return estado_abandono(inactividad(activos, REF, ingreso and indice_periodo(ingreso)), n)
 
 
 def test_n_menos_uno_inactivo_es_riesgo() -> None:
     assert _estado("2025-S2") == "riesgo"
 
 
-def test_n_inactivo_es_desertor() -> None:
-    assert _estado("2025-S1") == "desertor"
+def test_n_inactivo_es_abandono() -> None:
+    assert _estado("2025-S1") == "abandono"
 
 
 def test_actividad_intermedia_reinicia_la_cuenta() -> None:
@@ -31,14 +33,22 @@ def test_activo_en_la_referencia() -> None:
     assert _estado("2026-S2") is None
 
 
-def test_con_n_2_no_hay_riesgo() -> None:
-    assert _estado("2025-S2", n=2) == "desertor"
-    assert _estado("2026-S1", n=2) is None
+def test_con_n_4_la_franja_de_riesgo_crece() -> None:
+    assert _estado("2025-S1", n=4) == "riesgo"
+    assert _estado("2024-S2", n=4) == "abandono"
+
+
+def test_n_acepta_de_3_a_5() -> None:
+    assert parse_n({}) == 3
+    assert parse_n({"n": "5"}) == 5
+    for invalido in ("2", "6", "x"):
+        with pytest.raises(MetricaParamError):
+            parse_n({"n": invalido})
 
 
 def test_sin_cursadas_cuenta_desde_el_ingreso_inclusive() -> None:
     assert _estado(ingreso="2026-S1") == "riesgo"
-    assert _estado(ingreso="2025-S2") == "desertor"
+    assert _estado(ingreso="2025-S2") == "abandono"
 
 
 def test_reingreso_reinicia_la_cuenta_desde_el_ingreso() -> None:

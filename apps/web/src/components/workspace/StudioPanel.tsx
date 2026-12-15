@@ -26,7 +26,7 @@ import { listMetricas, type MetricaInfo } from "@/lib/api/analytics";
 const CARDS: Record<string, { icon: LucideIcon; color: string }> = {
 	promedios: { icon: Sigma, color: "green" },
 	avance: { icon: TrendingUp, color: "yellow" },
-	desercion: { icon: UserMinus, color: "orange" },
+	abandono: { icon: UserMinus, color: "orange" },
 };
 const DEFAULT_CARD = { icon: ChartNoAxesColumn, color: "gray" };
 

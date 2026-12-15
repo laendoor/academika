@@ -1,7 +1,10 @@
 import { type ApiResult, get } from "./client";
 
 export type ParamSource =
-	"alumnos" | "carreras" | "estado_academico" | "planes";
+	| "alumnos"
+	| "carreras"
+	| "estado_academico"
+	| "planes";
 
 export interface MetricaParam {
 	name: string;
@@ -80,27 +83,27 @@ export function runAvance(
 	return get(metricaPath("avance", values));
 }
 
-export interface DesercionCohorte {
+export interface AbandonoCohorte {
 	cohorte: string;
 	total: number;
-	desertores: number;
+	abandonos: number;
 	riesgo: number;
-	tasa_desercion: number | null;
+	tasa_abandono: number | null;
 	tasa_riesgo: number | null;
 }
 
-export interface DesercionResult {
+export interface AbandonoResult {
 	carrera: string;
 	n: number;
 	/** Last cuatrimestre with cursadas in the carrera ("2026-S2"); null with no cursadas. */
 	referencia: string | null;
-	cohortes: DesercionCohorte[];
+	cohortes: AbandonoCohorte[];
 	/** Only when a cohorte or estado is asked: the alumnos behind the counts. */
 	alumnos?: MetricaRow[];
 }
 
-export function runDesercion(
+export function runAbandono(
 	values: ParamValues,
-): Promise<ApiResult<DesercionResult>> {
-	return get(metricaPath("desercion", values));
+): Promise<ApiResult<AbandonoResult>> {
+	return get(metricaPath("abandono", values));
 }

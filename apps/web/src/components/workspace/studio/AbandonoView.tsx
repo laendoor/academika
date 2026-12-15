@@ -12,7 +12,6 @@ import {
 	Loader,
 	Paper,
 	RangeSlider,
-	Slider,
 	Stack,
 	Table,
 	Tabs,
@@ -22,6 +21,7 @@ import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Loading } from "@/components/Loading";
 
+import { AbandonoControl } from "@/components/workspace/studio/AbandonoControl";
 import type { Carrera } from "@/components/workspace/studio/AvanceView";
 import { CarrerasSelect } from "@/components/workspace/studio/CarrerasSelect";
 import {
@@ -39,13 +39,13 @@ import {
 	useRitmoView,
 } from "@/components/workspace/studio/RitmoCharts";
 import {
-	type DesercionResult,
+	type AbandonoResult,
 	type MetricaRow,
-	runDesercion,
+	runAbandono,
 } from "@/lib/api/analytics";
 
 /** Controls and drill-down level in one state: a cohorte opens its list, alumno its historia. */
-export interface DesercionState {
+export interface AbandonoState {
 	carreras: string[];
 	/** The carrera the drill-down runs on: comparing, the one whose row or bar was clicked. */
 	carrera: string;
@@ -57,7 +57,7 @@ export interface DesercionState {
 	rango: [number, number] | null;
 }
 
-export const DESERCION_INITIAL: DesercionState = {
+export const ABANDONO_INITIAL: AbandonoState = {
 	carreras: [],
 	carrera: "",
 	n: 3,
@@ -68,7 +68,7 @@ export const DESERCION_INITIAL: DesercionState = {
 };
 
 // A cohorte is complete once it has N+1 cuatrimestres counting its S1: younger ones
-// cannot have desertores yet, and their low rate would read as retention (right censoring).
+// cannot have abandonos yet, and their low rate would read as retention (right censoring).
 export function cohorteCompleta(
 	cohorte: string,
 	n: number,
@@ -78,9 +78,6 @@ export function cohorteCompleta(
 	if (!referencia || !Number.isInteger(anio)) return true;
 	return periodoIndex(referencia) - periodoIndex(`${anio}-S1`) + 1 > n;
 }
-
-// Same cap as the engine: past five cuatrimestres the risk band swallows almost every slow alumno.
-const N_MAX = 5;
 
 // Every column but Alumno has a fixed width: the name takes what is left, the data lines up.
 const FIXED_W = 100;
@@ -110,8 +107,8 @@ const W_PCT = 80;
 const W_TABLA = W_COHORTE + W_ALUMNOS + 2 * (W_COUNT + W_PCT);
 const NUMS = { fontVariantNumeric: "tabular-nums" } as const;
 
-function useDesercion(codes: string[], n: number) {
-	const [results, setResults] = useState<Record<string, DesercionResult>>({});
+function useAbandono(codes: string[], n: number) {
+	const [results, setResults] = useState<Record<string, AbandonoResult>>({});
 	const [error, setError] = useState<string>();
 	const [loading, setLoading] = useState(false);
 	const key = codes.join(",");
@@ -122,7 +119,7 @@ function useDesercion(codes: string[], n: number) {
 		setLoading(true);
 		setError(undefined);
 		void Promise.all(
-			codes.map((carrera) => runDesercion({ carrera, n: String(n) })),
+			codes.map((carrera) => runAbandono({ carrera, n: String(n) })),
 		).then((rs) => {
 			if (!current) return;
 			setLoading(false);
@@ -151,7 +148,7 @@ function useCohorte(carrera: string, n: number, cohorte: string) {
 		setRows(null);
 		setError(undefined);
 		if (!cohorte) return;
-		void runDesercion({ carrera, n: String(n), cohorte }).then((r) => {
+		void runAbandono({ carrera, n: String(n), cohorte }).then((r) => {
 			if (!current) return;
 			if (r.ok) setRows(r.data.alumnos ?? []);
 			else setError(r.error);
@@ -180,7 +177,7 @@ function Alumnos({
 				No hay alumnos en este grupo.
 			</Text>
 		);
-	// A cohorte lists desertores and en riesgo together: each row says which.
+	// A cohorte lists abandonos and en riesgo together: each row says which.
 	const cols = [...FIXED_COLS, "Estado"];
 	return (
 		<Table striped highlightOnHover layout="fixed">
@@ -214,7 +211,7 @@ function Alumnos({
 							r.cuatrimestres_cursados,
 							r.ultima_actividad ?? "nunca",
 							r.inactivos,
-							r.estado === "desertor" ? "Desertor" : "En riesgo",
+							r.estado === "abandono" ? "Abandono" : "En riesgo",
 						].map((v, i) => (
 							<Table.Td key={cols[i]} ta="center">
 								{v}
@@ -230,7 +227,7 @@ function Alumnos({
 /** A cohorte's level: its Alumnos and Ritmo tabs, and the Ritmo controls for the right column while that tab is open. */
 function useCohorteView(
 	carrera: string,
-	state: DesercionState,
+	state: AbandonoState,
 	onPick: (alu: string, nombre: string) => void,
 ) {
 	const list = useCohorte(carrera, state.n, state.cohorte);
@@ -362,7 +359,7 @@ function carreraNames(carreras: Carrera[]) {
 }
 
 // Back to the top level: no cohorte, carrera or alumno drilled into.
-const level0 = (state: DesercionState): DesercionState => ({
+const level0 = (state: AbandonoState): AbandonoState => ({
 	...state,
 	cohorte: "",
 	carrera: "",
@@ -380,8 +377,8 @@ function Controls({
 	loading,
 	override,
 }: {
-	state: DesercionState;
-	onChange: (state: DesercionState) => void;
+	state: AbandonoState;
+	onChange: (state: AbandonoState) => void;
 	carreras: Carrera[];
 	anios: number[];
 	rango: [number, number];
@@ -407,7 +404,7 @@ function Controls({
 					value: rango[0] === rango[1] ? rango[0] : `${rango[0]} a ${rango[1]}`,
 				},
 				{
-					label: "Desertor",
+					label: "Abandono",
 					value: `${state.n} o más cuatrimestres sin cursar`,
 				},
 				...(referencia
@@ -439,26 +436,10 @@ function Controls({
 				carreras={carreras}
 				disabled={Boolean(state.cohorte)}
 			/>
-			<Stack gap={4}>
-				<Text size="sm" fw={500}>
-					Cuatrimestres sin cursar para desertor (N)
-				</Text>
-				<Slider
-					aria-label="Cuatrimestres sin cursar para desertor"
-					min={2}
-					max={N_MAX}
-					step={1}
-					value={state.n}
-					onChange={(n) => onChange({ ...state, n })}
-					size="md"
-					px="md"
-					marks={Array.from({ length: N_MAX - 1 }, (_, i) => ({
-						value: i + 2,
-						label: String(i + 2),
-					}))}
-					mb="md"
-				/>
-			</Stack>
+			<AbandonoControl
+				value={state.n}
+				onChange={(n) => onChange({ ...state, n })}
+			/>
 			{anios.length > 1 && (
 				<Stack gap={4}>
 					<Text size="sm" fw={500}>
@@ -484,34 +465,26 @@ function Controls({
 					/>
 				</Stack>
 			)}
-			<Text size="xs" c="dimmed">
-				{state.n === 2
-					? "Con N = 2 no hay franja de riesgo: 2 cuatrimestres sin cursar ya es deserción."
-					: state.n === 3
-						? "En riesgo: 2 cuatrimestres sin cursar."
-						: `En riesgo: entre 2 y ${state.n - 1} cuatrimestres sin cursar.`}{" "}
-				Un cuatrimestre solo no cuenta. Quien completó el plan no se cuenta.
-			</Text>
 			{loading && <Loader size="xs" />}
 		</Stack>
 	);
 }
 
-export function DesercionView({
+export function AbandonoView({
 	state,
 	onChange,
 	carreras,
 }: {
-	state: DesercionState;
-	onChange: (state: DesercionState) => void;
+	state: AbandonoState;
+	onChange: (state: AbandonoState) => void;
 	carreras: Carrera[];
 }) {
 	const codes = state.carreras;
 	const comparing = codes.length > 1;
 	const { sigla, nameOf } = carreraNames(carreras);
-	const { results, error, loading } = useDesercion(codes, state.n);
+	const { results, error, loading } = useAbandono(codes, state.n);
 
-	const crumbs: { label: string; to: DesercionState }[] = [
+	const crumbs: { label: string; to: AbandonoState }[] = [
 		{
 			// One carrera reads by its full name; several by sigla, or the crumb would not fit.
 			label: comparing ? codes.map(sigla).join(" · ") : nameOf(codes[0]),
@@ -598,10 +571,10 @@ export function DesercionView({
 		for (const c of codes) {
 			const x = results[c]?.cohortes.find((y) => y.cohorte === cohorte);
 			const prefix = comparing ? `${sigla(c)} ` : "";
-			row[`${prefix}desertores`] = x?.tasa_desercion ?? 0;
+			row[`${prefix}abandonos`] = x?.tasa_abandono ?? 0;
 			row[`${prefix}en riesgo`] = x?.tasa_riesgo ?? 0;
 			// Counts ride along under their own keys: the tooltip shows them, no series draws them.
-			row[`${prefix}desertores${COUNT}`] = x?.desertores ?? 0;
+			row[`${prefix}abandonos${COUNT}`] = x?.abandonos ?? 0;
 			row[`${prefix}en riesgo${COUNT}`] = x?.riesgo ?? 0;
 		}
 		return row;
@@ -611,7 +584,7 @@ export function DesercionView({
 		const prefix = comparing ? `${sigla(c)} ` : "";
 		return [
 			{
-				name: `${prefix}desertores`,
+				name: `${prefix}abandonos`,
 				color: colors[i * 2],
 				stackId: c,
 				carrera: c,
@@ -626,7 +599,7 @@ export function DesercionView({
 	});
 
 	// A drill-down runs on one carrera: comparing, the one whose row or bar was clicked.
-	// Bar or row, the same place: the cohorte of that carrera, desertores and en riesgo together.
+	// Bar or row, the same place: the cohorte of that carrera, abandonos and en riesgo together.
 	const open = (carrera: string, cohorte: string) =>
 		onChange({ ...state, carrera, cohorte });
 
@@ -635,7 +608,7 @@ export function DesercionView({
 			return (
 				<Center h={200}>
 					<Text size="sm" c="dimmed">
-						Elegí una carrera para ver la deserción por cohorte.
+						Elegí una carrera para ver el abandono por cohorte.
 					</Text>
 				</Center>
 			);
@@ -696,7 +669,7 @@ export function DesercionView({
 										Alumnos
 									</Table.Th>
 									<Table.Th ta="center" colSpan={2} w={W_COUNT + W_PCT}>
-										Desertores
+										Abandonos
 									</Table.Th>
 									<Table.Th ta="center" colSpan={2} w={W_COUNT + W_PCT}>
 										En riesgo
@@ -709,7 +682,7 @@ export function DesercionView({
 									.map((x) => (
 										<Table.Tr
 											key={x.cohorte}
-											// The whole row opens the cohorte: desertores and en riesgo together.
+											// The whole row opens the cohorte: abandonos and en riesgo together.
 											onClick={() => open(c, x.cohorte)}
 											onKeyDown={(e) => {
 												if (e.key === "Enter") open(c, x.cohorte);
@@ -720,7 +693,7 @@ export function DesercionView({
 										>
 											<Table.Td ta="left">{x.cohorte}</Table.Td>
 											<Table.Td ta="center">{x.total}</Table.Td>
-											<CountCell count={x.desertores} tasa={x.tasa_desercion} />
+											<CountCell count={x.abandonos} tasa={x.tasa_abandono} />
 											<CountCell count={x.riesgo} tasa={x.tasa_riesgo} />
 										</Table.Tr>
 									))}
