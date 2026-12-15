@@ -27,6 +27,11 @@ import {
 	type Filtro,
 	FiltrosResumen,
 } from "@/components/workspace/studio/FiltrosResumen";
+import {
+	INSCRIPCIONES_INITIAL,
+	type InscripcionesState,
+	InscripcionesView,
+} from "@/components/workspace/studio/InscripcionesView";
 import { MetricaResult } from "@/components/workspace/studio/MetricaResult";
 import {
 	carreraLabel,
@@ -70,6 +75,9 @@ function filled(value: string | string[] | undefined): boolean {
 /**
  * Result on the left 70%, params on the right 30%; the result follows the params as they change.
  */
+// Cards with their own view: they query on their own controls, not on the generic form.
+const CUSTOM_VIEWS = new Set(["avance", "abandono", "inscripciones"]);
+
 export function MetricaModal({
 	metrica,
 	onClose,
@@ -87,7 +95,15 @@ export function MetricaModal({
 		...loadSessionState(AVANCE_KEY, AVANCE_TTL_MS),
 	}));
 	const [abandono, setAbandono] = useState<AbandonoState>(ABANDONO_INITIAL);
+	const [inscripciones, setInscripciones] = useState<InscripcionesState>(
+		INSCRIPCIONES_INITIAL,
+	);
 	const { items: carreras } = useCarreras({ limit: 100 });
+	const opciones = carreras.map((c) => ({
+		codigo: c.codigo,
+		label: carreraLabel(c),
+		sigla: carreraSigla(c.nombre),
+	}));
 	const carreraParam = metrica.params.find(
 		(p) => p.source === "carreras",
 	)?.name;
@@ -104,7 +120,7 @@ export function MetricaModal({
 	// are filled; until then it goes back to the empty state.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: settled is the trigger; run reads the rest
 	useEffect(() => {
-		if (metrica.key === "avance" || metrica.key === "abandono") return;
+		if (CUSTOM_VIEWS.has(metrica.key)) return;
 		const missing = metrica.params.some(
 			(p) => p.required && !filled(settled[p.name]),
 		);
@@ -176,24 +192,18 @@ export function MetricaModal({
 				{metrica.description}
 			</Text>
 			{metrica.key === "avance" ? (
-				<AvanceView
-					state={avance}
-					onChange={setAvance}
-					carreras={carreras.map((c) => ({
-						codigo: c.codigo,
-						label: carreraLabel(c),
-						sigla: carreraSigla(c.nombre),
-					}))}
+				<AvanceView state={avance} onChange={setAvance} carreras={opciones} />
+			) : metrica.key === "inscripciones" ? (
+				<InscripcionesView
+					state={inscripciones}
+					onChange={setInscripciones}
+					carreras={opciones}
 				/>
 			) : metrica.key === "abandono" ? (
 				<AbandonoView
 					state={abandono}
 					onChange={setAbandono}
-					carreras={carreras.map((c) => ({
-						codigo: c.codigo,
-						label: carreraLabel(c),
-						sigla: carreraSigla(c.nombre),
-					}))}
+					carreras={opciones}
 				/>
 			) : (
 				<Grid columns={10} gap="lg">

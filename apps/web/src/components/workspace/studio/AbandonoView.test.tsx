@@ -110,10 +110,10 @@ describe("AbandonoView", () => {
 			await screen.findByText("Alumnos en el gráfico (1/1)"),
 		).toBeInTheDocument();
 		expect(screen.getByText("Cuatrimestres: 1–2")).toBeInTheDocument();
-		// The N slider gives way to the chart's controls.
+		// The N input gives way to the chart's controls.
 		expect(
-			screen.queryByRole("slider", {
-				name: "Cuatrimestres sin cursar para abandono",
+			screen.queryByRole("textbox", {
+				name: "Cuatrimestres sin cursar para abandono (N)",
 			}),
 		).not.toBeInTheDocument();
 	});
@@ -182,11 +182,16 @@ describe("AbandonoView", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("el slider de N arranca en 3: con N = 2 no habría franja de riesgo", async () => {
+	it("el N de abandono arranca en 3: con N = 2 no habría franja de riesgo", async () => {
 		render(<Harness initial={{ ...ABANDONO_INITIAL, carreras: ["P"] }} />);
-		// The N slider comes first; Mantine names its root, not the thumb.
-		const [slider] = await screen.findAllByRole("slider");
-		expect(slider).toHaveAttribute("aria-valuemin", "3");
+		const n = await screen.findByRole("textbox", {
+			name: "Cuatrimestres sin cursar para abandono (N)",
+		});
+		expect(n).toHaveValue("3");
+		// Strict clamping: a 2 typed and blurred goes back to the minimum.
+		fireEvent.change(n, { target: { value: "2" } });
+		fireEvent.blur(n);
+		expect(n).toHaveValue("3");
 		expect(
 			screen.getByText(/En riesgo: 2 cuatrimestres sin cursar/),
 		).toBeInTheDocument();
@@ -343,11 +348,12 @@ describe("AbandonoView, niveles", () => {
 		expect(await screen.findByText("historia caída")).toBeInTheDocument();
 	});
 
-	it("el slider de N cambia el umbral de abandono", async () => {
+	it("el N de abandono cambia el umbral", async () => {
 		render(<Harness initial={{ ...ABANDONO_INITIAL, carreras: ["P"] }} />);
-		// The N slider comes first; Mantine names its root, not the thumb.
-		const [slider] = await screen.findAllByRole("slider");
-		fireEvent.keyDown(slider, { key: "ArrowRight" });
+		const n = await screen.findByRole("textbox", {
+			name: "Cuatrimestres sin cursar para abandono (N)",
+		});
+		fireEvent.change(n, { target: { value: String(ABANDONO_INITIAL.n + 1) } });
 		await waitFor(() =>
 			expect(runAbandono).toHaveBeenLastCalledWith(
 				expect.objectContaining({ n: String(ABANDONO_INITIAL.n + 1) }),

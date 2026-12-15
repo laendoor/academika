@@ -25,6 +25,10 @@ import { AbandonoControl } from "@/components/workspace/studio/AbandonoControl";
 import type { Carrera } from "@/components/workspace/studio/AvanceView";
 import { CarrerasSelect } from "@/components/workspace/studio/CarrerasSelect";
 import {
+	carreraNames,
+	useCarrerasResults,
+} from "@/components/workspace/studio/carreras";
+import {
 	FichaAlumno,
 	useFichaRitmo,
 } from "@/components/workspace/studio/FichaAlumno";
@@ -38,11 +42,7 @@ import {
 	useRitmo,
 	useRitmoView,
 } from "@/components/workspace/studio/RitmoCharts";
-import {
-	type AbandonoResult,
-	type MetricaRow,
-	runAbandono,
-} from "@/lib/api/analytics";
+import { type MetricaRow, runAbandono } from "@/lib/api/analytics";
 
 /** Controls and drill-down level in one state: a cohorte opens its list, alumno its historia. */
 export interface AbandonoState {
@@ -108,35 +108,9 @@ const W_TABLA = W_COHORTE + W_ALUMNOS + 2 * (W_COUNT + W_PCT);
 const NUMS = { fontVariantNumeric: "tabular-nums" } as const;
 
 function useAbandono(codes: string[], n: number) {
-	const [results, setResults] = useState<Record<string, AbandonoResult>>({});
-	const [error, setError] = useState<string>();
-	const [loading, setLoading] = useState(false);
-	const key = codes.join(",");
-	// biome-ignore lint/correctness/useExhaustiveDependencies: key stands for codes
-	useEffect(() => {
-		if (!codes.length) return;
-		let current = true;
-		setLoading(true);
-		setError(undefined);
-		void Promise.all(
-			codes.map((carrera) => runAbandono({ carrera, n: String(n) })),
-		).then((rs) => {
-			if (!current) return;
-			setLoading(false);
-			const failed = rs.find((r) => !r.ok);
-			if (failed && !failed.ok) setError(failed.error);
-			else
-				setResults(
-					Object.fromEntries(
-						rs.flatMap((r) => (r.ok ? [[r.data.carrera, r.data]] : [])),
-					),
-				);
-		});
-		return () => {
-			current = false;
-		};
-	}, [key, n]);
-	return { results, error, loading };
+	return useCarrerasResults(codes, String(n), (carrera) =>
+		runAbandono({ carrera, n: String(n) }),
+	);
 }
 
 // The cohorte's list lives above its tabs: the table and the Ritmo chart show the same alumnos.
@@ -349,14 +323,6 @@ function CountCell({ count, tasa }: { count: number; tasa: number | null }) {
 }
 
 // The right column: which carreras, N and which cohortes. Each change goes back to level 0.
-// Sigla for tight spots (crumbs, legends), full name where one carrera has the room.
-function carreraNames(carreras: Carrera[]) {
-	const find = (c: string) => carreras.find((x) => x.codigo === c);
-	return {
-		sigla: (c: string) => find(c)?.sigla ?? c,
-		nameOf: (c: string) => find(c)?.label ?? c,
-	};
-}
 
 // Back to the top level: no cohorte, carrera or alumno drilled into.
 const level0 = (state: AbandonoState): AbandonoState => ({
