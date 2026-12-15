@@ -1,10 +1,10 @@
 """Abandono and completo: the rules any metric applies to a carrera's alumnos (#227)."""
 
+from collections.abc import Callable
 from typing import Any
 
-from analytika.errors import MetricaParamError
 from analytika.metricas.avance_metrica import avance_por_corte
-from analytika.utils.params import param
+from analytika.utils.params import param_entero
 
 ABANDONO = "abandono"
 RIESGO = "riesgo"
@@ -47,9 +47,25 @@ def plan_completo(materias: list[Any], aprobadas: set[Any], requisitos: dict[str
 
 
 def parse_n(params: dict[str, Any]) -> int:
-    value = param(params, "n")
-    if value is None:
-        return N_DEFAULT
-    if not value.isdigit() or not N_MIN <= int(value) <= N_MAX:
-        raise MetricaParamError(f"'n' debe ser un entero entre {N_MIN} y {N_MAX}: {value}")
-    return int(value)
+    return param_entero(params, "n", N_DEFAULT, N_MIN, N_MAX)
+
+
+def periodo_abandono(activos: set[int], ingreso: int | None, referencia: int, n: int) -> int | None:
+    """The cuatrimestre an abandono left: the one after their last activity, whatever N; None if not an abandono.
+
+    N only decides who is one, as of the referencia: whoever came back before reaching N never left.
+    """
+    inactivos = inactividad(activos, referencia, ingreso)
+    if estado_abandono(inactivos, n) == ABANDONO:
+        return referencia - inactivos + 1
+    return None
+
+
+def periodo_completo(aprobadas: dict[int, set[Any]], completo: Callable[[set[Any]], bool]) -> int | None:
+    """The cuatrimestre whose aprobadas completed the plan; None while it is not complete."""
+    acumuladas: set[Any] = set()
+    for periodo in sorted(aprobadas):
+        acumuladas |= aprobadas[periodo]
+        if completo(acumuladas):
+            return periodo
+    return None

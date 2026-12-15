@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
-from analytika.abandono import estado_abandono, inactividad, parse_n, plan_completo
+from analytika.abandono import estado_abandono, inactividad, parse_n, periodo_abandono, periodo_completo, plan_completo
 from analytika.errors import MetricaParamError
 from analytika.utils.fechas import indice_periodo, periodo_de_indice
 
@@ -74,3 +74,29 @@ def test_plan_completo_con_electivas_topeadas_queda_excluido() -> None:
 def test_plan_incompleto_se_evalua() -> None:
     assert not plan_completo(PLAN, {0, 1, 3, 4, 5}, {"complementario": 1})
     assert not plan_completo([], set(), {})
+
+
+def _salida(*periodos: str, n: int = 3) -> str | None:
+    i = periodo_abandono({indice_periodo(p) for p in periodos}, None, REF, n)
+    return None if i is None else periodo_de_indice(i)
+
+
+def test_abandono_se_fecha_despues_de_la_ultima_cursada_sin_importar_n() -> None:
+    assert _salida("2024-S1") == "2024-S2"
+    assert _salida("2024-S1", n=5) == "2024-S2"
+
+
+def test_el_que_se_va_y_vuelve_antes_de_n_no_abandona() -> None:
+    # Two cuatrimestres away (2025), back in 2026-S1: the gap never reached N.
+    assert _salida("2024-S2", "2026-S1") is None
+
+
+def test_un_cuatrimestre_sin_cursar_al_final_no_es_abandono() -> None:
+    assert _salida("2026-S1") is None
+
+
+def test_periodo_completo_es_el_de_la_ultima_materia_que_faltaba() -> None:
+    aprobadas = {indice_periodo("2024-S1"): {0, 1}, indice_periodo("2025-S1"): {2, 3}, indice_periodo("2025-S2"): {4}}
+    i = periodo_completo(aprobadas, lambda hechas: plan_completo(PLAN, hechas, {"complementario": 1}))
+    assert periodo_de_indice(i) == "2025-S1"
+    assert periodo_completo({indice_periodo("2024-S1"): {0}}, lambda hechas: plan_completo(PLAN, hechas, {})) is None

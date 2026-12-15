@@ -311,6 +311,34 @@ async def test_inscripciones_sin_datos(db_session: AsyncSession) -> None:
         await _run(db_session, "inscripciones", carrera="Winterfell")
 
 
+async def test_alumnos_carrera(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+
+    for carrera in ("P", "W"):
+        result = await _run(db_session, "alumnos_carrera", carrera=carrera)
+        abandono = await _run(db_session, "abandono", carrera=carrera)
+        assert result["referencia"] == abandono["referencia"]
+        periodos = result["periodos"]
+        # Each cuatrimestre is the previous one plus who entered, minus who abandoned or completed.
+        anterior = 0
+        for p in periodos:
+            assert p["alumnos"] == anterior + p["entran"] - p["abandonan"] - p["completan"]
+            anterior = p["alumnos"]
+        # Same alumnos and same N as the Abandono card: the abandonos add up to its count.
+        assert sum(p["abandonan"] for p in periodos) == sum(c["abandonos"] for c in abandono["cohortes"])
+        assert sum(p["entran"] for p in periodos) >= sum(c["total"] for c in abandono["cohortes"])
+
+    contando = await _run(db_session, "alumnos_carrera", carrera="P", completos="contar")
+    assert all(
+        p["alumnos"] == sum(q["entran"] - q["abandonan"] for q in contando["periodos"][: i + 1])
+        for i, p in enumerate(contando["periodos"])
+    )
+    with pytest.raises(MetricaParamError):
+        await _run(db_session, "alumnos_carrera", carrera="P", n="2")
+    with pytest.raises(MetricaParamError, match="completos"):
+        await _run(db_session, "alumnos_carrera", carrera="P", completos="egresar")
+
+
 async def test_ritmo(db_session: AsyncSession) -> None:
     await _seed(db_session)
 
