@@ -25,6 +25,9 @@ def indice_periodo(periodo: str) -> int:
 
 # The lectivo S1 runs january to june.
 _MES_FIN_S1_LECTIVO = 6
+# Ingresos happen in march (S1) and august (S2): every aceptada in the exports has one of the two.
+_MES_INGRESO_S1 = 3
+_MES_INGRESO_S2 = 8
 
 
 def periodo_de_indice(indice: int) -> str:
@@ -38,3 +41,15 @@ def periodo_lectivo(fecha: date) -> str:
     Para fechas de trámites (el ingreso), no de exámenes: la mesa de febrero rinde el cuatrimestre anterior.
     """
     return f"{fecha.year}-S{1 if fecha.month <= _MES_FIN_S1_LECTIVO else 2}"
+
+
+def proximo_ingreso(fecha: date) -> str:
+    """First ingreso period after an inscripción date: where a rechazado, who has no ingreso, is counted.
+
+    Ingresos are in march and august, so november 2023 counts for 2024-S1 and may 2024 for 2024-S2.
+    """
+    if fecha.month < _MES_INGRESO_S1:
+        return f"{fecha.year}-S1"
+    if fecha.month < _MES_INGRESO_S2:
+        return f"{fecha.year}-S2"
+    return f"{fecha.year + 1}-S1"

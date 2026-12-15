@@ -1,4 +1,5 @@
 import re
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from db.models.alumno import Alumno
 from db.models.alumno_carrera import AlumnoCarrera
 from db.models.carrera import Carrera
 from db.models.cursada import Cursada
+from db.models.inscripcion_carrera import InscripcionCarrera
 from db.models.materia import Materia
 from db.models.plan_de_estudio import PlanDeEstudio
 from sqlalchemy import delete, select
@@ -232,6 +234,81 @@ async def test_abandono_n_invalido(db_session: AsyncSession) -> None:
         await _run(db_session, "abandono", carrera="P", estado="egresado")
     with pytest.raises(MetricaNotFoundError):
         await _run(db_session, "abandono", carrera="Winterfell")
+
+
+async def _inscripciones(session: AsyncSession) -> None:
+    """TPI inscripciones over four 1C and one 2C, Arya the only aceptada who is an alumno."""
+    carrera = await session.scalar(select(Carrera).where(Carrera.codigo == "P"))
+    plan = await session.scalar(select(PlanDeEstudio).where(PlanDeEstudio.carrera_id == carrera.id))
+    arya = await session.scalar(select(Alumno).where(Alumno.dni == "35120001"))
+    filas = [
+        # (dni, inscripción, ingreso, estado, alumno)
+        ("35120001", date(2006, 10, 1), date(2007, 3, 1), "aceptado", arya),
+        ("90000001", date(2006, 10, 25), None, "rechazado", None),
+        ("90000002", date(2007, 5, 2), None, "pendiente", None),
+        ("90000003", date(2007, 11, 1), date(2008, 3, 1), "aceptado", None),
+        ("90000004", date(2008, 11, 1), date(2009, 3, 1), "aceptado", None),
+        ("90000005", date(2008, 12, 1), date(2009, 3, 1), "aceptado", None),
+        ("90000006", date(2009, 11, 1), date(2010, 3, 1), "aceptado", None),
+        # Still pending after the last ingreso: an open window, not a cuatrimestre of its own.
+        ("90000007", date(2010, 9, 1), None, "pendiente", None),
+    ]
+    for dni, inscripcion, ingreso, estado, alumno in filas:
+        session.add(
+            InscripcionCarrera(
+                dni=dni,
+                carrera_id=carrera.id,
+                plan_id=plan.id,
+                alumno_id=alumno and alumno.id,
+                fecha_inscripcion=inscripcion,
+                fecha_ingreso=ingreso,
+                estado=estado,
+            )
+        )
+    await session.commit()
+
+
+async def test_inscripciones(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+    await _inscripciones(db_session)
+
+    result = await _run(db_session, "inscripciones", carrera="P")
+    periodos = {p["periodo"]: p for p in result["periodos"]}
+    # A rechazado of 25/10/2006 counts for the 1C 2007, next to the aceptada of that ingreso.
+    assert periodos["2007-S1"] == {
+        "periodo": "2007-S1",
+        "demanda": 2,
+        "ingresantes": 1,
+        "rechazados": 1,
+        "pendientes": 0,
+    }
+    assert periodos["2007-S2"]["pendientes"] == 1
+    # Contiguous: the 2C without inscripciones are zeros, and the series ends at the last resolved one.
+    assert list(periodos) == [f"{y}-S{s}" for y in range(2007, 2011) for s in (1, 2)][:-1]
+    assert periodos["2008-S2"]["demanda"] == 0
+    for p in result["periodos"]:
+        assert p["ingresantes"] + p["rechazados"] + p["pendientes"] == p["demanda"]
+
+    # Next is a 2C: projected from the 2C series 2007-2009 (demanda 1, 0, 0), never from the 1C.
+    proyeccion = result["proyeccion"]
+    assert proyeccion["periodo"] == "2010-S2"
+    # SES (alpha 0.5) over 1, 0, 0: 1 → 0.5 → 0.25.
+    assert proyeccion["demanda"]["valor"] == pytest.approx(0.2, abs=0.05)
+    assert proyeccion["demanda"]["rango"] is not None
+    assert proyeccion["ingresantes"]["valor"] == 0
+
+    # The drill-down lists the ingresantes that are alumnos, to open their historia.
+    hoja = await _run(db_session, "inscripciones", carrera="P", periodo="2007-S1")
+    assert [a["alu"] for a in hoja["alumnos"]] == ["35120001"]
+    assert (await _run(db_session, "inscripciones", carrera="P", periodo="2009-S1"))["alumnos"] == []
+
+
+async def test_inscripciones_sin_datos(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+    vacia = await _run(db_session, "inscripciones", carrera="P")
+    assert (vacia["periodos"], vacia["proyeccion"]) == ([], None)
+    with pytest.raises(MetricaNotFoundError):
+        await _run(db_session, "inscripciones", carrera="Winterfell")
 
 
 async def test_ritmo(db_session: AsyncSession) -> None:
