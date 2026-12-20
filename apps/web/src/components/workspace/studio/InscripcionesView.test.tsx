@@ -8,6 +8,7 @@ import {
 	INSCRIPCIONES_INITIAL,
 	type InscripcionesState,
 	InscripcionesView,
+	topeRangos,
 } from "@/components/workspace/studio/InscripcionesView";
 import type { InscripcionesResult } from "@/lib/api/analytics";
 import * as analytics from "@/lib/api/analytics";
@@ -89,6 +90,13 @@ describe("chartRows", () => {
 			"1C 2024",
 			"2C 2024",
 		]);
+	});
+
+	it("el tope del eje llega al bigote que se dibuja, no solo a las barras", () => {
+		const rows = chartRows(["P"], { P: RESULT }, all, () => "");
+		expect(topeRangos(rows, ["rango_ingresantes"])).toBe(15);
+		expect(topeRangos(rows, ["rango_demanda"])).toBe(19);
+		expect(topeRangos(rows.slice(0, -1), ["rango_demanda"])).toBe(0);
 	});
 
 	it("nombra el cuatrimestre como lo dicen los exports", () => {

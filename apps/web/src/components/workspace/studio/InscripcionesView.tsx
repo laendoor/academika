@@ -226,6 +226,19 @@ export function chartRows(
 	return [...reales, row];
 }
 
+/** The highest whisker drawn: the Y axis only sees the bars, so without it a range above them is cut off. */
+export function topeRangos(rows: Row[], keys: string[]): number {
+	return Math.max(
+		0,
+		...rows.flatMap((r) =>
+			keys.map((k) => {
+				const rango = r[k];
+				return Array.isArray(rango) ? rango[1] : 0;
+			}),
+		),
+	);
+}
+
 interface ShapeProps {
 	x?: number;
 	y?: number;
@@ -504,6 +517,14 @@ function useInscripcionesTab(
 					{comparing ? "estas carreras" : "esta carrera"}.
 				</Text>
 			);
+		// Only stacked with rechazados does a bar reach the demanda.
+		const conDemanda = state.rechazados && state.apiladas;
+		const tope = topeRangos(
+			rows,
+			codes.map(
+				(c) => `${prefix(c)}rango_${conDemanda ? "demanda" : "ingresantes"}`,
+			),
+		);
 		return (
 			<BarChart
 				h={320}
@@ -511,6 +532,7 @@ function useInscripcionesTab(
 				dataKey="periodo"
 				series={series}
 				withLegend
+				yAxisProps={{ domain: [0, (max: number) => Math.max(max, tope)] }}
 				tooltipProps={{
 					content: ({ payload, label }) => (
 						<InscripcionesTooltip
@@ -532,8 +554,7 @@ function useInscripcionesTab(
 								{...props}
 								pre={prefix(serie.carrera)}
 								kind={serie.kind}
-								// Only stacked with rechazados does a bar reach the demanda.
-								conDemanda={state.rechazados && state.apiladas}
+								conDemanda={conDemanda}
 							/>
 						),
 						// The ingresantes of a real cuatrimestre open their list; the projection has no alumnos.
