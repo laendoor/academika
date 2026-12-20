@@ -12,7 +12,7 @@ import {
 import { type MetricaRow, runMetrica } from "@/lib/api/analytics";
 
 // An alumno's ficha: their historia in one carrera, as Cronología, Tabla, Gráfico and Ritmo; the same from
-// whichever drill-down opens it (Avance, Deserción).
+// whichever drill-down opens it (Avance, Abandono).
 export function FichaAlumno({
 	dni,
 	carrera,
@@ -64,7 +64,7 @@ export function FichaAlumno({
 const NONE = new Set<string>();
 
 /**
- * The ficha's "Ritmo" tab, wherever the ficha is opened from (Avance, Deserción): the tab's content, the
+ * The ficha's "Ritmo" tab, wherever the ficha is opened from (Avance, Abandono): the tab's content, the
  * controls for the caller's right column while the tab is on screen, and the tab listener that tells it.
  */
 export function useFichaRitmo(carrera: string, dni: string) {

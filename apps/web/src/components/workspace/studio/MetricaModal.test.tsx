@@ -9,7 +9,7 @@ import { fullText, render } from "@/test-utils";
 vi.mock("@/lib/api/analytics", () => ({
 	runMetrica: vi.fn(),
 	runAvance: vi.fn(),
-	runDesercion: vi.fn(),
+	runAbandono: vi.fn(),
 }));
 vi.mock("@/hooks/workspace", () => ({
 	useCarreras: () => ({
@@ -129,18 +129,31 @@ describe("MetricaModal", () => {
 		expect(runAvance).not.toHaveBeenCalled();
 	});
 
-	it("deserción abre su vista y no consulta hasta que se elige una carrera", () => {
+	it("abandono abre su vista y no consulta hasta que se elige una carrera", () => {
 		render(
 			<MetricaModal
-				metrica={{ ...AVANCE, key: "desercion", name: "Deserción" }}
+				metrica={{ ...AVANCE, key: "abandono", name: "Abandono" }}
 				onClose={() => {}}
 			/>,
 		);
 		expect(
-			screen.getByText("Elegí una carrera para ver la deserción por cohorte."),
+			screen.getByText("Elegí una carrera para ver el abandono por cohorte."),
 		).toBeInTheDocument();
 		expect(runMetrica).not.toHaveBeenCalled();
-		expect(analytics.runDesercion).not.toHaveBeenCalled();
+		expect(analytics.runAbandono).not.toHaveBeenCalled();
+	});
+
+	it("inscripciones abre su vista con sus tabs y no usa el form genérico", () => {
+		render(
+			<MetricaModal
+				metrica={{ ...AVANCE, key: "inscripciones", name: "Inscripciones" }}
+				onClose={() => {}}
+			/>,
+		);
+		expect(
+			screen.getByRole("tab", { name: "Alumnos por carrera" }),
+		).toBeInTheDocument();
+		expect(runMetrica).not.toHaveBeenCalled();
 	});
 
 	it("avance reabierto dentro del plazo vuelve a lo último que se miró; otra métrica no guarda nada", async () => {

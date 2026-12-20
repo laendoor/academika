@@ -15,6 +15,7 @@ import {
 	Sigma,
 	TrendingUp,
 	UserMinus,
+	UserPlus,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Loading } from "@/components/Loading";
@@ -26,13 +27,14 @@ import { listMetricas, type MetricaInfo } from "@/lib/api/analytics";
 const CARDS: Record<string, { icon: LucideIcon; color: string }> = {
 	promedios: { icon: Sigma, color: "green" },
 	avance: { icon: TrendingUp, color: "yellow" },
-	desercion: { icon: UserMinus, color: "orange" },
+	abandono: { icon: UserMinus, color: "orange" },
+	inscripciones: { icon: UserPlus, color: "blue" },
 };
 const DEFAULT_CARD = { icon: ChartNoAxesColumn, color: "gray" };
 
 // smoke is engine-internal; historia is reached from avance's alumnos, never asked by DNI (#201);
-// ritmo too, from a ficha or a segment (#97 defines no card).
-const HIDDEN = new Set(["smoke", "historia", "ritmo"]);
+// ritmo too, from a ficha or a segment (#97 defines no card); alumnos_carrera is a tab of Inscripciones (#227).
+const HIDDEN = new Set(["smoke", "historia", "ritmo", "alumnos_carrera"]);
 
 export function StudioPanel() {
 	const [metricas, setMetricas] = useState<MetricaInfo[] | null>(null);

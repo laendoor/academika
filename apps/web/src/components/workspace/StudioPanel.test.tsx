@@ -24,13 +24,15 @@ function metrica(key: string, name: string): analytics.MetricaInfo {
 describe("StudioPanel", () => {
 	beforeEach(() => listMetricas.mockReset());
 
-	it("muestra una card por métrica, sin smoke ni historia, y abre su modal", async () => {
+	it("muestra una card por métrica, sin smoke, historia ni alumnos por carrera, y abre su modal", async () => {
 		listMetricas.mockResolvedValue({
 			ok: true,
 			data: [
 				metrica("smoke", "Smoke"),
 				metrica("historia", "Historia académica"),
 				metrica("avance", "Avance de carrera"),
+				metrica("inscripciones", "Inscripciones"),
+				metrica("alumnos_carrera", "Alumnos por carrera"),
 			],
 		});
 		render(<StudioPanel />);
@@ -40,6 +42,11 @@ describe("StudioPanel", () => {
 		});
 		expect(screen.queryByText("Smoke")).not.toBeInTheDocument();
 		expect(screen.queryByText("Historia académica")).not.toBeInTheDocument();
+		// Alumnos por carrera is a tab of Inscripciones, not a card of its own.
+		expect(
+			screen.getByRole("button", { name: /Inscripciones/ }),
+		).toBeInTheDocument();
+		expect(screen.queryByText("Alumnos por carrera")).not.toBeInTheDocument();
 		fireEvent.click(card);
 		expect(screen.getByText("modal avance")).toBeInTheDocument();
 	});

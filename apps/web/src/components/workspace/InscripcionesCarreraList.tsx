@@ -6,6 +6,7 @@ import { ListPagination } from "@/components/ListPagination";
 import { PeriodoFilters } from "@/components/workspace/PeriodoFilters";
 import { useCarreras, useInscripcionesCarrera } from "@/hooks/workspace";
 import { HEADER_HEIGHT } from "@/lib/constants";
+import { fechaCorta } from "@/lib/fechas";
 
 const PAGE_SIZE = 20;
 const ESTADO_LABELS: Record<string, string> = {
@@ -13,10 +14,6 @@ const ESTADO_LABELS: Record<string, string> = {
 	rechazado: "Rechazado",
 	pendiente: "Pendiente",
 };
-
-function fecha(iso: string | null): string {
-	return iso ? iso.split("-").reverse().join("/") : "—";
-}
 
 /** Degree enrollments (/admin/inscripciones-carrera): accepted, rejected and pending. */
 export function InscripcionesCarreraList() {
@@ -102,8 +99,8 @@ export function InscripcionesCarreraList() {
 							<Table.Td>{item.dni}</Table.Td>
 							<Table.Td>{item.carrera.codigo}</Table.Td>
 							<Table.Td>{item.plan_anio}</Table.Td>
-							<Table.Td>{fecha(item.fecha_inscripcion)}</Table.Td>
-							<Table.Td>{fecha(item.fecha_ingreso)}</Table.Td>
+							<Table.Td>{fechaCorta(item.fecha_inscripcion)}</Table.Td>
+							<Table.Td>{fechaCorta(item.fecha_ingreso)}</Table.Td>
 							<Table.Td>{item.periodo}</Table.Td>
 							<Table.Td>{ESTADO_LABELS[item.estado] ?? item.estado}</Table.Td>
 						</Table.Tr>

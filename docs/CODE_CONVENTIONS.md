@@ -99,6 +99,12 @@ por `register_metricas()` al importar `analytika`. `clika` las lista y ejecuta s
 - Los períodos (`"2016-S1"`) salen de `analytika/utils/fechas.py`: `periodo_cursada()` toma el año y el
   cuatrimestre de Guaraní, nunca `fecha_inscripcion`, que cae antes de que la cursada empiece;
   `periodo_lectivo()` convierte fechas de trámites como el ingreso (ene-jun S1, jul-dic S2).
+- `proximo_ingreso()` ubica lo que no tiene fecha de ingreso (un rechazado, un pendiente, una aceptada sin
+  fecha) en el primer marzo o agosto posterior a su inscripción. Un período con solo pendientes es una
+  ventana abierta: la serie de inscripciones termina en el último con aceptadas o rechazadas.
+- Las reglas de abandono, riesgo y plan completo viven en `analytika/abandono.py` (N entre 3 y 5; completo gana
+  a abandono) y las proyecciones, en `analytika/proyeccion.py`: cualquier métrica que clasifique alumnos o
+  proyecte una serie las reusa en lugar de copiarlas.
 - Los helpers de fecha y número (parseo, promedio, porcentaje) viven en `analytika/utils/`; una métrica
   falla con `MetricaParamError` o `MetricaNotFoundError`, nunca con `ValueError`.
 - Los parámetros llegan como strings: la métrica valida los que necesita y falla con `MetricaParamError`,

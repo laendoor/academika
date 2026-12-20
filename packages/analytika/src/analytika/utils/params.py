@@ -29,3 +29,13 @@ def require_param(params: dict[str, Any], key: str) -> str:
     if value is None:
         raise MetricaParamError(f"falta el parámetro '{key}'")
     return value
+
+
+def param_entero(params: dict[str, Any], key: str, default: int, lo: int, hi: int) -> int:
+    """An integer between lo and hi, both included."""
+    value = param(params, key)
+    if value is None:
+        return default
+    if not value.isdecimal() or not lo <= int(value) <= hi:
+        raise MetricaParamError(f"'{key}' debe ser un entero entre {lo} y {hi}: {value}")
+    return int(value)

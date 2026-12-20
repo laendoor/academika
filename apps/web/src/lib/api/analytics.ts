@@ -80,27 +80,84 @@ export function runAvance(
 	return get(metricaPath("avance", values));
 }
 
-export interface DesercionCohorte {
+export interface AbandonoCohorte {
 	cohorte: string;
 	total: number;
-	desertores: number;
+	abandonos: number;
 	riesgo: number;
-	tasa_desercion: number | null;
+	tasa_abandono: number | null;
 	tasa_riesgo: number | null;
 }
 
-export interface DesercionResult {
+export interface AbandonoResult {
 	carrera: string;
 	n: number;
 	/** Last cuatrimestre with cursadas in the carrera ("2026-S2"); null with no cursadas. */
 	referencia: string | null;
-	cohortes: DesercionCohorte[];
+	cohortes: AbandonoCohorte[];
 	/** Only when a cohorte or estado is asked: the alumnos behind the counts. */
 	alumnos?: MetricaRow[];
 }
 
-export function runDesercion(
+export function runAbandono(
 	values: ParamValues,
-): Promise<ApiResult<DesercionResult>> {
-	return get(metricaPath("desercion", values));
+): Promise<ApiResult<AbandonoResult>> {
+	return get(metricaPath("abandono", values));
+}
+
+export interface InscripcionesPeriodo {
+	periodo: string;
+	demanda: number;
+	ingresantes: number;
+	rechazados: number;
+	pendientes: number;
+}
+
+export interface Proyeccion {
+	valor: number;
+	/** ± the spread of its one-step errors; null with fewer than 3 cuatrimestres of the type. */
+	rango: [number, number] | null;
+}
+
+export interface InscripcionesResult {
+	carrera: string;
+	/** Last cuatrimestre with aceptadas or rechazadas; null with none. */
+	referencia: string | null;
+	periodos: InscripcionesPeriodo[];
+	/** Simple exponential smoothing over the cuatrimestres of the same type. */
+	proyeccion: {
+		periodo: string;
+		demanda: Proyeccion | null;
+		ingresantes: Proyeccion | null;
+	} | null;
+	/** Only when a periodo is asked: its ingresantes that are alumnos. */
+	alumnos?: MetricaRow[];
+}
+
+export function runInscripciones(
+	values: ParamValues,
+): Promise<ApiResult<InscripcionesResult>> {
+	return get(metricaPath("inscripciones", values));
+}
+
+export interface AlumnosCarreraPeriodo {
+	periodo: string;
+	entran: number;
+	abandonan: number;
+	completan: number;
+	alumnos: number;
+}
+
+export interface AlumnosCarreraResult {
+	carrera: string;
+	n: number;
+	completos: "restar" | "contar";
+	referencia: string | null;
+	periodos: AlumnosCarreraPeriodo[];
+}
+
+export function runAlumnosCarrera(
+	values: ParamValues,
+): Promise<ApiResult<AlumnosCarreraResult>> {
+	return get(metricaPath("alumnos_carrera", values));
 }

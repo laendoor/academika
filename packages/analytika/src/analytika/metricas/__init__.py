@@ -1,7 +1,9 @@
 from analytika.base import MetricaBase
+from analytika.metricas.abandono_metrica import AbandonoMetrica
+from analytika.metricas.alumnos_carrera_metrica import AlumnosCarreraMetrica
 from analytika.metricas.avance_metrica import AvanceMetrica
-from analytika.metricas.desercion_metrica import DesercionMetrica
 from analytika.metricas.historia_metrica import HistoriaMetrica
+from analytika.metricas.inscripciones_metrica import InscripcionesMetrica
 from analytika.metricas.promedios_metrica import PromediosMetrica
 from analytika.metricas.ritmo_metrica import RitmoMetrica
 from analytika.registry import register
@@ -12,8 +14,10 @@ METRICAS: tuple[MetricaBase, ...] = (
     HistoriaMetrica(),
     PromediosMetrica(),
     AvanceMetrica(),
-    DesercionMetrica(),
+    AbandonoMetrica(),
     RitmoMetrica(),
+    InscripcionesMetrica(),
+    AlumnosCarreraMetrica(),
 )
 
 

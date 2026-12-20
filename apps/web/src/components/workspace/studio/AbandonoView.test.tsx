@@ -3,20 +3,20 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+	ABANDONO_INITIAL,
+	type AbandonoState,
+	AbandonoView,
 	CountTooltip,
 	cohorteCompleta,
-	DESERCION_INITIAL,
-	type DesercionState,
-	DesercionView,
-} from "@/components/workspace/studio/DesercionView";
+} from "@/components/workspace/studio/AbandonoView";
 import * as analytics from "@/lib/api/analytics";
 import { fullText, render } from "@/test-utils";
 
 vi.mock("@/lib/api/analytics", () => ({
-	runDesercion: vi.fn(),
+	runAbandono: vi.fn(),
 	runMetrica: vi.fn(),
 }));
-const runDesercion = vi.mocked(analytics.runDesercion);
+const runAbandono = vi.mocked(analytics.runAbandono);
 const runMetrica = vi.mocked(analytics.runMetrica);
 
 const CARRERAS = [
@@ -24,16 +24,14 @@ const CARRERAS = [
 	{ codigo: "W", label: "Licenciatura en Informática", sigla: "LI" },
 ];
 
-function Harness({ initial }: { initial: DesercionState }) {
+function Harness({ initial }: { initial: AbandonoState }) {
 	const [state, setState] = useState(initial);
-	return (
-		<DesercionView state={state} onChange={setState} carreras={CARRERAS} />
-	);
+	return <AbandonoView state={state} onChange={setState} carreras={CARRERAS} />;
 }
 
-describe("DesercionView", () => {
+describe("AbandonoView", () => {
 	beforeEach(() => {
-		runDesercion.mockImplementation(async (values) => ({
+		runAbandono.mockImplementation(async (values) => ({
 			ok: true,
 			data: {
 				carrera: String(values.carrera),
@@ -43,9 +41,9 @@ describe("DesercionView", () => {
 					{
 						cohorte: "2023",
 						total: 4,
-						desertores: 1,
+						abandonos: 1,
 						riesgo: 1,
-						tasa_desercion: 25,
+						tasa_abandono: 25,
 						tasa_riesgo: 25,
 					},
 				],
@@ -63,8 +61,8 @@ describe("DesercionView", () => {
 		}));
 	});
 
-	it("un clic en la fila de una cohorte abre su lista, desertores y en riesgo juntos", async () => {
-		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"] }} />);
+	it("un clic en la fila de una cohorte abre su lista, abandonos y en riesgo juntos", async () => {
+		render(<Harness initial={{ ...ABANDONO_INITIAL, carreras: ["P"] }} />);
 		const fila = await screen.findByRole("row", {
 			name: "Ver la cohorte 2023",
 		});
@@ -78,7 +76,7 @@ describe("DesercionView", () => {
 			}),
 		).toBeInTheDocument();
 		await waitFor(() =>
-			expect(runDesercion).toHaveBeenLastCalledWith(
+			expect(runAbandono).toHaveBeenLastCalledWith(
 				expect.objectContaining({ carrera: "P", cohorte: "2023" }),
 			),
 		);
@@ -98,7 +96,7 @@ describe("DesercionView", () => {
 		});
 		render(
 			<Harness
-				initial={{ ...DESERCION_INITIAL, carreras: ["P"], cohorte: "2023" }}
+				initial={{ ...ABANDONO_INITIAL, carreras: ["P"], cohorte: "2023" }}
 			/>,
 		);
 		fireEvent.click(await screen.findByRole("tab", { name: "Ritmo" }));
@@ -112,16 +110,16 @@ describe("DesercionView", () => {
 			await screen.findByText("Alumnos en el gráfico (1/1)"),
 		).toBeInTheDocument();
 		expect(screen.getByText("Cuatrimestres: 1–2")).toBeInTheDocument();
-		// The N slider gives way to the chart's controls.
+		// The N input gives way to the chart's controls.
 		expect(
-			screen.queryByRole("slider", {
-				name: "Cuatrimestres sin cursar para desertor",
+			screen.queryByRole("textbox", {
+				name: "Cuatrimestres sin cursar para abandono (N)",
 			}),
 		).not.toBeInTheDocument();
 	});
 
 	it("una cohorte de más de 500 alumnos no abre su ritmo, como un segmento de Avance", async () => {
-		runDesercion.mockImplementation(async (values) => ({
+		runAbandono.mockImplementation(async (values) => ({
 			ok: true,
 			data: {
 				carrera: String(values.carrera),
@@ -136,7 +134,7 @@ describe("DesercionView", () => {
 		}));
 		render(
 			<Harness
-				initial={{ ...DESERCION_INITIAL, carreras: ["P"], cohorte: "2023" }}
+				initial={{ ...ABANDONO_INITIAL, carreras: ["P"], cohorte: "2023" }}
 			/>,
 		);
 		expect(await screen.findByRole("tab", { name: "Ritmo" })).toBeDisabled();
@@ -144,14 +142,12 @@ describe("DesercionView", () => {
 	});
 
 	it("comparando, la fila baja en la carrera de su tabla", async () => {
-		render(
-			<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P", "W"] }} />,
-		);
+		render(<Harness initial={{ ...ABANDONO_INITIAL, carreras: ["P", "W"] }} />);
 		fireEvent.click(
 			await screen.findByRole("row", { name: "Ver la cohorte 2023 de LI" }),
 		);
 		await waitFor(() =>
-			expect(runDesercion).toHaveBeenLastCalledWith(
+			expect(runAbandono).toHaveBeenLastCalledWith(
 				expect.objectContaining({ carrera: "W", cohorte: "2023" }),
 			),
 		);
@@ -162,12 +158,12 @@ describe("DesercionView", () => {
 		const cohorte = (anio: string) => ({
 			cohorte: anio,
 			total: 4,
-			desertores: 0,
+			abandonos: 0,
 			riesgo: 0,
-			tasa_desercion: 0,
+			tasa_abandono: 0,
 			tasa_riesgo: 0,
 		});
-		runDesercion.mockImplementation(async (values) => ({
+		runAbandono.mockImplementation(async (values) => ({
 			ok: true,
 			data: {
 				carrera: String(values.carrera),
@@ -177,9 +173,7 @@ describe("DesercionView", () => {
 				cohortes: [cohorte("2023"), cohorte("2024")],
 			},
 		}));
-		render(
-			<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P", "W"] }} />,
-		);
+		render(<Harness initial={{ ...ABANDONO_INITIAL, carreras: ["P", "W"] }} />);
 		expect(
 			await screen.findByRole("row", { name: "Ver la cohorte 2023 de LI" }),
 		).toBeInTheDocument();
@@ -188,12 +182,18 @@ describe("DesercionView", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("con N = 2 avisa que no hay franja de riesgo", async () => {
-		render(
-			<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"], n: 2 }} />,
-		);
+	it("el N de abandono arranca en 3: con N = 2 no habría franja de riesgo", async () => {
+		render(<Harness initial={{ ...ABANDONO_INITIAL, carreras: ["P"] }} />);
+		const n = await screen.findByRole("textbox", {
+			name: "Cuatrimestres sin cursar para abandono (N)",
+		});
+		expect(n).toHaveValue("3");
+		// Strict clamping: a 2 typed and blurred goes back to the minimum.
+		fireEvent.change(n, { target: { value: "2" } });
+		fireEvent.blur(n);
+		expect(n).toHaveValue("3");
 		expect(
-			await screen.findByText(/no hay franja de riesgo/),
+			screen.getByText(/En riesgo: 2 cuatrimestres sin cursar/),
 		).toBeInTheDocument();
 	});
 });
@@ -208,12 +208,12 @@ describe("cohorteCompleta", () => {
 	});
 });
 
-describe("DesercionView, niveles", () => {
+describe("AbandonoView, niveles", () => {
 	const ALUMNOS = [
 		{
 			alu: "1",
 			nombre: "Stark, Arya",
-			estado: "desertor",
+			estado: "abandono",
 			fecha_ingreso: "2023-03-16",
 			cuatrimestre_ingreso: "2023-S1",
 			cuatrimestres_cursados: 2,
@@ -233,7 +233,7 @@ describe("DesercionView, niveles", () => {
 	];
 
 	beforeEach(() => {
-		runDesercion.mockImplementation(async (values) => ({
+		runAbandono.mockImplementation(async (values) => ({
 			ok: true,
 			data: {
 				carrera: String(values.carrera),
@@ -243,17 +243,17 @@ describe("DesercionView, niveles", () => {
 					{
 						cohorte: "2023",
 						total: 4,
-						desertores: 1,
+						abandonos: 1,
 						riesgo: 1,
-						tasa_desercion: 25,
+						tasa_abandono: 25,
 						tasa_riesgo: 25,
 					},
 					{
 						cohorte: "sin ingreso",
 						total: 1,
-						desertores: 0,
+						abandonos: 0,
 						riesgo: 0,
-						tasa_desercion: 0,
+						tasa_abandono: 0,
 						tasa_riesgo: null,
 					},
 				],
@@ -264,13 +264,13 @@ describe("DesercionView, niveles", () => {
 	});
 
 	it("la lista muestra fecha, estado y nunca; un alumno abre su historia y la flecha vuelve", async () => {
-		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"] }} />);
+		render(<Harness initial={{ ...ABANDONO_INITIAL, carreras: ["P"] }} />);
 		fireEvent.keyDown(
 			await screen.findByRole("row", { name: "Ver la cohorte 2023" }),
 			{ key: "Enter" },
 		);
 		expect(await screen.findByText("16/03/2023")).toBeInTheDocument();
-		expect(screen.getByText("Desertor")).toBeInTheDocument();
+		expect(screen.getByText("Abandono")).toBeInTheDocument();
 		expect(screen.getByText("En riesgo")).toBeInTheDocument();
 		expect(screen.getByText("nunca")).toBeInTheDocument();
 
@@ -311,7 +311,7 @@ describe("DesercionView, niveles", () => {
 						]
 					: [],
 		}));
-		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"] }} />);
+		render(<Harness initial={{ ...ABANDONO_INITIAL, carreras: ["P"] }} />);
 		fireEvent.keyDown(
 			await screen.findByRole("row", { name: "Ver la cohorte 2023" }),
 			{ key: "Enter" },
@@ -335,7 +335,7 @@ describe("DesercionView, niveles", () => {
 
 	it("un error al traer la historia se muestra en la ficha", async () => {
 		runMetrica.mockResolvedValue({ ok: false, error: "historia caída" });
-		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"] }} />);
+		render(<Harness initial={{ ...ABANDONO_INITIAL, carreras: ["P"] }} />);
 		fireEvent.keyDown(
 			await screen.findByRole("row", { name: "Ver la cohorte 2023" }),
 			{ key: "Enter" },
@@ -348,20 +348,21 @@ describe("DesercionView, niveles", () => {
 		expect(await screen.findByText("historia caída")).toBeInTheDocument();
 	});
 
-	it("el slider de N cambia el umbral de desertor", async () => {
-		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"] }} />);
-		// The N slider comes first; Mantine names its root, not the thumb.
-		const [slider] = await screen.findAllByRole("slider");
-		fireEvent.keyDown(slider, { key: "ArrowRight" });
+	it("el N de abandono cambia el umbral", async () => {
+		render(<Harness initial={{ ...ABANDONO_INITIAL, carreras: ["P"] }} />);
+		const n = await screen.findByRole("textbox", {
+			name: "Cuatrimestres sin cursar para abandono (N)",
+		});
+		fireEvent.change(n, { target: { value: String(ABANDONO_INITIAL.n + 1) } });
 		await waitFor(() =>
-			expect(runDesercion).toHaveBeenLastCalledWith(
-				expect.objectContaining({ n: String(DESERCION_INITIAL.n + 1) }),
+			expect(runAbandono).toHaveBeenLastCalledWith(
+				expect.objectContaining({ n: String(ABANDONO_INITIAL.n + 1) }),
 			),
 		);
 	});
 
 	it("una cohorte sin alumnos lo dice, y un error de la API se muestra", async () => {
-		runDesercion.mockImplementation(async (values) =>
+		runAbandono.mockImplementation(async (values) =>
 			values.cohorte
 				? {
 						ok: true,
@@ -383,16 +384,16 @@ describe("DesercionView, niveles", () => {
 								{
 									cohorte: "2023",
 									total: 1,
-									desertores: 0,
+									abandonos: 0,
 									riesgo: 0,
-									tasa_desercion: 0,
+									tasa_abandono: 0,
 									tasa_riesgo: 0,
 								},
 							],
 						},
 					},
 		);
-		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["P"] }} />);
+		render(<Harness initial={{ ...ABANDONO_INITIAL, carreras: ["P"] }} />);
 		fireEvent.click(
 			await screen.findByRole("row", { name: "Ver la cohorte 2023" }),
 		);
@@ -400,15 +401,15 @@ describe("DesercionView, niveles", () => {
 			await screen.findByText("No hay alumnos en este grupo."),
 		).toBeInTheDocument();
 
-		runDesercion.mockResolvedValue({ ok: false, error: "se cayó la API" });
-		render(<Harness initial={{ ...DESERCION_INITIAL, carreras: ["W"] }} />);
+		runAbandono.mockResolvedValue({ ok: false, error: "se cayó la API" });
+		render(<Harness initial={{ ...ABANDONO_INITIAL, carreras: ["W"] }} />);
 		expect(await screen.findByText("se cayó la API")).toBeInTheDocument();
 	});
 
 	it("sin carrera pide elegir una", () => {
-		render(<Harness initial={DESERCION_INITIAL} />);
+		render(<Harness initial={ABANDONO_INITIAL} />);
 		expect(
-			screen.getByText("Elegí una carrera para ver la deserción por cohorte."),
+			screen.getByText("Elegí una carrera para ver el abandono por cohorte."),
 		).toBeInTheDocument();
 	});
 });
@@ -420,10 +421,10 @@ describe("CountTooltip", () => {
 				label="2023"
 				payload={[
 					{
-						name: "desertores",
+						name: "abandonos",
 						value: 25,
 						color: "red",
-						payload: { "desertores#n": 1 },
+						payload: { "abandonos#n": 1 },
 					},
 				]}
 			/>,

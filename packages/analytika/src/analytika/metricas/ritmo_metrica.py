@@ -4,9 +4,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from analytika.abandono import plan_completo
 from analytika.base import MetricaBase, MetricaResult, Param
 from analytika.errors import MetricaNotFoundError
-from analytika.metricas.desercion_metrica import plan_completo
 from analytika.notas import APROBADAS, APROBADO, DESAPROBADO, PROMOCIONADO, clasificar_nota
 from analytika.planes import ELECTIVE_REQUIREMENTS, PlanCourse, expected_series
 from analytika.services import AlumnoService, CarreraService, CursadaService, PlanDeEstudioService
@@ -92,7 +92,7 @@ class RitmoMetrica(MetricaBase):
             raise MetricaNotFoundError(f"alumno no encontrado en {codigo}: {pedidos}")
 
         cursadas = CursadaService(session)
-        # Per carrera, like Deserción (D1 of #52): the series ends at the carrera's last imported cuatrimestre.
+        # Per carrera, like Abandono (D1 of #52): the series ends at the carrera's last imported cuatrimestre.
         periodos = await cursadas.periodos_importados(carrera.id)
         if not periodos:
             return []  # alumnos and planes imported, cursadas not yet

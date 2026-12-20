@@ -1,4 +1,5 @@
 import re
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from db.models.alumno import Alumno
 from db.models.alumno_carrera import AlumnoCarrera
 from db.models.carrera import Carrera
 from db.models.cursada import Cursada
+from db.models.inscripcion_carrera import InscripcionCarrera
 from db.models.materia import Materia
 from db.models.plan_de_estudio import PlanDeEstudio
 from sqlalchemy import delete, select
@@ -196,40 +198,147 @@ async def test_avance_usa_plan_vigente(db_session: AsyncSession) -> None:
     ]
 
 
-async def test_desercion(db_session: AsyncSession) -> None:
+async def test_abandono(db_session: AsyncSession) -> None:
     await _seed(db_session)
 
     # TPI and LI side by side: each carrera computes its own reference and cohortes.
     for carrera in ("P", "W"):
-        result = await _run(db_session, "desercion", carrera=carrera)
+        result = await _run(db_session, "abandono", carrera=carrera)
         assert (result["carrera"], result["n"]) == (carrera, 3)
         assert re.fullmatch(r"\d{4}-S[12]", result["referencia"])
         assert "alumnos" not in result
         for cohorte in result["cohortes"]:
-            assert cohorte["desertores"] + cohorte["riesgo"] <= cohorte["total"]
+            assert cohorte["abandonos"] + cohorte["riesgo"] <= cohorte["total"]
 
         # The drill-down lists exactly the alumnos behind each count.
-        for estado, campo in (("desertor", "desertores"), ("riesgo", "riesgo")):
-            hoja = await _run(db_session, "desercion", carrera=carrera, estado=estado)
+        for estado, campo in (("abandono", "abandonos"), ("riesgo", "riesgo")):
+            hoja = await _run(db_session, "abandono", carrera=carrera, estado=estado)
             assert len(hoja["alumnos"]) == sum(c[campo] for c in result["cohortes"])
             assert {a["estado"] for a in hoja["alumnos"]} <= {estado}
             assert all(a["cuatrimestres_cursados"] >= 0 for a in hoja["alumnos"])
 
-    # N = 2 leaves no risk band.
-    sin_riesgo = await _run(db_session, "desercion", carrera="P", n="2")
-    assert all(c["riesgo"] == 0 for c in sin_riesgo["cohortes"])
-    # The completed-plan exclusion has no case in datos-prueba: test_desercion.py covers it.
+    # A larger N moves alumnos from abandono to riesgo, never out of the total.
+    n3 = await _run(db_session, "abandono", carrera="P")
+    n5 = await _run(db_session, "abandono", carrera="P", n="5")
+    assert sum(c["abandonos"] for c in n5["cohortes"]) <= sum(c["abandonos"] for c in n3["cohortes"])
+    assert [c["total"] for c in n5["cohortes"]] == [c["total"] for c in n3["cohortes"]]
+    # The completed-plan exclusion has no case in datos-prueba: test_abandono.py covers it.
 
 
-async def test_desercion_n_invalido(db_session: AsyncSession) -> None:
+async def test_abandono_n_invalido(db_session: AsyncSession) -> None:
     with pytest.raises(MetricaParamError):
-        await _run(db_session, "desercion", carrera="P", n="1")
+        await _run(db_session, "abandono", carrera="P", n="2")
     with pytest.raises(MetricaParamError):
-        await _run(db_session, "desercion", carrera="P", n="6")
+        await _run(db_session, "abandono", carrera="P", n="6")
     with pytest.raises(MetricaParamError, match="estado"):
-        await _run(db_session, "desercion", carrera="P", estado="egresado")
+        await _run(db_session, "abandono", carrera="P", estado="egresado")
     with pytest.raises(MetricaNotFoundError):
-        await _run(db_session, "desercion", carrera="Winterfell")
+        await _run(db_session, "abandono", carrera="Winterfell")
+
+
+async def _inscripciones(session: AsyncSession) -> None:
+    """TPI inscripciones over four 1C and one 2C, Arya the only aceptada who is an alumno."""
+    carrera = await session.scalar(select(Carrera).where(Carrera.codigo == "P"))
+    plan = await session.scalar(select(PlanDeEstudio).where(PlanDeEstudio.carrera_id == carrera.id))
+    arya = await session.scalar(select(Alumno).where(Alumno.dni == "35120001"))
+    filas = [
+        # (dni, inscripción, ingreso, estado, alumno)
+        ("35120001", date(2006, 10, 1), date(2007, 3, 1), "aceptado", arya),
+        ("90000001", date(2006, 10, 25), None, "rechazado", None),
+        ("90000002", date(2007, 5, 2), None, "pendiente", None),
+        ("90000003", date(2007, 11, 1), date(2008, 3, 1), "aceptado", None),
+        ("90000004", date(2008, 11, 1), date(2009, 3, 1), "aceptado", None),
+        ("90000005", date(2008, 12, 1), date(2009, 3, 1), "aceptado", None),
+        ("90000006", date(2009, 11, 1), date(2010, 3, 1), "aceptado", None),
+        # Still pending after the last ingreso: an open window, not a cuatrimestre of its own.
+        ("90000007", date(2010, 9, 1), None, "pendiente", None),
+    ]
+    for dni, inscripcion, ingreso, estado, alumno in filas:
+        session.add(
+            InscripcionCarrera(
+                dni=dni,
+                carrera_id=carrera.id,
+                plan_id=plan.id,
+                alumno_id=alumno and alumno.id,
+                fecha_inscripcion=inscripcion,
+                fecha_ingreso=ingreso,
+                estado=estado,
+            )
+        )
+    await session.commit()
+
+
+async def test_inscripciones(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+    await _inscripciones(db_session)
+
+    result = await _run(db_session, "inscripciones", carrera="P")
+    periodos = {p["periodo"]: p for p in result["periodos"]}
+    # A rechazado of 25/10/2006 counts for the 1C 2007, next to the aceptada of that ingreso.
+    assert periodos["2007-S1"] == {
+        "periodo": "2007-S1",
+        "demanda": 2,
+        "ingresantes": 1,
+        "rechazados": 1,
+        "pendientes": 0,
+    }
+    assert periodos["2007-S2"]["pendientes"] == 1
+    # Contiguous: the 2C without inscripciones are zeros, and the series ends at the last resolved one.
+    assert list(periodos) == [f"{y}-S{s}" for y in range(2007, 2011) for s in (1, 2)][:-1]
+    assert periodos["2008-S2"]["demanda"] == 0
+    for p in result["periodos"]:
+        assert p["ingresantes"] + p["rechazados"] + p["pendientes"] == p["demanda"]
+
+    # Next is a 2C: projected from the 2C series 2007-2009 (demanda 1, 0, 0), never from the 1C.
+    proyeccion = result["proyeccion"]
+    assert proyeccion["periodo"] == "2010-S2"
+    # SES (alpha 0.5) over 1, 0, 0: 1 → 0.5 → 0.25.
+    assert proyeccion["demanda"]["valor"] == pytest.approx(0.2, abs=0.05)
+    assert proyeccion["demanda"]["rango"] is not None
+    assert proyeccion["ingresantes"]["valor"] == 0
+
+    # The drill-down lists the ingresantes that are alumnos, to open their historia.
+    hoja = await _run(db_session, "inscripciones", carrera="P", periodo="2007-S1")
+    assert [a["alu"] for a in hoja["alumnos"]] == ["35120001"]
+    assert (await _run(db_session, "inscripciones", carrera="P", periodo="2009-S1"))["alumnos"] == []
+
+
+async def test_inscripciones_sin_datos(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+    vacia = await _run(db_session, "inscripciones", carrera="P")
+    assert (vacia["periodos"], vacia["proyeccion"]) == ([], None)
+    with pytest.raises(MetricaNotFoundError):
+        await _run(db_session, "inscripciones", carrera="Winterfell")
+
+
+async def test_alumnos_carrera(db_session: AsyncSession) -> None:
+    await _seed(db_session)
+
+    for carrera in ("P", "W"):
+        result = await _run(db_session, "alumnos_carrera", carrera=carrera)
+        abandono = await _run(db_session, "abandono", carrera=carrera)
+        assert result["referencia"] == abandono["referencia"]
+        periodos = result["periodos"]
+        # Each cuatrimestre is the previous one plus who entered, minus who abandoned or completed.
+        anterior = 0
+        for p in periodos:
+            assert p["alumnos"] == anterior + p["entran"] - p["abandonan"] - p["completan"]
+            anterior = p["alumnos"]
+        # Same alumnos and same N as the Abandono card: the abandonos add up to its count.
+        assert sum(p["abandonan"] for p in periodos) == sum(c["abandonos"] for c in abandono["cohortes"])
+        assert sum(p["entran"] for p in periodos) >= sum(c["total"] for c in abandono["cohortes"])
+
+    contando = await _run(db_session, "alumnos_carrera", carrera="P", completos="contar")
+    assert all(
+        p["alumnos"] == sum(q["entran"] - q["abandonan"] for q in contando["periodos"][: i + 1])
+        for i, p in enumerate(contando["periodos"])
+    )
+    with pytest.raises(MetricaParamError):
+        await _run(db_session, "alumnos_carrera", carrera="P", n="2")
+    with pytest.raises(MetricaParamError, match="completos"):
+        await _run(db_session, "alumnos_carrera", carrera="P", completos="egresar")
+    with pytest.raises(MetricaNotFoundError):
+        await _run(db_session, "alumnos_carrera", carrera="Winterfell")
 
 
 async def test_ritmo(db_session: AsyncSession) -> None:
@@ -240,7 +349,7 @@ async def test_ritmo(db_session: AsyncSession) -> None:
     # Contiguous from the first cuatrimestre to the carrera's last imported one, gaps included.
     assert [r["n"] for r in serie] == list(range(1, len(serie) + 1))
     assert serie[0]["periodo"] == min(r["periodo"] for r in historia)
-    assert serie[-1]["periodo"] == (await _run(db_session, "desercion", carrera="P"))["referencia"]
+    assert serie[-1]["periodo"] == (await _run(db_session, "abandono", carrera="P"))["referencia"]
     # Every aprobada of the historia is in the series once, and acumuladas adds them up.
     aprobadas = sum(r["estado"] in {"aprobado", "promocionado", "equivalencia"} for r in historia)
     assert sum(r["aprobadas"] for r in serie) == serie[-1]["acumuladas"] == aprobadas
