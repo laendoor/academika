@@ -30,7 +30,6 @@ import type { Carrera } from "@/components/workspace/studio/AvanceView";
 import { CarrerasSelect } from "@/components/workspace/studio/CarrerasSelect";
 import {
 	carreraNames,
-	cuatrimestre,
 	HUES,
 	useCarrerasResults,
 } from "@/components/workspace/studio/carreras";
@@ -50,6 +49,7 @@ import {
 	type MetricaRow,
 	runInscripciones,
 } from "@/lib/api/analytics";
+import { anioDe, cuatrimestre, enRango, fechaCorta } from "@/lib/fechas";
 
 export interface InscripcionesState {
 	tab: "inscripciones" | "alumnos";
@@ -119,13 +119,6 @@ function useIngresantes(carrera: string, periodo: string) {
 	return { rows, error };
 }
 
-// dd/mm/yyyy, whatever the browser locale.
-function fecha(v: MetricaRow[string]): string {
-	if (!v) return "—";
-	const [anio, mes, dia] = String(v).split("-");
-	return `${dia}/${mes}/${anio}`;
-}
-
 function Ingresantes({
 	rows,
 	error,
@@ -163,8 +156,8 @@ function Ingresantes({
 						<Table.Td>
 							<AlumnoLink alu={r.alu} nombre={r.nombre} onPick={onPick} />
 						</Table.Td>
-						<Table.Td ta="center">{fecha(r.fecha_inscripcion)}</Table.Td>
-						<Table.Td ta="center">{fecha(r.fecha_ingreso)}</Table.Td>
+						<Table.Td ta="center">{fechaCorta(r.fecha_inscripcion)}</Table.Td>
+						<Table.Td ta="center">{fechaCorta(r.fecha_ingreso)}</Table.Td>
 					</Table.Tr>
 				))}
 			</Table.Tbody>
@@ -173,8 +166,6 @@ function Ingresantes({
 }
 
 type Row = Record<string, string | number | boolean | [number, number] | null>;
-
-const anioDe = (periodo: string) => Number(periodo.slice(0, 4));
 
 /** Real cuatrimestres in the years shown, then the projection bar: same series, so each carrera keeps its bars. */
 export function chartRows(
@@ -189,11 +180,7 @@ export function chartRows(
 		),
 	]
 		.sort((a, b) => a.localeCompare(b))
-		.filter(
-			(p) =>
-				!opciones.rango ||
-				(anioDe(p) >= opciones.rango[0] && anioDe(p) <= opciones.rango[1]),
-		);
+		.filter((p) => enRango(p, opciones.rango));
 	const reales: Row[] = periodos.map((periodo) => {
 		const row: Row = { periodo: cuatrimestre(periodo), real: periodo };
 		for (const c of codes) {

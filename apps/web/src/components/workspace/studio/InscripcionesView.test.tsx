@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { cuatrimestre } from "@/components/workspace/studio/carreras";
 import {
 	chartRows,
 	INSCRIPCIONES_INITIAL,
@@ -97,10 +96,6 @@ describe("chartRows", () => {
 		expect(topeRangos(rows, ["rango_ingresantes"])).toBe(15);
 		expect(topeRangos(rows, ["rango_demanda"])).toBe(19);
 		expect(topeRangos(rows.slice(0, -1), ["rango_demanda"])).toBe(0);
-	});
-
-	it("nombra el cuatrimestre como lo dicen los exports", () => {
-		expect(cuatrimestre("2024-S2")).toBe("2C 2024");
 	});
 });
 

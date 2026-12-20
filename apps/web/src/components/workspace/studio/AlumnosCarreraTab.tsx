@@ -13,12 +13,12 @@ import type { Carrera } from "@/components/workspace/studio/AvanceView";
 import { CompletoControl } from "@/components/workspace/studio/CompletoControl";
 import {
 	carreraNames,
-	cuatrimestre,
 	HUES,
 	useCarrerasResults,
 } from "@/components/workspace/studio/carreras";
 import type { Filtro } from "@/components/workspace/studio/FiltrosResumen";
 import { runAlumnosCarrera } from "@/lib/api/analytics";
+import { anioDe, cuatrimestre, enRango } from "@/lib/fechas";
 
 /** The carreras live in the card's state, shared with the Inscripciones tab. */
 export interface AlumnosCarreraState {
@@ -57,13 +57,10 @@ export function useAlumnosCarreraTab(
 			codes.flatMap((c) => results[c]?.periodos.map((p) => p.periodo) ?? []),
 		),
 	].sort((a, b) => a.localeCompare(b));
-	const anios = [...new Set(todos.map((p) => Number(p.slice(0, 4))))];
+	const anios = [...new Set(todos.map(anioDe))];
 	const rango = rangoAnios(anios, state.rango);
 	// Only what is drawn: each cuatrimestre's alumnos still count everyone since the carrera's first one.
-	const periodos = todos.filter((p) => {
-		const anio = Number(p.slice(0, 4));
-		return anio >= rango[0] && anio <= rango[1];
-	});
+	const periodos = todos.filter((p) => enRango(p, rango));
 	const data = periodos.map((periodo) => {
 		const row: Record<string, string | number | null> = {
 			periodo: cuatrimestre(periodo),

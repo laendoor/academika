@@ -41,6 +41,7 @@ import {
 	useRitmoView,
 } from "@/components/workspace/studio/RitmoCharts";
 import { type MetricaRow, runAbandono } from "@/lib/api/analytics";
+import { fechaCorta } from "@/lib/fechas";
 
 /** Controls and drill-down level in one state: a cohorte opens its list, alumno its historia. */
 export interface AbandonoState {
@@ -87,13 +88,6 @@ const FIXED_COLS = [
 	"Última cursada",
 	"Cuat. sin cursar",
 ];
-
-// dd/mm/yyyy, whatever the browser locale; no date reads as a dash.
-function fecha(v: MetricaRow[string]): string {
-	if (!v) return "—";
-	const [anio, mes, dia] = String(v).split("-");
-	return `${dia}/${mes}/${anio}`;
-}
 
 // Always one decimal: "39%" next to "59.1%" breaks the column.
 const pct = (v: number | null) => (v == null ? "—" : `${v.toFixed(1)}%`);
@@ -170,7 +164,7 @@ function Alumnos({
 							<AlumnoLink alu={r.alu} nombre={r.nombre} onPick={onPick} />
 						</Table.Td>
 						{[
-							fecha(r.fecha_ingreso),
+							fechaCorta(r.fecha_ingreso),
 							r.cuatrimestre_ingreso ?? "—",
 							r.cuatrimestres_cursados,
 							r.ultima_actividad ?? "nunca",

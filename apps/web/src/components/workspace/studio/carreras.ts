@@ -15,12 +15,6 @@ export function carreraNames(carreras: Carrera[]) {
 	};
 }
 
-/** "2024-S1" → "1C 2024", as the exports and the directors say it. */
-export function cuatrimestre(periodo: string): string {
-	const [anio, s] = periodo.split("-S");
-	return `${s}C ${anio}`;
-}
-
 /**
  * One request per carrera compared, keyed by carrera code. `key` stands for everything the request
  * depends on: a change refetches, and a stale answer never paints over a newer one.
