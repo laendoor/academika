@@ -161,13 +161,12 @@ export function chartRows(
 	opciones: { proyeccion: boolean; rango: [number, number] | null },
 	prefix: (c: string) => string,
 ): Row[] {
-	const periodos = [
+	const todos = [
 		...new Set(
 			codes.flatMap((c) => results[c]?.periodos.map((p) => p.periodo) ?? []),
 		),
-	]
-		.sort((a, b) => a.localeCompare(b))
-		.filter((p) => enRango(p, opciones.rango));
+	].sort((a, b) => a.localeCompare(b));
+	const periodos = todos.filter((p) => enRango(p, opciones.rango));
 	const reales: Row[] = periodos.map((periodo) => {
 		const row: Row = { periodo: cuatrimestre(periodo), real: periodo };
 		for (const c of codes) {
@@ -179,7 +178,10 @@ export function chartRows(
 	const proximo = codes
 		.map((c) => results[c]?.proyeccion?.periodo)
 		.find(Boolean);
-	if (!opciones.proyeccion || !proximo) return reales;
+	// The projection follows the last real cuatrimestre: a range that ends earlier leaves it out.
+	const alFinal =
+		todos.length > 0 && enRango(todos[todos.length - 1], opciones.rango);
+	if (!opciones.proyeccion || !proximo || !alFinal) return reales;
 	const row: Row = {
 		periodo: `${cuatrimestre(proximo)} · proyección`,
 		proyectada: true,

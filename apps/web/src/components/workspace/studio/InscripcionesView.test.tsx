@@ -91,6 +91,15 @@ describe("chartRows", () => {
 		]);
 	});
 
+	it("la proyección aparece solo si el rango de años llega al último cuatrimestre", () => {
+		const hasta = (rango: [number, number]) =>
+			chartRows(["P"], { P: RESULT }, { proyeccion: true, rango }, () => "").at(
+				-1,
+			)?.periodo;
+		expect(hasta([2022, 2023])).toBe("1C 2023");
+		expect(hasta([2022, 2024])).toBe("1C 2025 · proyección");
+	});
+
 	it("el tope del eje llega al bigote que se dibuja, no solo a las barras", () => {
 		const rows = chartRows(["P"], { P: RESULT }, all, () => "");
 		expect(topeRangos(rows, ["rango_ingresantes"])).toBe(15);
