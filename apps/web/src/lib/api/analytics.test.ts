@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { runAbandono, runAvance, runMetrica } from "@/lib/api/analytics";
+import {
+	listMetricas,
+	runAbandono,
+	runAlumnosCarrera,
+	runAvance,
+	runInscripciones,
+	runMetrica,
+} from "@/lib/api/analytics";
 
 function jsonResponse(body: unknown): Response {
 	return new Response(JSON.stringify(body), {
@@ -73,5 +80,31 @@ describe("runAbandono", () => {
 		expect(vi.mocked(fetch).mock.calls[0][0]).toBe(
 			"/api/analytics/abandono?carrera=P&n=3&cohorte=2023",
 		);
+	});
+});
+
+describe("runInscripciones y runAlumnosCarrera", () => {
+	beforeEach(() => vi.stubGlobal("fetch", vi.fn()));
+	afterEach(() => vi.unstubAllGlobals());
+
+	it("piden sus métricas con los params de la card", async () => {
+		vi.mocked(fetch).mockResolvedValue(jsonResponse({ carrera: "P" }));
+		await runInscripciones({ carrera: "P", periodo: "2024-S1" });
+		await runAlumnosCarrera({ carrera: "W", n: "4", completos: "contar" });
+		expect(vi.mocked(fetch).mock.calls.map((c) => c[0])).toEqual([
+			"/api/analytics/inscripciones?carrera=P&periodo=2024-S1",
+			"/api/analytics/alumnos_carrera?carrera=W&n=4&completos=contar",
+		]);
+	});
+});
+
+describe("listMetricas", () => {
+	beforeEach(() => vi.stubGlobal("fetch", vi.fn()));
+	afterEach(() => vi.unstubAllGlobals());
+
+	it("lista las métricas del motor", async () => {
+		vi.mocked(fetch).mockResolvedValue(jsonResponse([]));
+		expect(await listMetricas()).toEqual({ ok: true, data: [] });
+		expect(vi.mocked(fetch).mock.calls[0][0]).toBe("/api/analytics");
 	});
 });

@@ -143,6 +143,19 @@ describe("MetricaModal", () => {
 		expect(analytics.runAbandono).not.toHaveBeenCalled();
 	});
 
+	it("inscripciones abre su vista con sus tabs y no usa el form genérico", () => {
+		render(
+			<MetricaModal
+				metrica={{ ...AVANCE, key: "inscripciones", name: "Inscripciones" }}
+				onClose={() => {}}
+			/>,
+		);
+		expect(
+			screen.getByRole("tab", { name: "Alumnos por carrera" }),
+		).toBeInTheDocument();
+		expect(runMetrica).not.toHaveBeenCalled();
+	});
+
 	it("avance reabierto dentro del plazo vuelve a lo último que se miró; otra métrica no guarda nada", async () => {
 		sessionStorage.clear();
 		runAvance.mockResolvedValue({

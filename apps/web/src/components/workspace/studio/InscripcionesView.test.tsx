@@ -243,4 +243,114 @@ describe("InscripcionesView", () => {
 		fireEvent.click(screen.getByRole("tab", { name: "Inscripciones" }));
 		expect(await screen.findByText("LI (W)")).toBeInTheDocument();
 	});
+
+	it("muestra los estados vacíos y los errores de cada nivel", async () => {
+		runInscripciones.mockImplementation(async (values) =>
+			values.carrera === "W"
+				? { ok: false, error: "se cayó la API" }
+				: {
+						ok: true,
+						data: {
+							...RESULT,
+							periodos: [],
+							proyeccion: null,
+							alumnos: values.periodo ? [] : undefined,
+						},
+					},
+		);
+		const { unmount } = render(
+			<Harness initial={{ ...INSCRIPCIONES_INITIAL, carreras: ["P"] }} />,
+		);
+		expect(
+			await screen.findByText(
+				/No hay inscripciones importadas para esta carrera/,
+			),
+		).toBeInTheDocument();
+		unmount();
+
+		const lista = render(
+			<Harness
+				initial={{
+					...INSCRIPCIONES_INITIAL,
+					carreras: ["P"],
+					periodo: "2024-S1",
+				}}
+			/>,
+		);
+		expect(
+			await screen.findByText(/Ningún ingresante de este cuatrimestre/),
+		).toBeInTheDocument();
+		lista.unmount();
+
+		render(<Harness initial={{ ...INSCRIPCIONES_INITIAL, carreras: ["W"] }} />);
+		expect(await screen.findByText("se cayó la API")).toBeInTheDocument();
+	});
+
+	it("la lista de ingresantes muestra el error de su consulta", async () => {
+		runInscripciones.mockImplementation(async (values) =>
+			values.periodo
+				? { ok: false, error: "sin ingresantes" }
+				: { ok: true, data: RESULT },
+		);
+		render(
+			<Harness
+				initial={{
+					...INSCRIPCIONES_INITIAL,
+					carreras: ["P"],
+					periodo: "2024-S1",
+				}}
+			/>,
+		);
+		expect(await screen.findByText("sin ingresantes")).toBeInTheDocument();
+	});
+
+	it("mover el rango de años cambia el resumen sin volver a pedir", async () => {
+		render(<Harness initial={{ ...INSCRIPCIONES_INITIAL, carreras: ["P"] }} />);
+		await screen.findByText("2022 a 2024");
+		const [desde] = screen.getAllByRole("slider");
+		fireEvent.keyDown(desde, { key: "ArrowRight" });
+		expect(await screen.findByText("2023 a 2024")).toBeInTheDocument();
+		expect(runInscripciones).toHaveBeenCalledTimes(1);
+	});
+
+	it("en alumnos, sin carrera pide elegir una, y los completos y el rango cambian la consulta o la vista", async () => {
+		const vacia = render(
+			<Harness initial={{ ...INSCRIPCIONES_INITIAL, tab: "alumnos" }} />,
+		);
+		expect(
+			screen.getByText(
+				"Elegí una carrera para ver la evolución de sus alumnos.",
+			),
+		).toBeInTheDocument();
+		vacia.unmount();
+
+		render(
+			<Harness
+				initial={{ ...INSCRIPCIONES_INITIAL, tab: "alumnos", carreras: ["P"] }}
+			/>,
+		);
+		await screen.findByText("2022 a 2024");
+		fireEvent.click(
+			screen.getByRole("switch", { name: /Restar a quienes completaron/ }),
+		);
+		await waitFor(() =>
+			expect(runAlumnosCarrera).toHaveBeenLastCalledWith(
+				expect.objectContaining({ completos: "contar" }),
+			),
+		);
+		expect(await screen.findByText("siguen contando")).toBeInTheDocument();
+		const [desde] = screen.getAllByRole("slider");
+		fireEvent.keyDown(desde, { key: "ArrowRight" });
+		expect(await screen.findByText("2023 a 2024")).toBeInTheDocument();
+	});
+
+	it("en alumnos muestra el error de la consulta", async () => {
+		runAlumnosCarrera.mockResolvedValue({ ok: false, error: "falló alumnos" });
+		render(
+			<Harness
+				initial={{ ...INSCRIPCIONES_INITIAL, tab: "alumnos", carreras: ["P"] }}
+			/>,
+		);
+		expect(await screen.findByText("falló alumnos")).toBeInTheDocument();
+	});
 });

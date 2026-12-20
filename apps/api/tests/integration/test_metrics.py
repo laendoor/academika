@@ -337,6 +337,8 @@ async def test_alumnos_carrera(db_session: AsyncSession) -> None:
         await _run(db_session, "alumnos_carrera", carrera="P", n="2")
     with pytest.raises(MetricaParamError, match="completos"):
         await _run(db_session, "alumnos_carrera", carrera="P", completos="egresar")
+    with pytest.raises(MetricaNotFoundError):
+        await _run(db_session, "alumnos_carrera", carrera="Winterfell")
 
 
 async def test_ritmo(db_session: AsyncSession) -> None:
