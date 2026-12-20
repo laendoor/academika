@@ -40,6 +40,7 @@ import {
 	useRitmo,
 	useRitmoView,
 } from "@/components/workspace/studio/RitmoCharts";
+import { useMetricaAlumnos } from "@/hooks/workspace/useMetricaAlumnos";
 import { type MetricaRow, runAbandono } from "@/lib/api/analytics";
 import { fechaCorta } from "@/lib/fechas";
 
@@ -107,23 +108,9 @@ function useAbandono(codes: string[], n: number) {
 
 // The cohorte's list lives above its tabs: the table and the Ritmo chart show the same alumnos.
 function useCohorte(carrera: string, n: number, cohorte: string) {
-	const [rows, setRows] = useState<MetricaRow[] | null>(null);
-	const [error, setError] = useState<string>();
-	useEffect(() => {
-		let current = true;
-		setRows(null);
-		setError(undefined);
-		if (!cohorte) return;
-		void runAbandono({ carrera, n: String(n), cohorte }).then((r) => {
-			if (!current) return;
-			if (r.ok) setRows(r.data.alumnos ?? []);
-			else setError(r.error);
-		});
-		return () => {
-			current = false;
-		};
-	}, [carrera, n, cohorte]);
-	return { rows, error };
+	return useMetricaAlumnos(cohorte && `${carrera}|${n}|${cohorte}`, () =>
+		runAbandono({ carrera, n: String(n), cohorte }),
+	);
 }
 
 function Alumnos({

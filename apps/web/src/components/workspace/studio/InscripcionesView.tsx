@@ -12,7 +12,7 @@ import {
 	Tabs,
 	Text,
 } from "@mantine/core";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { Rectangle } from "recharts";
 import { Loading } from "@/components/Loading";
 
@@ -44,6 +44,7 @@ import {
 	type Filtro,
 	FiltrosResumen,
 } from "@/components/workspace/studio/FiltrosResumen";
+import { useMetricaAlumnos } from "@/hooks/workspace/useMetricaAlumnos";
 import {
 	type InscripcionesResult,
 	type MetricaRow,
@@ -100,23 +101,9 @@ const level0 = (s: InscripcionesState): InscripcionesState => ({
 });
 
 function useIngresantes(carrera: string, periodo: string) {
-	const [rows, setRows] = useState<MetricaRow[] | null>(null);
-	const [error, setError] = useState<string>();
-	useEffect(() => {
-		let current = true;
-		setRows(null);
-		setError(undefined);
-		if (!periodo) return;
-		void runInscripciones({ carrera, periodo }).then((r) => {
-			if (!current) return;
-			if (r.ok) setRows(r.data.alumnos ?? []);
-			else setError(r.error);
-		});
-		return () => {
-			current = false;
-		};
-	}, [carrera, periodo]);
-	return { rows, error };
+	return useMetricaAlumnos(periodo && `${carrera}|${periodo}`, () =>
+		runInscripciones({ carrera, periodo }),
+	);
 }
 
 function Ingresantes({

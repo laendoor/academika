@@ -5,6 +5,7 @@ export { useEstudianteDetalle } from "./useEstudianteDetalle";
 export { useEstudiantes } from "./useEstudiantes";
 export { useInscripcionesCarrera } from "./useInscripcionesCarrera";
 export { useMaterias } from "./useMaterias";
+export { useMetricaAlumnos } from "./useMetricaAlumnos";
 export { usePagination } from "./usePagination";
 export { usePlanes } from "./usePlanes";
 export { useSearchSuggestions } from "./useSearchSuggestions";
