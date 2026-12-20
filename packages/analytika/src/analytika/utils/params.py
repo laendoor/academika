@@ -36,6 +36,6 @@ def param_entero(params: dict[str, Any], key: str, default: int, lo: int, hi: in
     value = param(params, key)
     if value is None:
         return default
-    if not value.isdigit() or not lo <= int(value) <= hi:
+    if not value.isdecimal() or not lo <= int(value) <= hi:
         raise MetricaParamError(f"'{key}' debe ser un entero entre {lo} y {hi}: {value}")
     return int(value)

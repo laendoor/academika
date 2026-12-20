@@ -41,7 +41,8 @@ def test_con_n_4_la_franja_de_riesgo_crece() -> None:
 def test_n_acepta_de_3_a_5() -> None:
     assert parse_n({}) == 3
     assert parse_n({"n": "5"}) == 5
-    for invalido in ("2", "6", "x"):
+    # "²" is a digit to isdigit() but int() rejects it: it must be a 400, not a 500.
+    for invalido in ("2", "6", "x", "²"):
         with pytest.raises(MetricaParamError):
             parse_n({"n": invalido})
 
