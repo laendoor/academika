@@ -650,7 +650,7 @@ export function InscripcionesView({
 							onChange({ ...level0(state), carreras: c })
 						}
 						carreras={carreras}
-						disabled={Boolean(state.periodo)}
+						disabled={state.tab === "inscripciones" && Boolean(state.periodo)}
 					/>
 					{tab.controls}
 				</Stack>

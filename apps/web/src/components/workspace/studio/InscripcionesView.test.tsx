@@ -220,6 +220,28 @@ describe("InscripcionesView", () => {
 		expect(await screen.findByText("Stark, Arya")).toBeInTheDocument();
 	});
 
+	it("una lista abierta en Inscripciones no bloquea las carreras en la tab de alumnos", async () => {
+		render(
+			<Harness
+				initial={{
+					...INSCRIPCIONES_INITIAL,
+					carreras: ["P"],
+					periodo: "2024-S1",
+				}}
+			/>,
+		);
+		await screen.findByRole("button", {
+			name: "Ver la historia de Stark, Arya",
+		});
+		const select = () =>
+			document.querySelector(
+				".mantine-PillsInputField-field",
+			) as HTMLInputElement;
+		expect(select()).toBeDisabled();
+		fireEvent.click(screen.getByRole("tab", { name: "Alumnos por carrera" }));
+		await waitFor(() => expect(select()).toBeEnabled());
+	});
+
 	it("la tab de alumnos usa las mismas carreras y el N es un número", async () => {
 		render(<Harness initial={{ ...INSCRIPCIONES_INITIAL, carreras: ["W"] }} />);
 		fireEvent.click(screen.getByRole("tab", { name: "Alumnos por carrera" }));
