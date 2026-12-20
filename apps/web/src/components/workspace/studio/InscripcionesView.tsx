@@ -1,14 +1,9 @@
 "use client";
 import { BarChart } from "@mantine/charts";
 import {
-	ActionIcon,
 	Alert,
-	Anchor,
-	Breadcrumbs,
-	Center,
 	Checkbox,
 	Grid,
-	Group,
 	Loader,
 	Paper,
 	SegmentedControl,
@@ -17,7 +12,6 @@ import {
 	Tabs,
 	Text,
 } from "@mantine/core";
-import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Rectangle } from "recharts";
 import { Loading } from "@/components/Loading";
@@ -41,9 +35,12 @@ import {
 	useCarrerasResults,
 } from "@/components/workspace/studio/carreras";
 import {
-	FichaAlumno,
-	useFichaRitmo,
-} from "@/components/workspace/studio/FichaAlumno";
+	AlumnoLink,
+	type Crumb,
+	Crumbs,
+	drillBase,
+} from "@/components/workspace/studio/DrillDown";
+import { useFichaRitmo } from "@/components/workspace/studio/FichaAlumno";
 import {
 	type Filtro,
 	FiltrosResumen,
@@ -164,15 +161,7 @@ function Ingresantes({
 				{rows.map((r) => (
 					<Table.Tr key={String(r.alu)}>
 						<Table.Td>
-							<Anchor
-								component="button"
-								size="sm"
-								ta="left"
-								aria-label={`Ver la historia de ${r.nombre}`}
-								onClick={() => onPick(String(r.alu), String(r.nombre))}
-							>
-								{r.nombre}
-							</Anchor>
+							<AlumnoLink alu={r.alu} nombre={r.nombre} onPick={onPick} />
 						</Table.Td>
 						<Table.Td ta="center">{fecha(r.fecha_inscripcion)}</Table.Td>
 						<Table.Td ta="center">{fecha(r.fecha_ingreso)}</Table.Td>
@@ -272,7 +261,7 @@ function Whisker({
  * demanda's range when the stack reaches it, the ingresantes' otherwise. The two ranges are independent,
  * so side by side they would suggest combinations that cannot happen; the tooltip carries both.
  */
-function ProyeccionBar({
+export function ProyeccionBar({
 	pre,
 	kind,
 	conDemanda,
@@ -308,7 +297,7 @@ function ProyeccionBar({
 const rangoTexto = (r: unknown) =>
 	Array.isArray(r) ? ` (${r[0]} a ${r[1]})` : "";
 
-function InscripcionesTooltip({
+export function InscripcionesTooltip({
 	label,
 	payload,
 	codes,
@@ -360,46 +349,6 @@ function InscripcionesTooltip({
 				);
 			})}
 		</Paper>
-	);
-}
-
-// ponytail: third copy of the crumbs (Avance, Abandono); a shared <Crumbs> when a fourth card needs them
-function Crumbs({
-	crumbs,
-	onChange,
-}: {
-	crumbs: { label: string; to: InscripcionesState }[];
-	onChange: (s: InscripcionesState) => void;
-}) {
-	return (
-		<Group gap="xs" wrap="nowrap" mih={28}>
-			<ActionIcon
-				variant="light"
-				aria-label="Volver"
-				onClick={() => onChange(crumbs[crumbs.length - 2].to)}
-			>
-				<ArrowLeft size={16} />
-			</ActionIcon>
-			<Breadcrumbs separator="›">
-				{crumbs.map((c, i) =>
-					i === crumbs.length - 1 ? (
-						<Text key={c.label} fw={600}>
-							{c.label}
-						</Text>
-					) : (
-						<Anchor
-							key={c.label}
-							component="button"
-							fw={600}
-							c="inherit"
-							onClick={() => onChange(c.to)}
-						>
-							{c.label}
-						</Anchor>
-					),
-				)}
-			</Breadcrumbs>
-		</Group>
 	);
 }
 
@@ -509,7 +458,7 @@ function useInscripcionesTab(
 		})),
 	);
 
-	const crumbs: { label: string; to: InscripcionesState }[] = [
+	const crumbs: Crumb<InscripcionesState>[] = [
 		{
 			label: comparing ? codes.map(sigla).join(" · ") : nameOf(codes[0]),
 			to: level0(state),
@@ -528,26 +477,17 @@ function useInscripcionesTab(
 	if (state.alumno) crumbs.push({ label: state.alumno_nombre, to: state });
 
 	function chart(): ReactNode {
-		if (!codes.length)
-			return (
-				<Center h={200}>
-					<Text size="sm" c="dimmed">
-						Elegí una carrera para ver sus inscripciones por cuatrimestre.
-					</Text>
-				</Center>
-			);
-		if (error) return <Alert color="red">{error}</Alert>;
-		if (codes.some((c) => !results[c])) return <Loading label="Calculando…" />;
-		if (state.alumno)
-			return (
-				<FichaAlumno
-					dni={state.alumno}
-					carrera={drilled}
-					carreraLabel={nameOf(drilled)}
-					ritmo={ficha.ritmo}
-					onTabChange={ficha.onTabChange}
-				/>
-			);
+		const base = drillBase({
+			codes,
+			empty: "Elegí una carrera para ver sus inscripciones por cuatrimestre.",
+			error,
+			ready: codes.every((c) => results[c]),
+			alumno: state.alumno,
+			carrera: drilled,
+			carreraLabel: nameOf(drilled),
+			ficha,
+		});
+		if (base) return base;
 		if (state.periodo)
 			return (
 				<Ingresantes

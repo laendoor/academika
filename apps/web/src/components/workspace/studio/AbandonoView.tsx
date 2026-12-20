@@ -1,11 +1,7 @@
 "use client";
 import { BarChart } from "@mantine/charts";
 import {
-	ActionIcon,
 	Alert,
-	Anchor,
-	Breadcrumbs,
-	Center,
 	ColorSwatch,
 	Grid,
 	Group,
@@ -17,7 +13,6 @@ import {
 	Tabs,
 	Text,
 } from "@mantine/core";
-import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Loading } from "@/components/Loading";
 
@@ -29,9 +24,12 @@ import {
 	useCarrerasResults,
 } from "@/components/workspace/studio/carreras";
 import {
-	FichaAlumno,
-	useFichaRitmo,
-} from "@/components/workspace/studio/FichaAlumno";
+	AlumnoLink,
+	type Crumb,
+	Crumbs,
+	drillBase,
+} from "@/components/workspace/studio/DrillDown";
+import { useFichaRitmo } from "@/components/workspace/studio/FichaAlumno";
 import { FiltrosResumen } from "@/components/workspace/studio/FiltrosResumen";
 import { periodoIndex } from "@/components/workspace/studio/HistoriaCharts";
 import {
@@ -169,15 +167,7 @@ function Alumnos({
 				{rows.map((r) => (
 					<Table.Tr key={String(r.alu)}>
 						<Table.Td>
-							<Anchor
-								component="button"
-								size="sm"
-								ta="left"
-								aria-label={`Ver la historia de ${r.nombre}`}
-								onClick={() => onPick(String(r.alu), String(r.nombre))}
-							>
-								{r.nombre}
-							</Anchor>
+							<AlumnoLink alu={r.alu} nombre={r.nombre} onPick={onPick} />
 						</Table.Td>
 						{[
 							fecha(r.fecha_ingreso),
@@ -450,7 +440,7 @@ export function AbandonoView({
 	const { sigla, nameOf } = carreraNames(carreras);
 	const { results, error, loading } = useAbandono(codes, state.n);
 
-	const crumbs: { label: string; to: AbandonoState }[] = [
+	const crumbs: Crumb<AbandonoState>[] = [
 		{
 			// One carrera reads by its full name; several by sigla, or the crumb would not fit.
 			label: comparing ? codes.map(sigla).join(" · ") : nameOf(codes[0]),
@@ -473,38 +463,7 @@ export function AbandonoView({
 		});
 	if (state.alumno) crumbs.push({ label: state.alumno_nombre, to: state });
 
-	const nav = (
-		<Group gap="xs" wrap="nowrap" mih={28}>
-			{crumbs.length > 1 && (
-				<ActionIcon
-					variant="light"
-					aria-label="Volver"
-					onClick={() => onChange(crumbs[crumbs.length - 2].to)}
-				>
-					<ArrowLeft size={16} />
-				</ActionIcon>
-			)}
-			<Breadcrumbs separator="›">
-				{crumbs.map((c, i) =>
-					i === crumbs.length - 1 ? (
-						<Text key={c.label} fw={600}>
-							{c.label}
-						</Text>
-					) : (
-						<Anchor
-							key={c.label}
-							component="button"
-							fw={600}
-							c="inherit"
-							onClick={() => onChange(c.to)}
-						>
-							{c.label}
-						</Anchor>
-					),
-				)}
-			</Breadcrumbs>
-		</Group>
-	);
+	const nav = <Crumbs crumbs={crumbs} onChange={onChange} />;
 
 	// One row per cohorte; comparing, one pair of series per carrera.
 	const todas = [
@@ -570,26 +529,17 @@ export function AbandonoView({
 		onChange({ ...state, carrera, cohorte });
 
 	function body() {
-		if (!codes.length)
-			return (
-				<Center h={200}>
-					<Text size="sm" c="dimmed">
-						Elegí una carrera para ver el abandono por cohorte.
-					</Text>
-				</Center>
-			);
-		if (error) return <Alert color="red">{error}</Alert>;
-		if (codes.some((c) => !results[c])) return <Loading label="Calculando…" />;
-		if (state.alumno)
-			return (
-				<FichaAlumno
-					dni={state.alumno}
-					carrera={drilled}
-					carreraLabel={nameOf(drilled)}
-					ritmo={ficha.ritmo}
-					onTabChange={ficha.onTabChange}
-				/>
-			);
+		const base = drillBase({
+			codes,
+			empty: "Elegí una carrera para ver el abandono por cohorte.",
+			error,
+			ready: codes.every((c) => results[c]),
+			alumno: state.alumno,
+			carrera: drilled,
+			carreraLabel: nameOf(drilled),
+			ficha,
+		});
+		if (base) return base;
 		if (state.cohorte) return cohorte.tabs;
 		return (
 			<Stack gap="md">
