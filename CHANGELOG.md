@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.0](https://github.com/laendoor/academika/compare/v0.8.0...v0.9.0) (2026-12-25)
+
+
+### Features
+
+* **analytika:** evolución de alumnos por carrera ([d415b77](https://github.com/laendoor/academika/commit/d415b778858b2c4935e7000eeb559556b3b6af38))
+* **analytika:** métrica de inscripciones con su proyección ([1ed2174](https://github.com/laendoor/academika/commit/1ed21749c5007d64ca4415b6936cd75daee188d7))
+* **web:** card de Inscripciones en el Studio ([2b10b52](https://github.com/laendoor/academika/commit/2b10b5279f3c19064e97da85edfaf2e2eb4f10bc))
+
+
+### Bug Fixes
+
+* **analytika:** un entero con dígitos Unicode es un parámetro inválido, no un 500 ([d5ae70e](https://github.com/laendoor/academika/commit/d5ae70e7ba8fb3f578344d958fb229c6a7faf59c))
+* **web:** el eje de Inscripciones llega al bigote de la proyección ([7615f91](https://github.com/laendoor/academika/commit/7615f917a9d23dd7d9069afcbd5731d09eb85ea2))
+* **web:** la lista de Inscripciones no bloquea las carreras en la otra tab ([9f295e5](https://github.com/laendoor/academika/commit/9f295e549a0016dcb02ce6e1adb4e4295e40396e))
+* **web:** la proyección no aparece si el rango de años termina antes ([22066e2](https://github.com/laendoor/academika/commit/22066e20ff8507f9647f3eaa10182ca9be9df4f1))
+
 ## [0.8.0](https://github.com/laendoor/academika/compare/v0.7.0...v0.8.0) (2026-12-14)
 
 
