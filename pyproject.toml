@@ -7,8 +7,8 @@ dependencies = ["academika-api", "clika"]
 [dependency-groups]
 dev = [
     "clika",
-    "faker>=40.69.0",
-    "import-linter>=2.17",
+    "faker>=40.83.0",
+    "import-linter>=2.18",
     "pgcli>=4.7.1",
     "psycopg[binary]>=3.3.10",
     "pytest>=9.2.0",
